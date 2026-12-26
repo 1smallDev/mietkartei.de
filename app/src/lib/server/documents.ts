@@ -9,10 +9,12 @@ import { discardFiles } from './document-safety';
 import {
 	costItems,
 	documents,
+	equipment,
 	expenses,
 	handoverProtocols,
 	leases,
 	properties,
+	statementReceiptShares,
 	tasks,
 	tenants,
 	units
@@ -22,8 +24,7 @@ import { accountLimits } from './quotas';
 
 // Documents (Dokumente): uploaded files such as the signed lease, a receipt or a letter. The
 // bytes live in the storage adapter under `<accountId>/<documentId>`, the row in `documents`
-// says what they are and what they belong to. A document is only ever served to a signed-in
-// user of the account that uploaded it.
+// says what they are and what they belong to. Portal routes check the lease and sharing first.
 
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 /** The longest document name that is stored. */
@@ -43,8 +44,10 @@ export type DocumentLinks = {
 	costItemId?: string | null;
 	/** The Ausgabe the document is the receipt of. */
 	expenseId?: string | null;
-	/** The Schadensmeldung a photo came with; set by the Mieterportal only. */
+	/** A damage photo or an inspection record. */
 	taskId?: string | null;
+	/** A maintenance contract for a device. */
+	equipmentId?: string | null;
 };
 
 export type DocumentFilter = {
@@ -76,6 +79,7 @@ const linkTables: [keyof DocumentLinks, LinkedTable][] = [
 	['tenantId', tenants],
 	['costItemId', costItems],
 	['expenseId', expenses],
+	['equipmentId', equipment],
 	['taskId', tasks]
 ];
 
@@ -89,12 +93,13 @@ async function linksBelongToAccount(
 	accountId: string,
 	links: DocumentLinks
 ): Promise<boolean> {
+	if (links.equipmentId && !links.propertyId) return false;
 	const checks: Promise<boolean>[] = [];
 	for (const [key, table] of linkTables) {
 		const id = links[key];
 		if (!id) continue;
-		if (links.propertyId && (table === units || table === costItems)) {
-			const owned = table as typeof units | typeof costItems;
+		if (links.propertyId && (table === units || table === costItems || table === equipment)) {
+			const owned = table as typeof units | typeof costItems | typeof equipment;
 			checks.push(
 				db
 					.select({ propertyId: owned.propertyId })
@@ -113,6 +118,24 @@ async function linksBelongToAccount(
 		);
 	}
 	return (await Promise.all(checks)).every(Boolean);
+}
+
+/** Check a single upload or an entire series of generated PDFs before writing any file. */
+export async function fitsDocumentQuota(
+	db: Database,
+	accountId: string,
+	files: number,
+	bytes: number
+) {
+	if (!accountLimits()) return true;
+	const [stored] = await db
+		.select({ documents: count(), bytes: sum(documents.size) })
+		.from(documents)
+		.where(eq(documents.accountId, accountId));
+	return (
+		stored.documents + files <= MAX_ACCOUNT_DOCUMENTS &&
+		Number(stored.bytes ?? 0) + bytes <= MAX_ACCOUNT_DOCUMENT_BYTES
+	);
 }
 
 /**
@@ -153,15 +176,7 @@ export async function storeDocument(
 		if (!protocol || protocol.leaseId !== links.leaseId)
 			return { ok: false, reason: 'unknown-link' };
 	}
-	const [stored] = await db
-		.select({ documents: count(), bytes: sum(documents.size) })
-		.from(documents)
-		.where(eq(documents.accountId, accountId));
-	if (
-		accountLimits() &&
-		(stored.documents >= MAX_ACCOUNT_DOCUMENTS ||
-			Number(stored.bytes ?? 0) + size > MAX_ACCOUNT_DOCUMENT_BYTES)
-	) {
+	if (!(await fitsDocumentQuota(db, accountId, 1, size))) {
 		return { ok: false, reason: 'quota' };
 	}
 
@@ -192,6 +207,7 @@ export async function storeDocument(
 				expenseId: links.expenseId ?? null,
 				taskId: links.taskId ?? null,
 				handoverId: input.handoverId ?? null,
+				equipmentId: links.equipmentId ?? null,
 				uploadedBy: context.userId
 			}),
 			auditEntry(db, context, 'document', id, 'upload', `Dokument ${name} hochgeladen`)
@@ -274,6 +290,7 @@ const unassigned = [
 	isNull(documents.costItemId),
 	isNull(documents.expenseId),
 	isNull(documents.handoverId),
+	isNull(documents.equipmentId),
 	isNull(documents.taskId)
 ];
 
@@ -296,14 +313,42 @@ export async function updateDocumentLinks(
 	db: Database,
 	context: AuditContext,
 	documentId: string,
-	links: Omit<DocumentLinks, 'taskId'>
-): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' }> {
+	links: Omit<DocumentLinks, 'taskId' | 'equipmentId'>
+): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' | 'property-locked' }> {
 	const document = await getDocument(db, context.accountId, documentId);
 	if (!document) return { ok: false, reason: 'missing' };
+	// Saving the same assignment must keep existing receipt grants.
+	if (
+		linkTables.every(
+			([key]) => key === 'taskId' || key === 'equipmentId' || document[key] === (links[key] ?? null)
+		)
+	) {
+		return { ok: true };
+	}
+	// A maintenance record belongs with its property even when edited from the inbox.
+	if (document.propertyId !== (links.propertyId ?? null)) {
+		if (document.equipmentId) return { ok: false, reason: 'property-locked' };
+		if (document.taskId) {
+			const [task] = await db
+				.select({ equipmentId: tasks.equipmentId })
+				.from(tasks)
+				.where(and(eq(tasks.id, document.taskId), eq(tasks.accountId, context.accountId)));
+			if (task?.equipmentId) return { ok: false, reason: 'property-locked' };
+		}
+	}
 	if (!(await linksBelongToAccount(db, context.accountId, links))) {
 		return { ok: false, reason: 'unknown-link' };
 	}
 	await runBatch(db, [
+		// A receipt approved for a particular statement line must never follow a reassignment.
+		db
+			.delete(statementReceiptShares)
+			.where(
+				and(
+					eq(statementReceiptShares.accountId, context.accountId),
+					eq(statementReceiptShares.documentId, documentId)
+				)
+			),
 		db
 			.update(documents)
 			.set({
@@ -316,7 +361,8 @@ export async function updateDocumentLinks(
 				// Decided on the row as it is at the update, so a share in the meantime cannot follow
 				// the document to another lease.
 				sharedWithTenant: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.sharedWithTenant} else 0 end`,
-				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`
+				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`,
+				...(document.propertyId !== (links.propertyId ?? null) ? { letterBatchId: null } : {})
 			})
 			.where(and(eq(documents.accountId, context.accountId), eq(documents.id, documentId))),
 		auditEntry(

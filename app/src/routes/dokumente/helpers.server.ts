@@ -200,6 +200,11 @@ export async function assignDocument(
 	const links = parseDocumentLinks(form);
 	const result = await updateDocumentLinks(locals.db, auditContext(locals), documentId, links);
 	if (!result.ok && result.reason === 'missing') error(404, 'Dieses Dokument gibt es nicht.');
-	if (!result.ok) return fail(400, { message: documentErrorMessage('unknown-link') });
+	if (!result.ok)
+		return fail(400, {
+			message: documentErrorMessage(
+				result.reason === 'property-locked' ? 'property-locked' : 'unknown-link'
+			)
+		});
 	redirect(303, back);
 }

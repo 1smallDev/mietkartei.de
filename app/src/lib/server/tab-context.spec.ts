@@ -12,7 +12,10 @@ import {
 	contraAccounts,
 	depositSettlements,
 	depositTransactions,
+	documents,
+	equipment,
 	insurancePolicies,
+	letterTemplates,
 	meters,
 	units
 } from './db/schema';
@@ -26,7 +29,9 @@ it('keeps the context of each property separate, including historical records', 
 	const load = (id: string) => loadProperty(routeEvent(db, { params: { id } }));
 	const scope = { accountId: 'a', propertyId };
 	const empty = {
+		hasCorrespondence: false,
 		hasMeters: false,
+		hasEquipment: false,
 		hasPolicies: false,
 		multipleUnits: false,
 		hasCircles: false,
@@ -34,7 +39,18 @@ it('keeps the context of each property separate, including historical records', 
 		hasAssociationStatements: false
 	};
 	expect(await load(propertyId)).toMatchObject(empty);
+	await db.insert(documents).values({
+		...scope,
+		name: 'Brief.pdf',
+		mimeType: 'application/pdf',
+		storageKey: 'a/brief',
+		size: 12,
+		letterBatchId: 'batch-1'
+	});
+	expect(await load(propertyId)).toMatchObject({ hasCorrespondence: true });
+	expect(await load(other)).toMatchObject({ hasCorrespondence: false });
 	await db.insert(meters).values({ ...scope, kind: 'heat', unit: 'kWh', removedAt: '2025-01-01' });
+	await db.insert(equipment).values({ ...scope, kind: 'heating', name: 'Therme' });
 	await db.insert(billingCircles).values({ ...scope, name: 'Haus A' });
 	await db.insert(insurancePolicies).values({
 		...scope,
@@ -55,7 +71,9 @@ it('keeps the context of each property separate, including historical records', 
 	await seedCostItem(db, 'a', propertyId);
 	expect(await load(propertyId)).toMatchObject({
 		property: { id: propertyId },
+		hasCorrespondence: true,
 		hasMeters: true,
+		hasEquipment: true,
 		hasPolicies: true,
 		multipleUnits: false,
 		hasCircles: true,
@@ -65,6 +83,10 @@ it('keeps the context of each property separate, including historical records', 
 	await db.insert(units).values({ ...scope, name: 'DG', kind: 'apartment' });
 	expect(await load(propertyId)).toMatchObject({ multipleUnits: true });
 	expect(await load(other)).toMatchObject(empty);
+	await db
+		.insert(letterTemplates)
+		.values({ accountId: 'a', name: 'Vorlage', subject: 'Hallo', body: 'Text' });
+	expect(await load(other)).toMatchObject({ hasCorrespondence: true });
 });
 
 it('shows deposit and CO₂ tabs for agreed terms and existing entries', async () => {

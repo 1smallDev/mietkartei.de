@@ -10,8 +10,11 @@ import {
 	costItems,
 	depositSettlements,
 	depositTransactions,
+	documents,
+	equipment,
 	insurancePolicies,
 	leases,
+	letterTemplates,
 	meters,
 	properties,
 	units
@@ -23,6 +26,7 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 	function has(
 		table:
 			| typeof meters
+			| typeof equipment
 			| typeof billingCircles
 			| typeof insurancePolicies
 			| typeof associationStatements
@@ -42,7 +46,26 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 	const [row] = await db
 		.select({
 			property: properties,
+			hasLetters: exists(
+				db
+					.select({ id: documents.id })
+					.from(documents)
+					.where(
+						and(
+							eq(documents.accountId, accountId),
+							eq(documents.propertyId, propertyId),
+							isNotNull(documents.letterBatchId)
+						)
+					)
+			).mapWith(Boolean),
+			hasTemplates: exists(
+				db
+					.select({ id: letterTemplates.id })
+					.from(letterTemplates)
+					.where(eq(letterTemplates.accountId, accountId))
+			).mapWith(Boolean),
 			hasMeters: has(meters),
+			hasEquipment: has(equipment),
 			hasCircles: has(billingCircles),
 			multipleUnits: has(units, 1),
 			hasPolicies: has(insurancePolicies),
@@ -51,7 +74,9 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 		})
 		.from(properties)
 		.where(and(eq(properties.accountId, accountId), eq(properties.id, propertyId)));
-	return row;
+	if (!row) return undefined;
+	const { hasLetters, hasTemplates, ...context } = row;
+	return { ...context, hasCorrespondence: hasLetters || hasTemplates };
 }
 
 export async function leaseContext(db: Database, accountId: string, leaseId: string) {

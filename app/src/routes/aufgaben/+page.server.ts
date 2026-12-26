@@ -24,6 +24,8 @@ import {
 	type TaskError
 } from '#lib/server/tasks.ts';
 import { leaseTenantName } from '#lib/domain/addressee.ts';
+import { inquiryLabels } from '#lib/domain/tenant-portal.ts';
+import { countOpenInquiries } from '#lib/server/portal-statements.ts';
 import { pluralize } from '#lib/format.ts';
 import { listTenants } from '#lib/server/tenants.ts';
 import { countMeterReports } from '#lib/server/tenant-portal.ts';
@@ -71,6 +73,9 @@ const linkErrors = {
 	'unknown-property': 'Dieses Objekt gibt es nicht.',
 	'unknown-lease': 'Diesen Mietvertrag gibt es nicht.',
 	'unknown-service-provider': 'Diesen Dienstleister gibt es nicht.',
+	'provider-required': 'Wähle für den erteilten Auftrag einen Dienstleister.',
+	'unknown-equipment': 'Diese Aufgabe gehört zu einem Gerät. Behalte das zugehörige Objekt bei.',
+	'before-installation': 'Die Wartung kann nicht vor dem Einbau liegen.',
 	'unknown-expense':
 		'Eine der Ausgaben gibt es nicht mehr, oder sie gehört inzwischen zu einer anderen Aufgabe.',
 	missing: 'Diese Aufgabe gibt es nicht.'
@@ -78,9 +83,10 @@ const linkErrors = {
 
 /** The field a refusal of the server module belongs to. */
 function refusal(reason: TaskError): TaskFormErrors {
-	return reason === 'unknown-service-provider'
-		? { serviceProviderId: linkErrors[reason] }
-		: { link: linkErrors[reason] };
+	if (reason === 'before-installation') return { dueDate: linkErrors[reason] };
+	if (reason === 'unknown-service-provider' || reason === 'provider-required')
+		return { serviceProviderId: linkErrors[reason] };
+	return { link: linkErrors[reason] };
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -131,7 +137,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lettingSuggestions(locals.db, accountId)
 	]);
 
-	const meterReports = await countMeterReports(locals.db, accountId);
+	const [meterReports, inquiries] = await Promise.all([
+		countMeterReports(locals.db, accountId),
+		countOpenInquiries(locals.db, accountId)
+	]);
 	// Rückstand is what is overdue today, not this month's rent before its due day.
 	const arrears = balances.filter((balance) => balance.overdue > 0);
 	// Active and upcoming leases already cover their units, so they do not ask for a new lease.
@@ -156,6 +165,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// checkbox and go away once the matter is handled where they link to. While setting up, the
 	// first-run checklist stands in for them.
 	const reminders: Reminder[] = [];
+	// Actual tenant messages need attention even before the landlord sets up a bank account.
+	for (const inquiry of inquiries) {
+		const lease = leases.find((row) => row.id === inquiry.leaseId);
+		if (!lease) continue;
+		reminders.push({
+			id: `inquiry:${lease.id}:${inquiry.kind}`,
+			kind: 'portal',
+			title: `${inquiryLabels[inquiry.kind]} zur Abrechnung prüfen · ${leaseTenantName(lease.tenants) || leaseLabel(lease)}`,
+			detail: `${pluralize(inquiry.count, 'offenes Anliegen', 'offene Anliegen')} · ${leaseLabel(lease)}`,
+			href: `/vertraege/${lease.id}/mieterportal#abrechnungen`
+		});
+	}
 	if (!settingUp) {
 		// Zählerstände the tenants sent through the Mieterportal wait to be taken over.
 		for (const report of meterReports) {

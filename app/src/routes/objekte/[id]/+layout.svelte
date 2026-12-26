@@ -22,9 +22,19 @@
 			also: [`/objekte/${data.property.id}/einheiten`]
 		},
 		{
+			href: `/objekte/${data.property.id}/briefe`,
+			label: 'Briefe',
+			more: !data.hasCorrespondence && 'Vorlagen und Serienbriefe für Mieter'
+		},
+		{
 			href: `/objekte/${data.property.id}/zaehler`,
 			label: 'Zähler',
 			more: data.property.kind === 'condominium' && !data.hasMeters && 'Ablesungen erfassen'
+		},
+		{
+			href: `/objekte/${data.property.id}/wartung`,
+			label: 'Wartung',
+			more: !data.hasEquipment && 'Geräte, Prüfungen und Verträge verwalten'
 		},
 		{
 			href: `/objekte/${data.property.id}/abrechnungskreise`,
@@ -51,6 +61,7 @@
 		const creates: Record<string, { href: string; label: string }> = {
 			[base]: { href: neu, label: 'Einheit anlegen' },
 			[`${base}/zaehler`]: { href: neu, label: 'Zähler anlegen' },
+			[`${base}/wartung`]: { href: neu, label: 'Gerät anlegen' },
 			[`${base}/abrechnungskreise`]: {
 				href: neu,
 				label: 'Abrechnungskreis anlegen'
@@ -61,6 +72,8 @@
 				label: 'Hausgeldabrechnung erfassen'
 			}
 		};
+		if (data.role === 'viewer') return undefined;
+		if (page.url.pathname === `${base}/wartung` && data.property.archivedAt) return undefined;
 		return creates[page.url.pathname];
 	});
 	// "Bearbeiten" edits the property, so it shows on the tabs, not on a unit or a form below them.
