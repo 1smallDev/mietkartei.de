@@ -224,9 +224,10 @@ test('checks the 25-page pilot with actual fees, labor and an open Messdienst bi
 	await expect(page.getByText(/keinen lesbaren Text/)).toBeVisible();
 	await upload.setInputFiles(await example('multiple'));
 	await expect(page.getByText(/Mehrere Wohnungen/)).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Abrechnung übernehmen' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Abrechnung übernehmen' })).toBeDisabled();
 	await page.getByLabel('Bis Seite').selectOption({ label: '5' });
 	await page.getByRole('button', { name: 'Seiten auswerten' }).click();
+	await expect(page.getByText(/Mehrere Wohnungen/)).toHaveCount(0);
 	await expect(page.getByLabel('Wirtschaftsjahr von')).toHaveValue('2025-01-01');
 	await page.getByRole('link', { name: 'Abbrechen' }).click();
 	await expect(page.getByText(/noch keine Hausgeldabrechnung erfasst/)).toBeVisible();
@@ -292,8 +293,9 @@ test('links an existing Messdienst bill, counting it once in the preview and the
 	await page.goto(url + '/importieren');
 	await expect(page.locator('input[type=file]')).toBeEnabled();
 	await page.locator('input[type=file]').setInputFiles(await example('original'));
-	const add = page.getByLabel('Beleg anlegen');
+	const add = page.getByLabel('Beleg anlegen', { exact: true });
 	await expect(add).toHaveCount(2);
+	await expect(page.getByLabel('Trotzdem neuen Beleg anlegen')).toHaveCount(1);
 	await add.nth(0).check();
 	await add.nth(1).check();
 	const totals = page.locator('dl.details');
@@ -307,10 +309,12 @@ test('links an existing Messdienst bill, counting it once in the preview and the
 	const existing = manual.getByLabel('Passenden Heizkostenbeleg zuordnen');
 	await expect(existing).toBeVisible();
 	await description.fill('Wärmelieferung');
-	await manual.getByLabel('Beleg anlegen').check();
+	await manual.getByLabel('Beleg anlegen', { exact: true }).check();
 	await manual.getByLabel('Kostenart').selectOption({ label: 'Heizung' });
 	await existing.selectOption(id);
 	await expect(totals).toContainText('Als Belege berücksichtigt 2.017,00');
+	await existing.selectOption('');
+	await manual.getByLabel('Trotzdem neuen Beleg anlegen').check();
 	await manual.getByLabel('Kostenart').selectOption({ label: 'Grundsteuer' });
 	await expect(existing).toHaveCount(0);
 	await manual.getByLabel('Zuordnung').selectOption('ignore');
