@@ -4,6 +4,7 @@
 	import Badge from '#lib/components/Badge.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PreviewLink from '#lib/components/PreviewLink.svelte';
+	import Statements from './Statements.svelte';
 	import { dayOf, formatDate } from '#lib/dates.ts';
 	import { leaseTenantName } from '#lib/domain/addressee.ts';
 	import { PORTAL_MONTHS_AFTER_END } from '#lib/domain/tenant-portal.ts';
@@ -21,7 +22,7 @@
 	const mail = $derived(
 		linkUrl
 			? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Ihr Mieterportal für ${data.lease.unit.name}`)}&body=${encodeURIComponent(
-					`Guten Tag ${names},\n\nüber diesen Link sehen Sie Ihre Betriebskostenabrechnungen und Dokumente zu Ihrem Mietvertrag und können Zählerstände und Schäden melden:\n\n${linkUrl}\n\nBitte geben Sie den Link nicht weiter.\n\nMit freundlichen Grüßen`
+					`Guten Tag ${names},\n\nüber diesen Link sehen Sie Ihre Betriebskostenabrechnungen, Zählerstände und Verbräuche sowie freigegebene Dokumente zu Ihrem Mietvertrag. Sie können Rückfragen stellen, Belegeinsicht anfordern, Einwendungen einreichen sowie Zählerstände und Schäden melden:\n\n${linkUrl}\n\nBitte geben Sie den Link nicht weiter.\n\nMit freundlichen Grüßen`
 				)}`
 			: ''
 	);
@@ -38,10 +39,12 @@
 
 <div class="card">
 	<p>
-		Über einen geheimen Link sehen die Mieter ihre Betriebskostenabrechnungen, sobald du die
-		Zustellung eingetragen hast, und die Dokumente, die du unten freigibst. Sie melden dort
-		Zählerstände und Schäden, ohne Konto. mietkartei verschickt den Link nicht: Du gibst ihn selbst
-		weiter, etwa als QR-Code auf einem Brief, per E-Mail oder Messenger.
+		Über einen geheimen Link sehen die Mieter ihre Betriebskostenabrechnungen (sobald du die
+		Zustellung eingetragen hast) und die Dokumente, die du unten freigibst. Sie sehen auch die
+		Zählerstände und den Verbrauch ihrer Einheiten während der Mietzeit. Prüfe deshalb die Zuordnung
+		der Zähler. Ohne Konto können sie Rückfragen stellen, Belegeinsicht anfordern, Einwendungen
+		einreichen sowie Zählerstände und Schäden melden. Du gibst den Link selbst weiter, etwa als
+		QR-Code auf einem Brief, per E-Mail oder Messenger.
 	</p>
 	<p class="muted small">
 		Der Link gilt, solange der Mietvertrag läuft, und noch {PORTAL_MONTHS_AFTER_END} Monate nach seinem
@@ -89,6 +92,10 @@
 		</div>
 	{/if}
 </div>
+
+{#if data.statements.length}
+	<Statements statements={data.statements} {viewer} {form} />
+{/if}
 
 <h2>Gemeldete Zählerstände</h2>
 {#if data.meterReports.length === 0}

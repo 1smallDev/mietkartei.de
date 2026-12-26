@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, gt } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, or, gt } from 'drizzle-orm';
 import { formatDate, today, type IsoDate } from '../dates';
 import { storedMimeType } from '../domain/documents';
 import { periodLabel } from '../domain/statement';
@@ -19,6 +19,7 @@ import {
 	documents,
 	meters,
 	operatingCostStatements,
+	statementInquiries,
 	statementResults,
 	tasks,
 	tenantMeterReports,
@@ -26,7 +27,9 @@ import {
 } from './db/schema';
 import { getDocument, openDocument, storeDocument, type DocumentError } from './documents';
 import { getLease, leaseLabel, type LeaseSummary } from './leases';
+import { deliveredToLease, portalSettlement } from './portal-statements';
 import { createReading, meterLabel } from './operating-costs/meters';
+import { portalConsumption } from './portal-consumption';
 import { assertQuota } from './quotas';
 
 // Mieterportal: one secret link per lease. Whoever has it sees the approved statements that
@@ -178,8 +181,11 @@ export type PortalStatement = {
 	id: string;
 	period: string;
 	version: number;
-	balance: number;
+	claim: number;
+	superseded: boolean;
 	deliveredOn: IsoDate;
+	inquiries: number;
+	replies: number;
 };
 
 export type PortalView = {
@@ -191,6 +197,7 @@ export type PortalView = {
 	statements: PortalStatement[];
 	documents: { id: string; name: string; mimeType: string; size: number; createdAt: Date }[];
 	meters: Awaited<ReturnType<typeof portalMeters>>;
+	consumption: Awaited<ReturnType<typeof portalConsumption>>;
 	/** Readings the tenants sent that the landlord has not taken over yet. */
 	pendingReadings: { id: string; meter: string; readAt: IsoDate; value: number; unit: string }[];
 	/** The Schadensmeldungen of the lease, newest first, with whether they are done. */
@@ -204,13 +211,15 @@ export async function portalView(
 	day: IsoDate = today()
 ): Promise<PortalView> {
 	const { accountId, lease } = access;
-	const [landlord, statementRows, documentRows, meterRows, pendingRows, damageRows] =
+	const [landlord, statementRows, documentRows, meterRows, consumption, pendingRows, damageRows] =
 		await Promise.all([
 			landlordAddress(db, accountId),
 			db
 				.select({
 					id: statementResults.id,
-					balance: statementResults.balance,
+					...portalSettlement(db),
+					inquiries: count(statementInquiries.id),
+					replies: count(statementInquiries.repliedAt),
 					deliveredOn: statementResults.deliveredOn,
 					periodStart: operatingCostStatements.periodStart,
 					periodEnd: operatingCostStatements.periodEnd,
@@ -221,14 +230,15 @@ export async function portalView(
 					operatingCostStatements,
 					eq(statementResults.statementId, operatingCostStatements.id)
 				)
-				.where(
+				.leftJoin(
+					statementInquiries,
 					and(
-						eq(statementResults.accountId, accountId),
-						eq(statementResults.leaseId, lease.id),
-						eq(operatingCostStatements.status, 'approved'),
-						isNotNull(statementResults.deliveredOn)
+						eq(statementInquiries.accountId, accountId),
+						eq(statementInquiries.resultId, statementResults.id)
 					)
 				)
+				.where(deliveredToLease(accountId, lease.id))
+				.groupBy(statementResults.id)
 				.orderBy(desc(operatingCostStatements.periodEnd), desc(operatingCostStatements.version)),
 			db
 				.select({
@@ -248,6 +258,7 @@ export async function portalView(
 				)
 				.orderBy(desc(documents.createdAt), asc(documents.name)),
 			portalMeters(db, access, day),
+			portalConsumption(db, access, day),
 			db
 				.select({
 					id: tenantMeterReports.id,
@@ -288,11 +299,15 @@ export async function portalView(
 			id: row.id,
 			period: periodLabel(row.periodStart, row.periodEnd),
 			version: row.version,
-			balance: row.balance,
+			claim: row.claim,
+			superseded: row.superseded,
+			inquiries: row.inquiries,
+			replies: row.replies,
 			deliveredOn: row.deliveredOn!
 		})),
 		documents: documentRows,
 		meters: meterRows,
+		consumption,
 		pendingReadings: pendingRows.map((row) => ({
 			id: row.id,
 			meter: meterLabel(row.meter),
@@ -317,15 +332,7 @@ export async function portalStatement(
 			operatingCostStatements,
 			eq(statementResults.statementId, operatingCostStatements.id)
 		)
-		.where(
-			and(
-				eq(statementResults.accountId, accountId),
-				eq(statementResults.id, resultId),
-				eq(statementResults.leaseId, lease.id),
-				eq(operatingCostStatements.status, 'approved'),
-				isNotNull(statementResults.deliveredOn)
-			)
-		);
+		.where(deliveredToLease(accountId, lease.id, resultId));
 	return row ? { statementId: row.statementId, leaseId: lease.id } : undefined;
 }
 

@@ -1,6 +1,7 @@
 import { addDays, formatDate, type IsoDate } from '../dates';
 import { formatCents } from '../money';
 import type { ReminderLevel } from '../server/db/schema';
+import { isWorkingDay } from '../working-days';
 import { greeting } from './addressee';
 import type { LetterTenant } from './index-rent';
 
@@ -17,8 +18,21 @@ export const reminderLevelLabels: Record<ReminderLevel, string> = {
 /** Days between the letter and the payment deadline the form suggests. */
 const DEFAULT_PAYMENT_DAYS = 14;
 
+/** Working days after the due date that a payment may still arrive. */
+export const ARREARS_GRACE_WORKING_DAYS = 2;
+
 export function defaultPaymentDeadline(date: IsoDate): IsoDate {
 	return addDays(date, DEFAULT_PAYMENT_DAYS);
+}
+
+/** The day the money should be there: two working days after `due` (national holidays). */
+export function paymentExpectedBy(due: IsoDate): IsoDate {
+	let date = due;
+	for (let left = ARREARS_GRACE_WORKING_DAYS; left > 0;) {
+		date = addDays(date, 1);
+		if (isWorkingDay(date, null)) left -= 1;
+	}
+	return date;
 }
 
 export type DueCharge = { label: string; dueDate: IsoDate | null; amount: number };

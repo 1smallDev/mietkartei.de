@@ -23,12 +23,16 @@ Nach der Anmeldung führt dich die Startseite Aufgaben durch die ersten Schritte
 
 Danach steht auf Aufgaben alles, was zu tun ist: deine eigenen Aufgaben und Erinnerungen, die mietkartei aus deinen Daten ableitet, etwa Rückstände, nicht zugeordnete Bankumsätze, Kontoauszüge, die länger nicht geladen wurden, und leere Einheiten. Darüber steht die nächste Frist, alle Fristen der nächsten zwölf Monate findest du unter Fristen.
 
+Bei Objekten, Mietverträgen und unter **Bank** findest du weitere Reiter unter **Mehr**. Sobald du zum Beispiel die erste Versicherung eines Objekts erfasst hast, siehst du **Versicherungen** dort direkt. Bei einem Mietvertrag mit vereinbarter Kaution erscheint **Kaution** sofort. **CO₂** steht direkt am Vertrag, wenn der Mieter selbst mit dem Versorger abrechnet. Frühere Einträge bleiben auch nach einer Vertragsänderung sichtbar.
+
 ## Anleitungen
 
 - [Nebenkostenabrechnung](anleitungen/nebenkostenabrechnung.md): von den Belegen bis zum PDF für jeden Mieter.
 - [Umlageschlüssel](anleitungen/umlageschluessel.md): welcher Schlüssel für welche Kostenart passt.
 - [Kontoauszüge importieren](anleitungen/kontoauszuege-importieren.md): Mietzahlungen per camt.053 oder CSV zuordnen.
 - [Von Excel umsteigen](anleitungen/von-excel-umsteigen.md): Objekte, Mieter, Verträge und Zahlungen per CSV übernehmen.
+- [Briefe und Serienbriefe](anleitungen/serienbriefe.md) mit Vorlagen schreiben und je Mietvertrag als PDF ablegen.
+- [Wartungen und Prüfungen](anleitungen/wartung.md) planen, Aufträge und Nachweise beim Gerät ablegen.
 - [Benachrichtigungen einrichten](anleitungen/benachrichtigungen.md): Hinweise zu Fristen und Aufgaben per E-Mail, als Mitteilung auf Handy und Computer oder per Webhook, etwa an n8n oder Home Assistant.
 - [KI-Assistenten anbinden](anleitungen/ki-assistenten.md): Claude, ChatGPT und andere Assistenten über den MCP-Server mit deinen Daten verbinden.
 

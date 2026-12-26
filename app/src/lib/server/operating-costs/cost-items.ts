@@ -25,6 +25,7 @@ import {
 	expenses,
 	leases,
 	properties,
+	statementReceiptShares,
 	units,
 	type AllocationKeyKind,
 	type Fuel,
@@ -363,6 +364,14 @@ export async function updateCostItem(
 			: [db.delete(costItemUnitAmounts).where(eq(costItemUnitAmounts.costItemId, costItemId))]),
 		...(moved
 			? [
+					db
+						.delete(statementReceiptShares)
+						.where(
+							and(
+								eq(statementReceiptShares.accountId, accountId),
+								eq(statementReceiptShares.costItemId, costItemId)
+							)
+						),
 					db
 						.update(documents)
 						.set({ propertyId: input.propertyId })

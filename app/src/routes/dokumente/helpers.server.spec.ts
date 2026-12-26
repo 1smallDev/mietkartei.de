@@ -159,6 +159,7 @@ describe('documentRow', () => {
 			mimeType: 'application/pdf',
 			size: 1234,
 			storageKey: 'a/d1',
+			letterBatchId: null,
 			propertyId: 'p1',
 			unitId: null,
 			leaseId: 'l1',
@@ -166,6 +167,8 @@ describe('documentRow', () => {
 			costItemId: null,
 			expenseId: 'e1',
 			taskId: null,
+			handoverId: null,
+			equipmentId: null,
 			uploadedBy: 'user-a',
 			sharedWithTenant: false,
 			createdAt

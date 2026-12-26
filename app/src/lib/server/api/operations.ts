@@ -310,9 +310,12 @@ function documentEntry(document: Document) {
 
 /** The answer to a refused upload or assignment. */
 function documentRefused(
-	reason: 'too-large' | 'empty' | 'unknown-link' | 'quota' | 'missing'
+	reason: 'too-large' | 'empty' | 'unknown-link' | 'property-locked' | 'quota' | 'missing'
 ): never {
 	if (reason === 'missing') notFound('Document');
+	if (reason === 'property-locked') {
+		invalid('Maintenance contracts and inspection records must stay with their property.');
+	}
 	if (reason === 'unknown-link') {
 		notFound('A linked record (or a unit or cost item of another property)');
 	}
@@ -575,7 +578,7 @@ export const operations: Operation[] = [
 	},
 	{
 		name: 'get_reminder_state',
-		description: `Returns the dunning state (Mahnwesen) of one lease today: the open items oldest first, the overdue total, the reminders and dunning letters (Zahlungserinnerung, Mahnungen) already sent, the level the next letter should have, and the default interest (Verzugszinsen, § 288 BGB) on the open items with the Basiszinssatz it uses. Interest rates are in basis points (152 = 1.52 %). Letters are written in the app. ${AMOUNTS}`,
+		description: `Returns the dunning state (Mahnwesen) of one lease today: the open items oldest first, the overdue total, unassigned incoming bank payments that should be reviewed first (pendingPayments, without IBAN, name or purpose), the reminders and dunning letters (Zahlungserinnerung, Mahnungen) already sent, the level the next letter should have, and the default interest (Verzugszinsen, § 288 BGB) on the open items with the Basiszinssatz it uses. Interest rates are in basis points (152 = 1.52 %). Letters are written in the app. ${AMOUNTS}`,
 		method: 'GET',
 		path: '/leases/{id}/reminders',
 		scope: 'read',
@@ -1594,7 +1597,7 @@ export const operations: Operation[] = [
 				documentId,
 				documentLinks(input)
 			);
-			if (!result.ok) documentRefused(result.reason === 'missing' ? 'missing' : 'unknown-link');
+			if (!result.ok) documentRefused(result.reason);
 			return documentEntry((await getDocument(db, caller.user.accountId, documentId))!);
 		}
 	},

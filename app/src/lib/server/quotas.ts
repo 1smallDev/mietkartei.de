@@ -16,9 +16,11 @@ import {
 	costItems,
 	depositTransactions,
 	emailChanges,
+	equipment,
 	expenses,
 	insurancePolicies,
 	lettings,
+	letterTemplates,
 	viewingSlots,
 	applicants,
 	appointments,
@@ -38,6 +40,8 @@ import {
 	properties,
 	rentChanges,
 	rentCharges,
+	statementInquiries,
+	statementReceiptShares,
 	statementResults,
 	tasks,
 	tenants,
@@ -65,6 +69,7 @@ export const QUOTAS = {
 	leasePersons: { table: leasePersons, max: 20_000, label: 'Einträge zur Personenzahl' },
 	depositTransactions: { table: depositTransactions, max: 20_000, label: 'Kautionsbuchungen' },
 	payments: { table: payments, max: 200_000, label: 'Zahlungen' },
+	letterTemplates: { table: letterTemplates, max: 200, label: 'Briefvorlagen' },
 	paymentReminders: {
 		table: paymentReminders,
 		max: 50_000,
@@ -95,9 +100,16 @@ export const QUOTAS = {
 	},
 	/** One per lease and approved statement. */
 	statementResults: { table: statementResults, max: 200_000, label: 'Abrechnungsergebnisse' },
+	statementInquiries: {
+		table: statementInquiries,
+		max: 100_000,
+		label: 'Anliegen zu Abrechnungen'
+	},
+	statementReceiptShares: { table: statementReceiptShares, max: 200_000, label: 'Belegfreigaben' },
 	/** One per lease and year. */
 	co2CostSplits: { table: co2CostSplits, max: 50_000, label: 'CO₂-Kostenaufteilungen' },
 	tasks: { table: tasks, max: 20_000, label: 'Aufgaben' },
+	equipment: { table: equipment, max: 20_000, label: 'Geräte' },
 	serviceProviders: { table: serviceProviders, max: 2_000, label: 'Dienstleister' },
 	insurancePolicies: { table: insurancePolicies, max: 2_000, label: 'Versicherungen' },
 	lettings: { table: lettings, max: 2_000, label: 'Neuvermietungen' },

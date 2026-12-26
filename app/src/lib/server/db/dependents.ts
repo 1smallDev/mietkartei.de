@@ -28,6 +28,7 @@ import {
 	depositTransactions,
 	dismissedHints,
 	documents,
+	equipment,
 	emailChanges,
 	expenses,
 	handoverProtocols,
@@ -56,6 +57,8 @@ import {
 	rentChanges,
 	rentCharges,
 	sessions,
+	statementInquiries,
+	statementReceiptShares,
 	statementResults,
 	tasks,
 	taxYears,
@@ -106,12 +109,34 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 		costItems,
 		[
 			[costItemUnitAmounts.costItemId, 'delete'],
+			[statementReceiptShares.costItemId, 'delete'],
 			[documents.costItemId, 'clear'],
 			[expenses.costItemId, 'clear']
 		]
 	],
-	[documents, [[tenantMeterReports.documentId, 'clear']]],
+	[
+		documents,
+		[
+			[tenantMeterReports.documentId, 'clear'],
+			[statementReceiptShares.documentId, 'delete']
+		]
+	],
+	[
+		statementResults,
+		[
+			[statementInquiries.resultId, 'delete'],
+			[statementReceiptShares.resultId, 'delete']
+		]
+	],
+	[
+		equipment,
+		[
+			[tasks.equipmentId, 'clear'],
+			[documents.equipmentId, 'clear']
+		]
+	],
 	[expenses, [[documents.expenseId, 'clear']]],
+	[handoverProtocols, [[documents.handoverId, 'clear']]],
 	[insurancePolicies, [[costItems.insurancePolicyId, 'clear']]],
 	[
 		leases,
@@ -174,6 +199,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[contraAccounts.propertyId, 'clear'],
 			[costItems.propertyId, 'delete'],
 			[documents.propertyId, 'clear'],
+			[equipment.propertyId, 'delete'],
 			[expenses.propertyId, 'clear'],
 			[insurancePolicies.propertyId, 'delete'],
 			[meters.propertyId, 'delete'],
@@ -211,6 +237,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[billingCircleUnits.unitId, 'delete'],
 			[costItemUnitAmounts.unitId, 'delete'],
 			[documents.unitId, 'clear'],
+			[equipment.unitId, 'clear'],
 			[expenses.unitId, 'clear'],
 			[lettings.unitId, 'delete'],
 			[meters.unitId, 'delete']

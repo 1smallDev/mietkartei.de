@@ -45,13 +45,30 @@ mietkartei wählt vor, was am besten passt. Zu einer Gutschrift schlägt mietkar
 - der Name der Einheit im Verwendungszweck,
 - eine Zuordnungsregel.
 
+Passt der Nachname zu mehreren Mietverträgen und helfen weder Regel noch IBAN weiter, prüft mietkartei zusätzlich die Einheit. Bleibt die Zuordnung mehrdeutig, wählst du den Vertrag selbst.
+
 Passt der Vorschlag, klickst du **Zuordnen**. Ordnest du einen Umsatz als Miete einem Mietvertrag zu, merkt sich mietkartei die IBAN (ohne IBAN den Namen) als bestätigte Regel; die nächste Überweisung ordnet der Import dann selbst zu. Zahlt jemand für mehrere Mietverträge, etwa das Jobcenter, und du ordnest einen Umsatz einem anderen Vertrag zu, als die Regel sagt, wird die Regel wieder zum bloßen Vorschlag. Zahlt ein Paar mit einer Überweisung für zwei Mietverträge, etwa Wohnung und Stellplatz, teilst du den Betrag über **Zahlung für zwei Verträge? Betrag aufteilen** auf. Den Punkt gibt es nur, wenn du mehr als einen Mietvertrag hast. Für Geld, das du überweist, schlägt mietkartei nur dann einen Mietvertrag vor, wenn der Betrag genau einem offenen Guthaben aus einer Nebenkostenabrechnung entspricht; diese Auszahlung gehört aufs Mietkonto. Bezahlst du einen Mieter dagegen für die Hausordnung, ist das eine Ausgabe und gehört nicht auf sein Mietkonto. Ausgaben wie die Rechnung der Stadtwerke buchst du unter **Ausgabe**, sie erscheinen dann in der Auswertung. Fehlt dir ein passendes Gegenkonto oder ein Dienstleister, legst du es direkt am Feld mit **Neues Gegenkonto** oder **Neuer Dienstleister** an; danach kommst du zum Umsatz zurück, und der neue Eintrag ist schon gewählt. Der Dienstleister ist freiwillig: Das Finanzamt oder die Stadtkasse musst du nicht als Dienstleister anlegen. Deckt eine Überweisung mehrere Konten ab, öffnest du dort **Auf mehrere Konten aufteilen?** und trägst bis zu drei weitere Teile ein, der Rest bleibt auf dem Konto oben. So teilst du das Hausgeld in umlagefähige Kosten, nicht umlagefähige Kosten und Rücklage, oder eine Darlehensrate in Zinsen und Tilgung. Beim nächsten Umsatz desselben Empfängers schlägt mietkartei die Aufteilung vom letzten Mal vor. Eine Erstattung, etwa ein Guthaben von den Stadtwerken, buchst du bei der Gutschrift unter **Erstattung einer Ausgabe**; sie senkt die Kosten der Kategorie. Zinsen, Privatentnahmen und andere Einnahmen buchst du unter **Privat oder Sonstiges**. Sie zählen weder als Mieteinnahme noch als Ausgabe. Die Einkommensteuer zahlst du privat, sie ist also eine Privatentnahme; die Grundsteuer dagegen ist eine Ausgabe der Kategorie Betriebskosten. Umsätze, die nichts mit der Vermietung zu tun haben, ignorierst du. Hast du versehentlich ignoriert, klickst du gleich danach **Rückgängig**. Später findest du den Umsatz unter dem Filter **Ignoriert** und holst ihn mit **Wieder öffnen** zurück. Ein erneuter Import öffnet ihn nicht von selbst, die Vorschau zeigt ihn aber als ignoriert an.
+
+### Vor einer Zahlungserinnerung oder Mahnung
+
+Im **Mietkonto** des Vertrags siehst du unter **Zahlungserinnerung und Mahnung**, ob ein offener Bankumsatz zum Rückstand passen könnte. Auch in der **Mietkonto**-Übersicht (einschließlich **Miete ist da**) und in den Hinweisen weist mietkartei mit **Zahlung prüfen** auf passende offene Eingänge hin, damit du keine Zahlung doppelt buchst oder vorschnell mahnst. Fehlen Bankdaten oder haben die genutzten Konten den erwarteten Zahlungstag noch nicht erreicht, zeigt mietkartei einen Hinweis. Prüfe dann unter **Bank**, ob du noch Umsätze importieren oder abrufen musst. Ohne Bankverbindung zählen wie bisher die von Hand gebuchten Zahlungen.
+
+Die Suche beginnt 31 Tage vor der Fälligkeit des ältesten offenen Postens (bzw. vor heute bei noch nicht fälliger Miete) und reicht bis heute. Sie berücksichtigt Zuordnungsregeln, bekannte IBANs, Mieternamen und Einheiten. Gibt es keinen Zuordnungsvorschlag, kann im Mietvertrag auch der genaue Betrag eines offenen Postens oder des gesamten Rückstands ein Hinweis sein. Zwei gleich hohe Eingänge bleiben einzeln sichtbar.
+
+Hast du zum Beispiel 1.040 € auf Wohnung und Garage aufgeteilt, kann die nächste Überweisung über 1.040 € von derselben IBAN bei beiden Verträgen erscheinen. Prüfe unter **Bank**, ob du den Betrag wieder aufteilen musst, auch wenn dort nur ein Vertrag vorausgewählt ist.
+
+- **Die Zahlung gehört zum Vertrag.** Öffne den Umsatz mit **Prüfen und zuordnen** und bestätige die Zuordnung unter **Bank**. Von 990 € Rückstand bleiben nach einer Zahlung von 600 € noch 390 € offen. Ist alles bezahlt, entfällt das Schreiben. Hebst du die Zuordnung auf, prüft mietkartei den Eingang wieder.
+- **Die offenen Treffer betreffen etwas anderes.** Begründe kurz, warum du das Schreiben trotzdem erstellst. Die Begründung steht nur im internen Protokoll. Die Umsätze bleiben für die nächste Prüfung offen.
+
+Beim Erstellen prüft mietkartei die Eingänge erneut. Ist inzwischen eine passende Zahlung hinzugekommen, siehst du sie vor dem Speichern. Das gilt auch für eine letzte Mahnung. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat.
 
 ### Schon von Hand erfasst?
 
 Hast du eine Zahlung schon von Hand erfasst, etwa als Ausgabe oder beim Beleg mit **Bezahlt am**, und importierst danach den Kontoauszug, zeigt der Umsatz oben **Schon von Hand erfasst?** mit den Ausgaben gleichen Betrags aus 45 Tagen um das Buchungsdatum. Mit **Verbinden** gilt der Umsatz als zugeordnet, und die Ausgabe übernimmt das Buchungsdatum der Bank; ihr Beleg, Dienstleister und ihre Dateien bleiben. So zählt das Geld nur einmal. Eine bestätigte Regel bucht einen solchen Umsatz beim Import nicht selbst, die Vorschau sagt dazu „Schon von Hand erfasst“. Hebst du die Zuordnung später auf, bleibt die von Hand erfasste Ausgabe stehen.
 
 ## 5. Auf Gegenkonten buchen
+
+Unter **Bank → Mehr** findest du **Gegenkonten** und **DATEV**. Beide Reiter erscheinen direkt unter **Bank**, sobald du ein Gegenkonto anlegst, bei einer Bankverbindung die Kontonummer in der Buchhaltung einträgst oder die DATEV-Nummern speicherst.
 
 Führst du deine Buchhaltung mit Kontonummern, etwa nach DATEV, legst du unter **Bank → Gegenkonten** deine Konten an: Nummer, Name, Art und, wo es passt, das Objekt. Zum Beispiel:
 
@@ -79,7 +96,7 @@ Buchst du einen Umsatz auf ein Gegenkonto, merkt sich mietkartei den Absender ge
 
 ## 7. Als DATEV-Buchungsstapel ausgeben
 
-Unter **Bank → DATEV** trägst du einmal die Beraternummer und die Mandantennummer ein, die dir dein Steuerberater nennt. Dann wählst du den Zeitraum, standardmäßig das Vorjahr, und klickst **Buchungsstapel herunterladen**. Die Datei im DATEV-Format liest dein Steuerberater in DATEV ein.
+Unter **Bank → DATEV** (anfangs unter **Mehr**) trägst du einmal die Beraternummer und die Mandantennummer ein, die dir dein Steuerberater nennt. Dann wählst du den Zeitraum, standardmäßig das Vorjahr, und klickst **Buchungsstapel herunterladen**. Die Datei im DATEV-Format liest dein Steuerberater in DATEV ein.
 
 Jeder zugeordnete Umsatz wird eine Buchung von der Kontonummer der Bankverbindung auf das Gegenkonto, etwa 1200 an 8005. Eine Miete, die mietkartei in Kaltmiete und Vorauszahlungen aufgeteilt hat, ergibt zwei Buchungen. Fehlt der Bankverbindung oder dem Gegenkonto die Nummer, oder ist ein Umsatz ohne Gegenkonto gebucht, kommt er nicht in die Datei. Die Seite listet solche Umsätze mit dem Grund auf, damit du die Nummer ergänzen kannst. Ein Stapel umfasst höchstens ein Kalenderjahr, weil DATEV je Stapel nur ein Wirtschaftsjahr annimmt.
 

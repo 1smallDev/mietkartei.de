@@ -21,10 +21,33 @@
 			label: 'Einheiten',
 			also: [`/objekte/${data.property.id}/einheiten`]
 		},
-		{ href: `/objekte/${data.property.id}/zaehler`, label: 'Zähler' },
-		{ href: `/objekte/${data.property.id}/abrechnungskreise`, label: 'Abrechnungskreise' },
-		{ href: `/objekte/${data.property.id}/versicherungen`, label: 'Versicherungen' },
-		...(data.property.kind === 'condominium'
+		{
+			href: `/objekte/${data.property.id}/briefe`,
+			label: 'Briefe',
+			more: !data.hasCorrespondence && 'Vorlagen und Serienbriefe für Mieter'
+		},
+		{
+			href: `/objekte/${data.property.id}/zaehler`,
+			label: 'Zähler',
+			more: data.property.kind === 'condominium' && !data.hasMeters && 'Ablesungen erfassen'
+		},
+		{
+			href: `/objekte/${data.property.id}/wartung`,
+			label: 'Wartung',
+			more: !data.hasEquipment && 'Geräte, Prüfungen und Verträge verwalten'
+		},
+		{
+			href: `/objekte/${data.property.id}/abrechnungskreise`,
+			label: 'Abrechnungskreise',
+			more:
+				!data.hasCircles && !data.multipleUnits && 'Kosten nur auf bestimmte Einheiten verteilen'
+		},
+		{
+			href: `/objekte/${data.property.id}/versicherungen`,
+			label: 'Versicherungen',
+			more: !data.hasPolicies && 'Beiträge und Kündigungsfristen verwalten'
+		},
+		...(data.property.kind === 'condominium' || data.hasAssociationStatements
 			? [{ href: `/objekte/${data.property.id}/hausgeld`, label: 'Hausgeld' }]
 			: []),
 		{ href: `/objekte/${data.property.id}/steuer`, label: 'Steuer' },
@@ -38,6 +61,7 @@
 		const creates: Record<string, { href: string; label: string }> = {
 			[base]: { href: neu, label: 'Einheit anlegen' },
 			[`${base}/zaehler`]: { href: neu, label: 'Zähler anlegen' },
+			[`${base}/wartung`]: { href: neu, label: 'Gerät anlegen' },
 			[`${base}/abrechnungskreise`]: {
 				href: neu,
 				label: 'Abrechnungskreis anlegen'
@@ -48,6 +72,8 @@
 				label: 'Hausgeldabrechnung erfassen'
 			}
 		};
+		if (data.role === 'viewer') return undefined;
+		if (page.url.pathname === `${base}/wartung` && data.property.archivedAt) return undefined;
 		return creates[page.url.pathname];
 	});
 	// "Bearbeiten" edits the property, so it shows on the tabs, not on a unit or a form below them.

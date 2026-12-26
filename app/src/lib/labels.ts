@@ -353,6 +353,7 @@ export const auditEntityLabels: Record<string, string> = {
 	cost_item: 'Beleg',
 	meter: 'Zähler',
 	insurance_policy: 'Versicherung',
+	equipment: 'Gerät',
 	association_statement: 'Hausgeldabrechnung',
 	tax_year: 'Steuerjahr',
 	calendar_feed: 'Kalender-Link',
@@ -360,6 +361,7 @@ export const auditEntityLabels: Record<string, string> = {
 	meter_reading: 'Zählerstand',
 	statement: 'Betriebskostenabrechnung',
 	document: 'Dokument',
+	letter_template: 'Briefvorlage',
 	task: 'Aufgabe',
 	serviceProvider: 'Dienstleister',
 	letting: 'Neuvermietung',
@@ -368,6 +370,7 @@ export const auditEntityLabels: Record<string, string> = {
 	appointment_booking: 'Terminbuchung',
 	tenant_portal: 'Mieterportal',
 	tenant_meter_report: 'Gemeldeter Zählerstand',
+	statement_inquiry: 'Anliegen zur Abrechnung',
 	expense: 'Ausgabe',
 	import: 'Datenübernahme'
 };

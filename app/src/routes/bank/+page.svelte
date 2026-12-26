@@ -7,7 +7,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import { formatDate } from '#lib/dates.ts';
-	import { formatIban } from '#lib/domain/bank-matching.ts';
+	import { formatIban, suggestionSourceLabels } from '#lib/domain/bank-matching.ts';
 	import { pluralize } from '#lib/format.ts';
 	import {
 		bankTransactionStatusLabels,
@@ -81,14 +81,6 @@
 		if (bankAccountId) params.push(`konto=${encodeURIComponent(bankAccountId)}`);
 		return params.length ? `/bank?${params.join('&')}` : '/bank';
 	}
-
-	const sourceLabels = {
-		rule: 'nach Regel',
-		iban: 'gleiche IBAN wie früher',
-		name: 'Name des Mieters im Text',
-		unit: 'Name der Einheit im Text',
-		guthaben: 'Guthaben aus der Abrechnung'
-	} as const;
 
 	/** The lease preselected in a row: what was typed before an error, else the suggestion. */
 	function preselected(transaction: (typeof data.transactions)[number]): string {
@@ -338,12 +330,11 @@
 		{@render submitRow(transaction, 'Zuordnen')}
 		{#if transaction.suggestion}
 			<p class="muted small hint">
-				Vorschlag: {sourceLabels[transaction.suggestion.source]}
+				Vorschlag: {suggestionSourceLabels[transaction.suggestion.source]}
 			</p>
 		{/if}
 		{#if data.leases.length > 1}
-			<!-- Spread open only when true: open={false} compiles to details.open = false, which folds
-			     the section back shut on hydration if it was opened before JavaScript loaded. -->
+			<!-- Spread open only when true so hydration does not fold back a click made before JS loads. -->
 			<details
 				class="split"
 				{...rowValue(transaction, 'splitLeaseId') !== '' ? { open: true } : {}}
@@ -545,6 +536,7 @@
 				>Neuer Dienstleister</a
 			>
 		</div>
+		<!-- Spread open only when true so hydration does not fold back a click made before JS loads. -->
 		<details class="split" {...splitValue(transaction, 1, 'Target') !== '' ? { open: true } : {}}>
 			<summary>Auf mehrere Konten aufteilen? Etwa Hausgeld oder Darlehensrate</summary>
 			<p class="muted small hint">

@@ -276,14 +276,15 @@
 	· <a href="/vertraege/{lease.id}/mietkonto">Mietkonto</a>
 </p>
 
-<h2>Kaution</h2>
-<p aria-label="Kaution">
-	Vereinbart <strong><Money cents={lease.securityDeposit} /></strong>, erhalten
-	<strong><Money cents={data.deposit.received} /></strong>{#if data.deposit.outstanding > 0}, offen <Money
-			cents={data.deposit.outstanding}
-		/>{/if}
-	· <a href="/vertraege/{lease.id}/kaution">Kaution</a>
-</p>
+{#if data.showDeposit}
+	<h2>Kaution</h2>
+	<p aria-label="Kaution">
+		Vereinbart <strong><Money cents={lease.securityDeposit} /></strong>, erhalten
+		<strong><Money cents={data.deposit.received} /></strong>{#if data.deposit.outstanding > 0},
+			offen <Money cents={data.deposit.outstanding} />{/if}
+		· <a href="/vertraege/{lease.id}/kaution">Kaution</a>
+	</p>
+{/if}
 
 <!-- The head count only feeds cost allocation by persons; a parking space has none. -->
 {#if lease.kind !== 'parking'}
@@ -364,11 +365,30 @@
 	</p>
 {/if}
 {#if data.deadlines}
-	<ul class="deadlines" aria-label="Fristen">
-		<li>Zählerstände ablesen am {formatDate(data.deadlines.readMeters)}</li>
-		<li>Kaution abrechnen bis {formatDate(data.deadlines.settleDeposit)}</li>
-		<li>Betriebskostenabrechnung bis {formatDate(data.deadlines.operatingCostStatement)}</li>
-	</ul>
+	{#if data.deadlines.readMeters || data.deadlines.settleDeposit || data.deadlines.statements.length}
+		<ul class="deadlines" aria-label="Fristen">
+			{#if data.deadlines.readMeters}
+				<li>Zählerstände ablesen am {formatDate(data.deadlines.readMeters)}</li>
+			{/if}
+			{#if data.deadlines.settleDeposit}
+				<li>Kaution abrechnen bis {formatDate(data.deadlines.settleDeposit)} (Richtwert)</li>
+			{/if}
+			{#each data.deadlines.statements as statement (statement.propertyId)}
+				{#if statement.deadline}
+					<li>
+						Betriebskostenabrechnung bis {formatDate(statement.deadline)}{lease.extraUnits.length
+							? ' · ' + statement.units.join(', ')
+							: ''}
+					</li>
+				{/if}
+			{/each}
+		</ul>
+	{/if}
+	<p>
+		<a class="button secondary" href="/vertraege/{lease.id}/mieterwechsel"
+			>Mieterwechsel planen und prüfen</a
+		>
+	</p>
 {/if}
 {#if !lease.terminatedAt}
 	<!-- Behind a button and a question: ending a lease is rare, and an open form invites a slip. -->

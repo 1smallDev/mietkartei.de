@@ -1536,6 +1536,19 @@ export const co2CostSplits = sqliteTable(
 
 // Documents
 
+/** Reusable correspondence for all properties of an account. Filed PDFs keep their own text. */
+export const letterTemplates = sqliteTable(
+	'letter_templates',
+	{
+		id: id(),
+		accountId: accountId(),
+		name: text('name').notNull(),
+		subject: text('subject').notNull(),
+		body: text('body').notNull()
+	},
+	(table) => [uniqueIndex('letter_templates_account_name_unique').on(table.accountId, table.name)]
+);
+
 /** An uploaded file, stored via the storage adapter under `<accountId>/<id>`. */
 export const documents = sqliteTable(
 	'documents',
@@ -1546,6 +1559,8 @@ export const documents = sqliteTable(
 		mimeType: text('mime_type').notNull(),
 		size: integer('size').notNull(),
 		storageKey: text('storage_key').notNull(),
+		/** PDFs filed together from the property's Briefe tab. */
+		letterBatchId: text('letter_batch_id'),
 		propertyId: text('property_id').references(() => properties.id, { onDelete: 'no action' }),
 		unitId: text('unit_id').references(() => units.id, { onDelete: 'no action' }),
 		leaseId: text('lease_id').references(() => leases.id, { onDelete: 'no action' }),
@@ -1553,10 +1568,16 @@ export const documents = sqliteTable(
 		costItemId: text('cost_item_id').references(() => costItems.id, { onDelete: 'no action' }),
 		/** The Ausgabe the document is the receipt of. */
 		expenseId: text('expense_id').references(() => expenses.id, { onDelete: 'no action' }),
-		/**
-		 * The Schadensmeldung the tenant sent the photo with; deleting a task clears it first.
-		 */
+		/** A tenant's damage photo or the proof of one maintenance visit. */
 		taskId: text('task_id').references((): AnySQLiteColumn => tasks.id, {
+			onDelete: 'no action'
+		}),
+		/** A photo of the move-in or move-out protocol of this lease. */
+		handoverId: text('handover_id').references(() => handoverProtocols.id, {
+			onDelete: 'no action'
+		}),
+		/** The equipment a maintenance contract belongs to. */
+		equipmentId: text('equipment_id').references((): AnySQLiteColumn => equipment.id, {
 			onDelete: 'no action'
 		}),
 		uploadedBy: text('uploaded_by').references(() => users.id, { onDelete: 'no action' }),
@@ -1574,6 +1595,8 @@ export const documents = sqliteTable(
 		index('documents_expense_id_idx').on(table.expenseId),
 		index('documents_uploaded_by_idx').on(table.uploadedBy),
 		index('documents_task_id_idx').on(table.taskId),
+		index('documents_handover_id_idx').on(table.handoverId),
+		index('documents_equipment_id_idx').on(table.equipmentId),
 		// The hourly jobs look documents up by their key (discarded_files, document_backups).
 		index('documents_storage_key_idx').on(table.storageKey)
 	]
@@ -1747,6 +1770,50 @@ export const serviceProviders = sqliteTable(
 	(table) => [index('service_providers_account_id_idx').on(table.accountId)]
 );
 
+export const equipmentKinds = [
+	'smoke_alarm',
+	'heating',
+	'lift',
+	'hot_water',
+	'backflow',
+	'extinguisher',
+	'other'
+] as const;
+export type EquipmentKind = (typeof equipmentKinds)[number];
+
+/** A device or installation of a property. Its inspection schedule and history live in tasks. */
+export const equipment = sqliteTable(
+	'equipment',
+	{
+		id: id(),
+		accountId: accountId(),
+		propertyId: text('property_id')
+			.notNull()
+			.references(() => properties.id, { onDelete: 'no action' }),
+		unitId: text('unit_id').references(() => units.id, { onDelete: 'no action' }),
+		kind: text('kind', { enum: equipmentKinds }).notNull(),
+		name: text('name').notNull(),
+		location: text('location'),
+		serialNumber: text('serial_number'),
+		installedOn: text('installed_on'),
+		/** Default provider for new work. Each task records its own contractor. */
+		serviceProviderId: text('service_provider_id').references(() => serviceProviders.id, {
+			onDelete: 'no action'
+		}),
+		contractNumber: text('contract_number'),
+		/** User-entered reminder to review the contract, e.g. before its notice deadline. */
+		contractReviewOn: text('contract_review_on'),
+		note: text('note'),
+		createdAt: createdAt()
+	},
+	(table) => [
+		index('equipment_account_id_idx').on(table.accountId),
+		index('equipment_property_id_idx').on(table.propertyId),
+		index('equipment_unit_id_idx').on(table.unitId),
+		index('equipment_service_provider_id_idx').on(table.serviceProviderId)
+	]
+);
+
 /** Aufgabe with an optional due date. Deadlines derived from the data are computed, not stored. */
 export const tasks = sqliteTable(
 	'tasks',
@@ -1766,12 +1833,17 @@ export const tasks = sqliteTable(
 		done: bool('done', false),
 		doneAt: integer('done_at', { mode: 'timestamp_ms' }),
 		/**
-		 * The copy created when this repeating task was done; reopening removes it again while it is
-		 * open, and keeps the link to a copy done already, so the series is not copied twice.
+		 * The next occurrence. Reopening keeps the link if that occurrence is done or already
+		 * has maintenance records, so completing again does not duplicate the series.
 		 */
 		followUpId: text('follow_up_id').references((): AnySQLiteColumn => tasks.id, {
 			onDelete: 'no action'
 		}),
+		equipmentId: text('equipment_id').references(() => equipment.id, { onDelete: 'no action' }),
+		/** Work order and inspection record of this occurrence only. */
+		orderedOn: text('ordered_on'),
+		performedOn: text('performed_on'),
+		report: text('report'),
 		propertyId: text('property_id').references(() => properties.id, { onDelete: 'no action' }),
 		leaseId: text('lease_id').references(() => leases.id, { onDelete: 'no action' }),
 		/**
@@ -1788,6 +1860,7 @@ export const tasks = sqliteTable(
 	(table) => [
 		index('tasks_account_id_idx').on(table.accountId),
 		index('tasks_property_id_idx').on(table.propertyId),
+		index('tasks_equipment_id_idx').on(table.equipmentId),
 		index('tasks_lease_id_idx').on(table.leaseId),
 		index('tasks_service_provider_id_idx').on(table.serviceProviderId),
 		index('tasks_follow_up_id_idx').on(table.followUpId)
@@ -2117,6 +2190,58 @@ export const tenantMeterReports = sqliteTable(
 		index('tenant_meter_reports_lease_id_idx').on(table.leaseId),
 		index('tenant_meter_reports_meter_id_idx').on(table.meterId),
 		index('tenant_meter_reports_document_id_idx').on(table.documentId)
+	]
+);
+
+export const inquiryKinds = ['question', 'inspection', 'objection'] as const;
+export type InquiryKind = (typeof inquiryKinds)[number];
+
+/** A tenant's message about one delivered statement version and the landlord's public reply. */
+export const statementInquiries = sqliteTable(
+	'statement_inquiries',
+	{
+		id: id(),
+		accountId: accountId(),
+		resultId: text('result_id')
+			.notNull()
+			.references(() => statementResults.id, { onDelete: 'no action' }),
+		/** A line in the frozen lease result. Null means the whole statement. */
+		itemId: text('item_id'),
+		kind: text('kind', { enum: inquiryKinds }).notNull(),
+		reporter: text('reporter').notNull(),
+		message: text('message').notNull(),
+		createdAt: createdAt(),
+		reply: text('reply'),
+		repliedAt: integer('replied_at', { mode: 'timestamp_ms' })
+	},
+	(table) => [
+		index('statement_inquiries_account_id_idx').on(table.accountId, table.repliedAt),
+		index('statement_inquiries_result_id_idx').on(table.resultId)
+	]
+);
+
+/** Permission to view one receipt in one lease's delivered statement version. */
+export const statementReceiptShares = sqliteTable(
+	'statement_receipt_shares',
+	{
+		id: id(),
+		accountId: accountId(),
+		resultId: text('result_id')
+			.notNull()
+			.references(() => statementResults.id, { onDelete: 'no action' }),
+		documentId: text('document_id')
+			.notNull()
+			.references(() => documents.id, { onDelete: 'no action' }),
+		costItemId: text('cost_item_id')
+			.notNull()
+			.references(() => costItems.id, { onDelete: 'no action' }),
+		createdAt: createdAt()
+	},
+	(table) => [
+		index('statement_receipt_shares_account_id_idx').on(table.accountId),
+		uniqueIndex('statement_receipt_shares_unique').on(table.resultId, table.documentId),
+		index('statement_receipt_shares_document_id_idx').on(table.documentId),
+		index('statement_receipt_shares_cost_item_id_idx').on(table.costItemId)
 	]
 );
 

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
 	addDays,
 	addMonths,
@@ -11,6 +11,7 @@ import {
 	type IsoDate
 } from '../dates';
 import { trackedFrom } from '../domain/charges';
+import { EXACT_READING_DAYS } from '../domain/consumption';
 import { co2Deadline } from '../domain/co2';
 import { comparativeSchedule, consentDeadline, lawsuitDeadline } from '../domain/comparative-rent';
 import { depositInstalments } from '../domain/deposit';
@@ -24,6 +25,7 @@ import type { Database } from './db';
 import {
 	co2CostSplits,
 	depositTransactions,
+	equipment,
 	insurancePolicies,
 	meterReadings,
 	meters,
@@ -54,6 +56,7 @@ export type DeadlineKind =
 	| 'comparative_consent'
 	| 'co2_reimbursement'
 	| 'meter_reading'
+	| 'maintenance_contract'
 	| 'insurance_notice'
 	| 'insurance_end';
 
@@ -74,6 +77,7 @@ export const deadlineLegalBasis: Record<DeadlineKind, Citation[]> = {
 	comparative_consent: [cite('bgb-558b', 'Abs. 1 und 2')],
 	co2_reimbursement: [cite('co2kostaufg-6', 'Abs. 2')],
 	meter_reading: [],
+	maintenance_contract: [],
 	insurance_notice: [],
 	insurance_end: []
 };
@@ -99,15 +103,16 @@ export type DeadlineFilter = {
 	today?: IsoDate;
 };
 
-/** Days a reading may lie from the lease end and still count as its final reading. */
-const READING_TOLERANCE_DAYS = 3;
-
 function leaseDetail(lease: LeaseSummary): string {
 	const names = leaseTenantName(lease.tenants);
 	return names ? `${names} · ${leaseLabel(lease)}` : leaseLabel(lease);
 }
 
 type Period = { start: IsoDate; end: IsoDate };
+
+export function hasPrepayments(lease: LeaseSummary) {
+	return lease.operatingCostModel === 'prepayment' || lease.heatingCostModel === 'prepayment';
+}
 
 /**
  * The ended billing periods of a property that overlap one of its leases, from the first lease
@@ -157,10 +162,34 @@ export function billingPeriods(
 	return periods;
 }
 
+/** Look ahead a full year so the period containing the last day is included even if still running. */
+export function finalBillingPeriod(
+	statements: { periodStart: IsoDate; periodEnd: IsoDate }[],
+	end: IsoDate
+) {
+	const year = end.slice(0, 4);
+	return (
+		billingPeriods(statements, [{ start: end, end }], addMonths(end, 12))[0] ?? {
+			start: `${year}-01-01`,
+			end: `${year}-12-31`
+		}
+	);
+}
+
+/** Consumption is split at the start of the next occupancy (including a vacancy).
+ * At the end of the billing period or the meter's lifetime the last day itself is the bound. */
+export function finalReadingDate(
+	end: IsoDate,
+	periodEnd: IsoDate | undefined,
+	removedAt: IsoDate | null
+) {
+	return periodEnd && end < periodEnd && removedAt !== end ? addDays(end, 1) : end;
+}
+
 /**
  * Every deadline of the account sorted by date: the ones to do (overdue ones included, whatever
  * `from` says) and the ones to know about that lie ahead. A fixed number of queries however large
- * the account: listLeases plus eight selects.
+ * the account: listLeases plus nine selects.
  */
 export async function listDeadlines(
 	db: Database,
@@ -177,7 +206,8 @@ export async function listDeadlines(
 		splitRows,
 		meterRows,
 		readingRows,
-		policyRows
+		policyRows,
+		contracts
 	] = await Promise.all([
 		db.select().from(rentChanges).where(eq(rentChanges.accountId, accountId)),
 		db
@@ -242,7 +272,24 @@ export async function listDeadlines(
 			})
 			.from(insurancePolicies)
 			.innerJoin(properties, eq(insurancePolicies.propertyId, properties.id))
-			.where(eq(insurancePolicies.accountId, accountId))
+			.where(eq(insurancePolicies.accountId, accountId)),
+		db
+			.select({
+				id: equipment.id,
+				name: equipment.name,
+				propertyId: equipment.propertyId,
+				property: properties.name,
+				review: equipment.contractReviewOn
+			})
+			.from(equipment)
+			.innerJoin(properties, eq(equipment.propertyId, properties.id))
+			.where(
+				and(
+					eq(equipment.accountId, accountId),
+					isNotNull(equipment.contractReviewOn),
+					isNull(properties.archivedAt)
+				)
+			)
 	]);
 
 	const leaseById = new Map(allLeases.map((lease) => [lease.id, lease]));
@@ -268,9 +315,7 @@ export async function listDeadlines(
 		if (lease.kind !== 'residential') continue;
 		// A lease with Pauschale or Inklusivmiete for both cost groups gets no statement, nor one
 		// with a Pauschale whose tenant buys the heat themselves.
-		if (lease.operatingCostModel !== 'prepayment' && lease.heatingCostModel !== 'prepayment') {
-			continue;
-		}
+		if (!hasPrepayments(lease)) continue;
 		const start = trackedFrom(lease);
 		let ranges = leasesByProperty.get(lease.property.id);
 		if (!ranges) leasesByProperty.set(lease.property.id, (ranges = []));
@@ -413,32 +458,37 @@ export async function listDeadlines(
 			// Zählerstände ablesen at the end, when the unit has meters in place on that day and no
 			// final reading yet. A meter removed before the end or installed after it is not read.
 			const endDate = end.readMeters;
-			const meterIds = [lease.unitId, ...lease.extraUnits.map((unit) => unit.id)]
-				.flatMap((unitId) => metersByUnit.get(unitId) ?? [])
-				.filter(
+			const missingReading = [lease.unit, ...lease.extraUnits].some((unit) => {
+				const active = (metersByUnit.get(unit.id) ?? []).filter(
 					(meter) =>
 						(meter.installedAt === null || meter.installedAt <= endDate) &&
 						(meter.removedAt === null || meter.removedAt >= endDate)
-				)
-				.map((meter) => meter.id);
-			if (meterIds.length > 0) {
-				const read = meterIds.every((meterId) =>
-					readingRows.some(
-						(reading) =>
-							reading.meterId === meterId &&
-							Math.abs(daysBetween(endDate, reading.readAt)) <= READING_TOLERANCE_DAYS
-					)
 				);
-				if (!read) {
-					push({
-						kind: 'meter_reading',
-						date: endDate,
-						title: 'Zählerstände ablesen',
-						detail,
-						href: `/objekte/${lease.property.id}/zaehler`,
-						...base
-					});
-				}
+				if (!active.length) return false;
+				const period = hasPrepayments(lease)
+					? finalBillingPeriod(
+							statementRows.filter((row) => row.propertyId === unit.propertyId),
+							endDate
+						)
+					: null;
+				return active.some((meter) => {
+					const date = finalReadingDate(endDate, period?.end, meter.removedAt);
+					return !readingRows.some(
+						(reading) =>
+							reading.meterId === meter.id &&
+							Math.abs(daysBetween(date, reading.readAt)) <= EXACT_READING_DAYS
+					);
+				});
+			});
+			if (missingReading) {
+				push({
+					kind: 'meter_reading',
+					date: endDate,
+					title: 'Zählerstände ablesen',
+					detail,
+					href: `/objekte/${lease.property.id}/zaehler`,
+					...base
+				});
 			}
 		}
 
@@ -606,6 +656,17 @@ export async function listDeadlines(
 			},
 			false
 		);
+	}
+
+	for (const contract of contracts) {
+		push({
+			kind: 'maintenance_contract',
+			date: contract.review!,
+			title: 'Wartungsvertrag prüfen',
+			detail: `${contract.name} · ${contract.property}`,
+			propertyId: contract.propertyId,
+			href: `/objekte/${contract.propertyId}/wartung#geraet-${contract.id}`
+		});
 	}
 
 	return deadlines
