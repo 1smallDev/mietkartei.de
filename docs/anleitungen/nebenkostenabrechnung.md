@@ -37,6 +37,12 @@ Mit **Speichern und nächsten Beleg** bleiben Objekt und Zeitraum für die näch
 
 Vermietest du eine Eigentumswohnung, kommen die Kosten aus der Hausgeldabrechnung des Verwalters. Wie du sie mit Gesamtkosten und Schlüssel der WEG erfasst, steht unter [Eigentumswohnung vermieten](eigentumswohnung.md).
 
+### Belegeingang für Rechnungen
+
+Unter **Betriebskosten → Belege → Belegeingang** kannst du Rechnungen als PDF, JPG, PNG, WebP oder E-Rechnung (UBL, CII, ZUGFeRD) hochladen oder noch nicht zugeordnete Dateien aus **Dokumente** übernehmen. Dein Browser liest den Text und bei Scans auch die ersten drei Seiten per Texterkennung lokal aus.
+
+Prüfe die vorgeschlagenen Werte direkt neben dem Original. mietkartei warnt bei doppelten Dateien oder Rechnungsnummern, überlappenden Zeiträumen und starken Betragsabweichungen und bietet passende offene Ausgaben zum Verknüpfen an. Erst mit **Als Beleg übernehmen** wird der Beleg angelegt; mit **Nur ablegen** wandert die Datei zurück in **Dokumente**.
+
 ### Zahlungen eines Belegs
 
 Ein Beleg sagt, was für welchen Zeitraum berechnet wurde; bezahlt hast du ihn oft in mehreren Teilen, etwa mit zwölf Abschlägen an den Gasversorger und einer Nachzahlung im nächsten Jahr. Diese Zahlungen sind deine Ausgaben, und sie zählen in der Anlage V im Jahr, in dem das Geld geflossen ist. Damit du nichts doppelt eingibst, verbindest du sie mit dem Beleg:
