@@ -29,6 +29,7 @@ import {
 	rentCharges,
 	statementResults,
 	tasks,
+	taxSelfUse,
 	tenants,
 	units
 } from './db/schema';
@@ -288,17 +289,32 @@ function line(value: number, singular: string, plural: string, suffix = ''): str
 	return value === 0 ? [] : [`${pluralize(value, singular, plural)}${suffix}`];
 }
 
-/** The Neuvermietungen of the units, which go with them (db/dependents.ts). */
-async function lettingLines(db: Database, accountId: string, unitIds: string[]): Promise<string[]> {
-	const counts = await lettingsOnUnits(db, accountId, unitIds);
-	return line(
-		counts.lettings,
-		'Neuvermietung',
-		'Neuvermietungen',
-		counts.applicants
-			? ` mit ${pluralize(counts.applicants, 'Mietinteressent', 'Mietinteressenten')}`
-			: ''
-	);
+/** History removed with a unit, whether deleted alone or with the property. */
+async function unitHistoryLines(
+	db: Database,
+	accountId: string,
+	unitIds: string[]
+): Promise<string[]> {
+	const [counts, periods] = await Promise.all([
+		lettingsOnUnits(db, accountId, unitIds),
+		countIn(db, taxSelfUse, taxSelfUse.unitId, unitIds, eq(taxSelfUse.accountId, accountId))
+	]);
+	return [
+		...line(
+			counts.lettings,
+			'Neuvermietung',
+			'Neuvermietungen',
+			counts.applicants
+				? ` mit ${pluralize(counts.applicants, 'Mietinteressent', 'Mietinteressenten')}`
+				: ''
+		),
+		...line(
+			periods,
+			'Zeitraum der Eigennutzung',
+			'Zeiträume der Eigennutzung',
+			' (dadurch können sich frühere Steuerübersichten ändern)'
+		)
+	];
 }
 
 // Tenants
@@ -446,7 +462,7 @@ async function checkPropertyDeletion(
 		taskCount,
 		meterLine,
 		orphaned,
-		lettingLine
+		unitHistory
 	] = await Promise.all([
 		leasesOnUnits(db, accountId, unitIds),
 		countRows(
@@ -487,7 +503,7 @@ async function checkPropertyDeletion(
 		countRows(db, tasks, and(eq(tasks.accountId, accountId), ofProperty(tasks.propertyId))),
 		meterLines(db, accountId, eq(meters.propertyId, propertyId)),
 		orphanedDocuments(db, accountId, { propertyIds: [propertyId], unitIds, costItemIds }),
-		lettingLines(db, accountId, unitIds)
+		unitHistoryLines(db, accountId, unitIds)
 	]);
 	return {
 		check: {
@@ -497,7 +513,7 @@ async function checkPropertyDeletion(
 			],
 			removes: [
 				...line(unitIds.length, 'Einheit', 'Einheiten'),
-				...lettingLine,
+				...unitHistory,
 				...meterLine,
 				...line(costItemIds.length, 'Beleg', 'Belege'),
 				...line(
@@ -572,7 +588,7 @@ async function checkUnitDeletion(
 		shareCount,
 		meterLine,
 		orphaned,
-		lettingLine,
+		unitHistory,
 		equipmentCount
 	] = await Promise.all([
 		leasesOnUnits(db, accountId, [unitId]),
@@ -592,7 +608,7 @@ async function checkUnitDeletion(
 		),
 		meterLines(db, accountId, eq(meters.unitId, unitId)),
 		orphanedDocuments(db, accountId, { unitIds: [unitId] }),
-		lettingLines(db, accountId, [unitId]),
+		unitHistoryLines(db, accountId, [unitId]),
 		countRows(db, equipment, and(eq(equipment.accountId, accountId), eq(equipment.unitId, unitId)))
 	]);
 	const blockers = [
@@ -612,7 +628,7 @@ async function checkUnitDeletion(
 		check: {
 			blockers,
 			removes: [
-				...lettingLine,
+				...unitHistory,
 				...meterLine,
 				...line(shareCount, 'Anteil in einem Umlageschlüssel', 'Anteile in Umlageschlüsseln'),
 				...documentsLine(orphaned)

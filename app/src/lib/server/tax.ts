@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { csvText, formatCsv } from '../csv';
-import { formatDate, monthOf, today } from '../dates';
+import { formatDate, monthOf, overlap, today } from '../dates';
 import {
 	FORM_YEAR,
 	taxOverview,
@@ -20,7 +20,6 @@ import {
 	associationStatements,
 	expenses,
 	leaseTenants,
-	leases,
 	payments,
 	properties,
 	rentCharges,
@@ -29,6 +28,7 @@ import {
 	tenants,
 	units
 } from './db/schema';
+import { leaseTermsForUnits } from './leases';
 import { ensureCharges } from './ledger';
 import type { PdfTable } from '../domain/letters';
 import type { Report } from './pdf';
@@ -109,12 +109,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		.where(and(eq(units.accountId, accountId), inArray(units.propertyId, propertyIds)))
 		.orderBy(units.name);
 	const unitIds = unitRows.map((unit) => unit.id);
-	const leaseRows = await selectInChunks(unitIds, (ids) =>
-		db
-			.select({ id: leases.id, unitId: leases.unitId })
-			.from(leases)
-			.where(and(eq(leases.accountId, accountId), inArray(leases.unitId, ids)))
-	);
+	const { main: leaseRows, extra } = await leaseTermsForUnits(db, accountId, unitIds);
 	const leaseIds = leaseRows.map((lease) => lease.id);
 	const currentMonth = monthOf(today());
 	const lastMonth = `${year}-12`;
@@ -133,7 +128,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		portfolioRows,
 		statementRows,
 		yearRows,
-		selfUseRows
+		periods
 	] = await Promise.all([
 		selectInChunks(leaseIds, (ids) =>
 			db
@@ -214,22 +209,13 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 			})
 			.from(taxYears)
 			.where(and(eq(taxYears.accountId, accountId), inArray(taxYears.propertyId, propertyIds))),
-		// A lease may have been added after the landlord recorded an open-ended period.
 		selectInChunks(unitIds, (ids) =>
 			db
 				.select({
 					id: taxSelfUse.id,
 					unitId: taxSelfUse.unitId,
 					startDate: taxSelfUse.startDate,
-					endDate: taxSelfUse.endDate,
-					conflict: sql<boolean>`exists (
-					select 1 from leases l where l.account_id = ${taxSelfUse.accountId}
-					and l.start_date <= coalesce(${taxSelfUse.endDate}, '9999-12-31')
-					and coalesce(l.end_date, '9999-12-31') >= ${taxSelfUse.startDate}
-					and (l.unit_id = ${taxSelfUse.unitId} or exists (
-						select 1 from lease_units lu where lu.lease_id = l.id and lu.unit_id = ${taxSelfUse.unitId}
-					))
-				)`.mapWith(Boolean)
+					endDate: taxSelfUse.endDate
 				})
 				.from(taxSelfUse)
 				.where(and(eq(taxSelfUse.accountId, accountId), inArray(taxSelfUse.unitId, ids)))
@@ -237,6 +223,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		)
 	]);
 
+	const occupancies = [...leaseRows, ...extra];
 	const unitName = new Map(unitRows.map((unit) => [unit.id, unit.name]));
 	const leaseUnit = new Map(leaseRows.map((lease) => [lease.id, lease.unitId]));
 	const names = new Map<string, string[]>();
@@ -256,7 +243,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		);
 		const ownStatements = statementRows.filter((row) => row.propertyId === property.id);
 		const ownYearRows = yearRows.filter((row) => row.propertyId === property.id);
-		const ownSelfUse = selfUseRows.filter((row) => ownUnitIds.has(row.unitId));
+		const ownPeriods = periods.filter((row) => ownUnitIds.has(row.unitId));
 		const loanInterest = ownYearRows.find((row) => row.year === year)?.loanInterest ?? null;
 		const overview = taxOverview({
 			year,
@@ -269,14 +256,32 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 			associationStatements: ownStatements,
 			portfolioExpenses: portfolioRows,
 			loanInterest,
-			selfUse: ownSelfUse,
+			selfUse: ownPeriods,
 			rentalShares: new Map(
 				ownYearRows.flatMap((row) =>
 					row.rentalShare === null ? [] : [[row.year, row.rentalShare] as const]
 				)
 			)
 		});
-		if (ownSelfUse.some((period) => period.conflict)) {
+		// A later lease can conflict with private use in the report year or in a year
+		// whose rental share still determines a § 82b instalment.
+		const relevantYears = new Set([
+			year,
+			...overview.maintenancePlans.map((plan) => plan.startYear)
+		]);
+		const ranges = Array.from(relevantYears, (y) => ({ start: `${y}-01-01`, end: `${y}-12-31` }));
+		const selfUse = ownPeriods.map((period) => ({
+			...period,
+			conflict: occupancies.some((lease) => {
+				if (lease.unitId !== period.unitId) return false;
+				const common = overlap(
+					{ start: lease.startDate, end: lease.endDate ?? '9999-12-31' },
+					{ start: period.startDate, end: period.endDate ?? '9999-12-31' }
+				);
+				return common && ranges.some((range) => overlap(common, range));
+			})
+		}));
+		if (selfUse.some((period) => period.conflict)) {
 			overview.findings.push({
 				code: 'self-use-overlap',
 				blocking: true,
@@ -302,7 +307,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 				...ownExpenses.map((row) => row.date),
 				...ownStatements.map((row) => row.periodStart),
 				...ownYearRows.map((row) => String(row.year)),
-				...ownSelfUse.map((row) => row.startDate),
+				...selfUse.map((row) => row.startDate),
 				String(year),
 				...portfolioRows.map((row) => row.date),
 				...(property.acquisitionDate ? [property.acquisitionDate] : [])
@@ -311,7 +316,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		);
 		return {
 			property,
-			page: { ...overview, leases: leaseRowsLabelled, loanInterest, selfUse: ownSelfUse, years }
+			page: { ...overview, leases: leaseRowsLabelled, loanInterest, selfUse, years }
 		};
 	});
 }
