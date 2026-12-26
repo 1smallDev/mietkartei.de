@@ -54,6 +54,7 @@ import {
 	paymentReminders,
 	payments,
 	properties,
+	propertyShares,
 	rentChanges,
 	rentCharges,
 	sessions,
@@ -208,6 +209,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[otherBookings.propertyId, 'clear'],
 			[tasks.propertyId, 'clear'],
 			[taxYears.propertyId, 'delete'],
+			[propertyShares.propertyId, 'delete'],
 			[units.propertyId, 'delete']
 		]
 	],
