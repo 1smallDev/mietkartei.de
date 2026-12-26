@@ -10,6 +10,7 @@ import {
 	appointmentBookings,
 	appointmentSlots,
 	appointments,
+	associationStatementLines,
 	associationStatements,
 	auditLog,
 	bankAccounts,
@@ -107,11 +108,13 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 		]
 	],
 	[contraAccounts, [[matchingRules.contraAccountId, 'delete']]],
+	[associationStatements, [[associationStatementLines.statementId, 'delete']]],
 	[
 		costItems,
 		[
 			[costItemUnitAmounts.costItemId, 'delete'],
 			[statementReceiptShares.costItemId, 'delete'],
+			[associationStatementLines.costItemId, 'clear'],
 			[documents.costItemId, 'clear'],
 			[expenses.costItemId, 'clear']
 		]
@@ -120,7 +123,8 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 		documents,
 		[
 			[tenantMeterReports.documentId, 'clear'],
-			[statementReceiptShares.documentId, 'delete']
+			[statementReceiptShares.documentId, 'delete'],
+			[associationStatements.documentId, 'clear']
 		]
 	],
 	[

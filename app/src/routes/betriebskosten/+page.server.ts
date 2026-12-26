@@ -31,6 +31,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		}));
 	// A statement usually covers the last calendar year.
 	const lastYear = Number(today().slice(0, 4)) - 1;
+	// A Hausgeldabrechnung may cover a different period from the usual calendar year.
 	const start = url.searchParams.get('von') ?? '';
 	const end = url.searchParams.get('bis') ?? '';
 	const linkedPeriod = isIsoDate(start) && isIsoDate(end) && !validatePeriod(start, end);
@@ -38,6 +39,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		groups,
 		properties,
 		due,
+		recentFrom: `${lastYear - 2}-01-01`,
 		defaults: {
 			// A link from a due statement opens the form on its property.
 			propertyId: url.searchParams.get('objekt') ?? undefined,

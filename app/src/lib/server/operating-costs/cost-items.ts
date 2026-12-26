@@ -17,6 +17,7 @@ import { chunkIds, insertInChunks, runBatch, selectInChunks } from '../db/batch'
 import { deleteWithDependents } from '../db/dependents';
 import {
 	allocationKeys,
+	associationStatementLines,
 	billingCircles,
 	costCategories,
 	costItemUnitAmounts,
@@ -354,6 +355,14 @@ export async function updateCostItem(
 	if ('reason' in checked) return { ok: false, reason: checked.reason };
 	const moved = input.propertyId !== existing.propertyId;
 	const amountsStay = checked.keyKind === 'direct' && !moved;
+	// A separate Messdienst invoice without WEG figures was matched for these exact values.
+	const matchChanged =
+		existing.associationTotal === null &&
+		(input.categoryId !== existing.categoryId ||
+			input.allocable !== existing.allocable ||
+			input.periodStart !== existing.periodStart ||
+			input.periodEnd !== existing.periodEnd ||
+			input.amount !== existing.amount);
 	await runBatch(db, [
 		db
 			.update(costItems)
@@ -362,6 +371,20 @@ export async function updateCostItem(
 		...(amountsStay
 			? []
 			: [db.delete(costItemUnitAmounts).where(eq(costItemUnitAmounts.costItemId, costItemId))]),
+		...(moved || matchChanged
+			? [
+					// The WEG statement and its original stay with the old property.
+					db
+						.update(associationStatementLines)
+						.set({ costItemId: null })
+						.where(
+							and(
+								eq(associationStatementLines.accountId, accountId),
+								eq(associationStatementLines.costItemId, costItemId)
+							)
+						)
+				]
+			: []),
 		...(moved
 			? [
 					db

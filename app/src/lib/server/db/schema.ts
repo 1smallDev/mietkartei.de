@@ -9,6 +9,7 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { lineKinds } from '../../domain/association-import';
 import type { CappingPercent } from '../../domain/comparative-rent';
 import { amountInputs } from '../../money';
 import { unitKinds } from '../../units';
@@ -1655,6 +1656,8 @@ export const associationStatements = sqliteTable(
 	{
 		id: id(),
 		accountId: accountId(),
+		/** Original PDF of an import, filed once on the property. */
+		documentId: text('document_id').references(() => documents.id, { onDelete: 'no action' }),
 		propertyId: text('property_id')
 			.notNull()
 			.references(() => properties.id, { onDelete: 'no action' }),
@@ -1686,6 +1689,7 @@ export const associationStatements = sqliteTable(
 	},
 	(table) => [
 		index('association_statements_account_id_idx').on(table.accountId),
+		index('association_statements_document_id_idx').on(table.documentId),
 		uniqueIndex('association_statements_period_unique').on(table.propertyId, table.periodStart)
 	]
 );
@@ -1707,6 +1711,33 @@ export const taxSelfUse = sqliteTable(
 	(table) => [
 		index('tax_self_use_account_id_idx').on(table.accountId),
 		uniqueIndex('tax_self_use_unit_start_unique').on(table.unitId, table.startDate)
+	]
+);
+
+/** The figures confirmed at import. Later edits of the statement or a Beleg leave this record intact. */
+export const associationStatementLines = sqliteTable(
+	'association_statement_lines',
+	{
+		id: id(),
+		accountId: accountId(),
+		statementId: text('statement_id')
+			.notNull()
+			.references(() => associationStatements.id, { onDelete: 'no action' }),
+		/** The Beleg created or matched during import, while still linked. */
+		costItemId: text('cost_item_id').references(() => costItems.id, { onDelete: 'no action' }),
+		/** Zero-based order of the accepted lines. */
+		position: integer('position').notNull(),
+		/** One-based page of the original PDF, null for a line added by hand. */
+		page: integer('page'),
+		description: text('description').notNull(),
+		kind: text('kind', { enum: lineKinds }).notNull(),
+		/** The unit's share in cents. A negative statedBalance is a Guthaben. */
+		amount: integer('amount').notNull()
+	},
+	(table) => [
+		index('association_lines_account_id_idx').on(table.accountId),
+		index('association_lines_statement_id_idx').on(table.statementId, table.position),
+		index('association_lines_cost_item_id_idx').on(table.costItemId)
 	]
 );
 
