@@ -26,6 +26,7 @@ export async function portalConsumption(
 			serialNumber: meters.serialNumber,
 			location: meters.location,
 			unit: meters.unit,
+			removedAt: meters.removedAt,
 			readAt: meterReadings.readAt,
 			value: meterReadings.value,
 			estimated: meterReadings.estimated,
@@ -65,10 +66,11 @@ export async function portalConsumption(
 			const readings = byMeter.get(meter.meterId)!;
 			return {
 				id: meter.meterId,
-				label: [meterLabel(meter), meter.location, units.size > 1 && units.get(meter.unitId!)]
+				label: [meterLabel(meter), units.size > 1 && units.get(meter.unitId!), meter.location]
 					.filter(Boolean)
 					.join(' · '),
 				unit: meter.unit,
+				removedAt: meter.removedAt,
 				latest: readings[0],
 				intervals: readings.slice(1).map((start, index) => {
 					const end = readings[index];

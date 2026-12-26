@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
-import { meterReadings, meters } from './db/schema';
+import { leaseUnits, meterReadings, meters, units } from './db/schema';
 import { getLease } from './leases';
 import { portalConsumption } from './portal-consumption';
 import { seedLease, seedUnit, testDatabase } from './testing';
@@ -19,7 +19,7 @@ async function setup() {
 			.insert(meterReadings)
 			.values({ accountId: 'a', meterId, readAt, value, estimated, note: 'Privat' });
 	const view = (day = '2026-02-01') => portalConsumption(db, { accountId: 'a', lease }, day);
-	return { db, meter, read, view };
+	return { db, propertyId, leaseId, meter, read, view };
 }
 
 describe('consumption in the tenant portal', () => {
@@ -46,6 +46,7 @@ describe('consumption in the tenant portal', () => {
 				id: 'own',
 				label: 'Kaltwasser KW-1 · Bad',
 				unit: 'm³',
+				removedAt: null,
 				latest: end,
 				intervals: [{ start, end, estimated: true, amount: 9.5 }]
 			}
@@ -65,8 +66,8 @@ describe('consumption in the tenant portal', () => {
 		await read('new', '2025-05-01', 8);
 		await read('new', '2025-06-01', 7);
 		expect(await view()).toMatchObject([
-			{ id: 'new', intervals: [{ amount: null }] },
-			{ id: 'old', intervals: [{ amount: 2, estimated: true }] }
+			{ id: 'new', removedAt: null, intervals: [{ amount: null }] },
+			{ id: 'old', removedAt: '2025-05-01', intervals: [{ amount: 2, estimated: true }] }
 		]);
 	});
 
@@ -78,5 +79,32 @@ describe('consumption in the tenant portal', () => {
 		expect(result.intervals).toHaveLength(12);
 		expect(result.intervals[0]).toMatchObject({ amount: 0, end: { readAt: '2025-01-15' } });
 		expect(result.intervals[11].start.readAt).toBe('2025-01-03');
+	});
+
+	it('names the unit before the location when a lease covers extra units', async () => {
+		const { db, propertyId, leaseId, meter, read } = await setup();
+		const [extra] = await db
+			.insert(units)
+			.values({ accountId: 'a', propertyId, name: 'Garage 1', kind: 'parking' })
+			.returning();
+		await db.insert(leaseUnits).values({ accountId: 'a', leaseId, unitId: extra.id });
+		const lease = (await getLease(db, 'a', leaseId))!;
+		await db.insert(meters).values({
+			...meter,
+			id: 'garage',
+			unitId: extra.id,
+			kind: 'electricity',
+			unit: 'kWh',
+			serialNumber: 'ST-2',
+			location: 'Wand'
+		});
+		await read('garage', '2025-02-01', 100);
+		await read('garage', '2025-03-01', 120);
+		const [result] = await portalConsumption(db, { accountId: 'a', lease }, '2026-02-01');
+		expect(result).toMatchObject({
+			id: 'garage',
+			label: 'Strom ST-2 · Garage 1 · Wand',
+			removedAt: null
+		});
 	});
 });

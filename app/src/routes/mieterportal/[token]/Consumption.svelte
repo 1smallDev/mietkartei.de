@@ -24,6 +24,9 @@
 					>
 				{/if}
 			</div>
+			{#if meter.removedAt}
+				<div class="muted small">ausgebaut am {formatDate(meter.removedAt)}</div>
+			{/if}
 			{#if recent}
 				<div class="muted small">
 					{formatDate(recent.start.readAt)} – {formatDate(recent.end.readAt)}
@@ -32,7 +35,9 @@
 					<p>Der Zählerstand ist gesunken. Bitte lassen Sie die Werte vom Vermieter prüfen.</p>
 				{/if}
 				<details>
-					<summary>Zählerstände und Verlauf</summary>
+					<summary
+						>Zählerstände und Verlauf<span class="visually-hidden"> ({meter.label})</span></summary
+					>
 					{#each meter.intervals as interval (interval.end.readAt)}
 						<div class="row interval">
 							<div>
