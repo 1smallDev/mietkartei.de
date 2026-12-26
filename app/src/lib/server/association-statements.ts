@@ -199,11 +199,7 @@ export async function updateAssociationStatement(
 			.update(associationStatements)
 			.set({
 				...input,
-				...taxTreatmentOnEdit(
-					existing.periodStart,
-					input.periodStart,
-					input.reserveWithdrawal === 0
-				)
+				...taxTreatmentOnEdit(existing.periodStart, input.periodStart, input.reserveWithdrawal <= 0)
 			})
 			.where(and(eq(associationStatements.accountId, accountId), eq(associationStatements.id, id))),
 		auditEntry(

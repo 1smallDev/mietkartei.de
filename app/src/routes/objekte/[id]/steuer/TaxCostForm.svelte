@@ -25,7 +25,11 @@
 	let years = $derived(result?.values.maintenanceYears ?? String(source.maintenanceYears ?? ''));
 </script>
 
-<details name="cost" id="position-{source.id}" open={!!result || (selected && !form)}>
+<details
+	name="cost"
+	id="position-{source.id}"
+	{...result || (selected && !form) ? { open: true } : {}}
+>
 	<summary>
 		{formatDate(source.date)} · {source.description}
 		{#if source.unitName}

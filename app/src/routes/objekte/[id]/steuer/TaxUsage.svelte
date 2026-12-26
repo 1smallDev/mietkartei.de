@@ -68,10 +68,12 @@
 <details
 	class="card"
 	id="eigennutzung"
-	open={!!periodForm ||
-		!!manual ||
-		tax.selfUse.some((period) => period.conflict) ||
-		usage.rentalShare === null}
+	{...periodForm ||
+	manual ||
+	tax.selfUse.some((period) => period.conflict) ||
+	usage.rentalShare === null
+		? { open: true }
+		: {}}
 >
 	<summary>
 		<strong>Eigennutzung und Vermietungsanteil</strong>
@@ -82,7 +84,7 @@
 		zählt weiter zur Vermietung. Lass den letzten Tag frei, solange du die Einheit selbst nutzt.
 	</p>
 	{#each tax.selfUse as period (period.id)}
-		<details class="period" open={periodForm?.values.id === period.id}>
+		<details class="period" {...periodForm?.values.id === period.id ? { open: true } : {}}>
 			<summary>
 				{unitNames.get(period.unitId)} · ab {formatDate(period.startDate)}
 				{#if period.endDate}

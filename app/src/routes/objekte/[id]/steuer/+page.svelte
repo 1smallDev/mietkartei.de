@@ -146,7 +146,7 @@
 {@render lineTable('Werbungskosten', tax.costs, 'Summe der Werbungskosten', tax.costsTotal)}
 
 {#key tax.year}
-	<TaxAllocation {tax} {form} />
+	<TaxAllocation {tax} {form} section="plans" />
 {/key}
 
 {#if tax.nonDeductible.length > 0}
@@ -203,6 +203,10 @@
 	</section>
 {/if}
 
+{#key tax.year}
+	<TaxAllocation {tax} {form} section="controls" />
+{/key}
+
 <section aria-labelledby="depreciation">
 	<h2 id="depreciation">Abschreibung (AfA)</h2>
 	{#if tax.depreciation}
@@ -211,9 +215,9 @@
 				property.depreciationRate ?? 0
 			)} % im Jahr = <Money cents={tax.depreciation.yearly} />. {data.year}
 			{tax.depreciation.months === 12 ? 'volles Jahr' : `${tax.depreciation.months} Monate`}:
-			<Money cents={tax.depreciation.amount} /> vor Aufteilung, danach noch <Money
-				cents={tax.depreciation.remaining}
-			/> abzuschreiben.
+			<Money cents={tax.depreciation.amount} />{tax.usage.rentalShare === 100
+				? ''
+				: ' vor Aufteilung'}, danach noch <Money cents={tax.depreciation.remaining} /> abzuschreiben.
 		</p>
 	{/if}
 	<form method="POST" action="?/depreciation" class="card" use:enhance>

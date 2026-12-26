@@ -658,4 +658,31 @@ describe('taxOverview', () => {
 			`2 % von ${formatCents(300_000_00)}, 9 Monate`
 		);
 	});
+
+	it('averages parking units equally on a parking-only property without demanding floor areas', () => {
+		const garage = { id: 'p1', name: 'Garage 1', kind: 'parking' as const, floorArea: null };
+		const garage2 = { id: 'p2', name: 'Garage 2', kind: 'parking' as const, floorArea: null };
+		const halfYear = { unitId: 'p1', startDate: '2025-07-02', endDate: '2025-12-31' };
+		const singleHalf = taxOverview(input({ units: [garage], selfUse: [halfYear] }));
+		expect(singleHalf.usage.calculatedShare).toBeCloseTo((182 * 100) / 365, 6);
+		expect(singleHalf.usage.rentalShare).not.toBeNull();
+
+		const singleFull = taxOverview(
+			input({
+				units: [garage],
+				selfUse: [{ unitId: 'p1', startDate: '2025-01-01', endDate: '2025-12-31' }]
+			})
+		);
+		expect(singleFull.usage.calculatedShare).toBe(0);
+
+		const twoParking = taxOverview(
+			input({
+				units: [garage, garage2],
+				selfUse: [{ unitId: 'p1', startDate: '2025-01-01', endDate: '2025-12-31' }]
+			})
+		);
+		expect(twoParking.usage.calculatedShare).toBe(50);
+		expect(twoParking.usage.rentalShare).toBe(50);
+		expect(twoParking.findings.map((finding) => finding.code)).not.toContain('area-missing');
+	});
 });

@@ -123,14 +123,19 @@ export function usageForYear(input: TaxInput, year: number) {
 		};
 	});
 	const rooms = units.filter((unit) => unit.kind !== 'parking');
+	const basis = rooms.length > 0 ? rooms : units;
 	// For one unit, or when all units have the same share, the areas cancel out.
-	const first = rooms[0]?.rentalShare ?? 100;
+	const first = basis[0]?.rentalShare ?? 100;
 	let calculatedShare: number | null = first;
-	if (rooms.some((unit) => unit.rentalShare !== first)) {
-		const total = rooms.reduce((sum, unit) => sum + (unit.floorArea ?? 0), 0);
-		calculatedShare = rooms.every((unit) => (unit.floorArea ?? 0) > 0)
-			? rooms.reduce((sum, unit) => sum + unit.floorArea! * unit.rentalShare, 0) / total
-			: null;
+	if (basis.some((unit) => unit.rentalShare !== first)) {
+		if (rooms.length === 0) {
+			calculatedShare = basis.reduce((sum, unit) => sum + unit.rentalShare, 0) / basis.length;
+		} else {
+			const total = basis.reduce((sum, unit) => sum + (unit.floorArea ?? 0), 0);
+			calculatedShare = basis.every((unit) => (unit.floorArea ?? 0) > 0)
+				? basis.reduce((sum, unit) => sum + unit.floorArea! * unit.rentalShare, 0) / total
+				: null;
+		}
 	}
 	const manualShare = input.rentalShares?.get(year) ?? null;
 	return {

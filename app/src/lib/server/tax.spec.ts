@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { createAssociationStatement } from './association-statements';
@@ -248,6 +249,48 @@ describe('exports', () => {
 		});
 		expect((await loadTaxOverview(db, 'a', await property(), 2026)).maintenancePlans).toEqual([]);
 		expect(await db.select().from(expenses)).toMatchObject([{ maintenanceYears: null }]);
+	});
+
+	it('keeps the year selector sparse with an old acquisitionDate while including § 82b spread years', async () => {
+		await saveDepreciation(db, contextA, propertyId, {
+			acquisitionDate: '1965-01-01',
+			acquisitionCost: 100_000_00,
+			buildingShare: 80,
+			depreciationRate: 2
+		});
+		const [row] = await db
+			.insert(expenses)
+			.values({
+				accountId: 'a',
+				propertyId,
+				date: '2021-04-01',
+				amount: 10_000_00,
+				category: 'maintenance',
+				description: 'Fassade',
+				maintenanceYears: 3
+			})
+			.returning();
+		const page = await loadTaxOverview(db, 'a', await property(), 2025);
+		expect(page.years).toContain(1965);
+		expect(page.years).toContain(2021);
+		expect(page.years).toContain(2022);
+		expect(page.years).toContain(2023);
+		expect(page.years).not.toContain(1990);
+		expect(page.years).not.toContain(2020);
+		expect(page.years.length).toBeLessThan(10);
+
+		// Turning a positive maintenance expense into a refund clears § 82b while keeping rental share.
+		await db.update(expenses).set({ taxRentalShare: 75 }).where(eq(expenses.id, row.id));
+		await updateExpense(db, contextA, row.id, {
+			date: row.date,
+			amount: -1_000_00,
+			category: 'maintenance',
+			description: row.description,
+			scope: { kind: 'property', id: propertyId }
+		});
+		expect(await db.select().from(expenses)).toMatchObject([
+			{ taxRentalShare: 75, maintenanceYears: null, maintenanceEndYear: null }
+		]);
 	});
 
 	it('writes the lines as CSV with semicolons and decimal commas', async () => {

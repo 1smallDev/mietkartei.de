@@ -60,14 +60,30 @@ export type TaxPage = Omit<TaxOverview, 'leases'> & {
 
 export type TaxPropertyRow = typeof properties.$inferSelect;
 
-/** Include intervening years without cash movements: a § 82b instalment may still fall due. */
-function yearsOf(dates: readonly string[], current: number): number[] {
-	let first = current - 1;
+/** Sparse year list: include cash/event years and active § 82b spread years without filling empty decades. */
+function yearsOf(
+	dates: readonly string[],
+	current: number,
+	spreads: readonly {
+		date: string;
+		maintenanceYears: number | null;
+		maintenanceEndYear: number | null;
+	}[] = []
+): number[] {
+	const years = new Set([current, current - 1]);
 	for (const date of dates) {
 		const year = Number(date.slice(0, 4));
-		if (year >= 1900 && year < first) first = year;
+		if (Number.isInteger(year) && year >= 1900 && year <= current) years.add(year);
 	}
-	return Array.from({ length: current - first + 1 }, (_, i) => current - i);
+	for (const row of spreads) {
+		const count = row.maintenanceYears;
+		if (count === null || ![2, 3, 4, 5].includes(count)) continue;
+		const paid = Number(row.date.slice(0, 4));
+		if (!Number.isInteger(paid) || paid < 1900) continue;
+		const last = Math.min(paid + count - 1, row.maintenanceEndYear ?? paid + count - 1, current);
+		for (let y = paid; y <= last; y++) years.add(y);
+	}
+	return [...years].sort((a, b) => b - a);
 }
 
 export async function loadTaxOverview(
@@ -312,7 +328,15 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 				...portfolioRows.map((row) => row.date),
 				...(property.acquisitionDate ? [property.acquisitionDate] : [])
 			],
-			Number(today().slice(0, 4))
+			Number(today().slice(0, 4)),
+			[
+				...ownExpenses,
+				...ownStatements.map((row) => ({
+					date: row.periodStart,
+					maintenanceYears: row.maintenanceYears,
+					maintenanceEndYear: row.maintenanceEndYear
+				}))
+			]
 		);
 		return {
 			property,
@@ -439,7 +463,13 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 	]);
 	rows.push(['Ergebnis', '85', 'Überschuss', '', formatCentsPlain(page.result)]);
 	for (const item of page.nonDeductible) {
-		rows.push(['Nicht abziehbar', '', item.label, item.reason, formatCentsPlain(item.amount)]);
+		rows.push([
+			'Nicht abziehbar',
+			'',
+			csvText(item.label),
+			csvText(item.reason),
+			formatCentsPlain(item.amount)
+		]);
 	}
 	if (page.usage.manualShare !== null || page.usage.units.some((unit) => unit.privateDays)) {
 		rows.push(['Aufteilung', '', usageSummary(page.usage), '', '']);
@@ -447,7 +477,7 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 			rows.push([
 				'Aufteilung',
 				'',
-				`Einheit ${unit.name}`,
+				csvText(`Einheit ${unit.name}`),
 				`${unit.privateDays} von ${page.usage.days} Tagen privat · ${shareLabel(unit.rentalShare)} vermietet`,
 				''
 			]);
@@ -457,7 +487,7 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 		rows.push([
 			'Aufteilung',
 			'',
-			item.label,
+			csvText(item.label),
 			`${shareLabel(item.share)} von ${formatCents(item.amount)}`,
 			item.rentalAmount === null ? '' : formatCentsPlain(item.rentalAmount)
 		]);
@@ -466,7 +496,7 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 		rows.push([
 			'§ 82b EStDV',
 			'',
-			plan.label,
+			csvText(plan.label),
 			`Basis · ${shareLabel(plan.share)} von ${formatCents(plan.amount)}`,
 			formatCentsPlain(plan.base)
 		]);
@@ -474,7 +504,7 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 			rows.push([
 				'§ 82b EStDV',
 				'',
-				plan.label,
+				csvText(plan.label),
 				`Jahresbetrag ${part.year}`,
 				formatCentsPlain(part.amount)
 			]);
@@ -482,12 +512,14 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 		rows.push([
 			'§ 82b EStDV',
 			'',
-			plan.label,
+			csvText(plan.label),
 			`Rest nach ${page.year}`,
 			formatCentsPlain(plan.remaining)
 		]);
 	}
-	for (const finding of page.findings) rows.push(['Hinweis', '', finding.message, '', '']);
+	for (const finding of page.findings) {
+		rows.push(['Hinweis', '', csvText(finding.message), '', '']);
+	}
 	const head = [
 		[
 			`Steuerübersicht ${page.year}`,
@@ -566,7 +598,7 @@ export function taxReportFor(property: TaxPropertyRow, page: TaxPage, landlord: 
 	if (page.depreciation) {
 		const d = page.depreciation;
 		blocks.push({
-			paragraph: `AfA: Anschaffung am ${formatDate(property.acquisitionDate!)}, Anschaffungskosten ${formatCents(property.acquisitionCost!)}, davon Gebäude ${formatNumber(property.buildingShare!)} % = ${formatCents(d.base)}. ${formatNumber(property.depreciationRate!)} % im Jahr = ${formatCents(d.yearly)}. ${page.year} für ${d.months} Monate vor Aufteilung ${formatCents(d.amount)}. Restwert danach ${formatCents(d.remaining)}.`
+			paragraph: `AfA: Anschaffung am ${formatDate(property.acquisitionDate!)}, Anschaffungskosten ${formatCents(property.acquisitionCost!)}, davon Gebäude ${formatNumber(property.buildingShare!)} % = ${formatCents(d.base)}. ${formatNumber(property.depreciationRate!)} % im Jahr = ${formatCents(d.yearly)}. ${page.year} für ${d.months} Monate${page.usage.rentalShare === 100 ? '' : ' vor Aufteilung'} ${formatCents(d.amount)}. Restwert danach ${formatCents(d.remaining)}.`
 		});
 	}
 	if (page.usage.manualShare !== null || page.usage.units.some((unit) => unit.privateDays)) {

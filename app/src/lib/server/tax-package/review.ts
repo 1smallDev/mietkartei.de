@@ -201,6 +201,7 @@ export async function reviewTaxPackage(
 			page.incomeTotal !== 0 ||
 			page.nonDeductible.length > 0 ||
 			page.loanInterest !== null ||
+			page.maintenancePlans.length > 0 ||
 			page.costs.some((line) => line.key !== 'depreciation' && line.amount !== 0)
 	);
 	for (const { property, page } of reports) {
