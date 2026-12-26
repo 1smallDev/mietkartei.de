@@ -10,19 +10,30 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 ## [Unveröffentlicht]
 
+## [0.18.0] - 2026-12-26
+
 ### Neu
 
-- Vor einer **Zahlungserinnerung oder Mahnung** zeigt dir das Mietkonto mögliche Zahlungseingänge und weist auf fehlende oder veraltete genutzte Bankdaten hin. Auch in der **Mietkonto**-Übersicht (inkl. **Miete ist da**) und in den Hinweisen weist **Zahlung prüfen** auf passende offene Eingänge hin. Du kannst einen Umsatz öffnen und zuordnen; erstellst du ein Schreiben trotz offener Treffer, bleibt deine Begründung im internen Protokoll. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat. Vor dem Speichern prüft mietkartei die Eingänge erneut.
-- Sobald das Vertragsende feststeht, zeigt **Mietvertrag → Mieterwechsel** die Neuvermietung oder den Folgevertrag, einen möglichen Leerstand, die Übergaben und die Zwischenablesung. Für die Schlussabrechnung siehst du Mietkonto, Kaution und die letzte Betriebskostenabrechnung mit der Zustellung für diesen Vertrag.
-- Zu jedem Einzugs- und Auszugsprotokoll kannst du Fotos ablegen. Sie bleiben beim Mietvertrag unter **Dokumente**, auch wenn du das Protokoll löschst.
-- Unter **Objekte → Briefe** (anfangs unter **Mehr**) erstellst du einzelne Briefe und Serienbriefe für laufende Mietverträge. Du kannst Vorlagen mit Platzhaltern speichern und jedes Schreiben in der Vorschau prüfen. Die PDFs liegen beim Objekt und am jeweiligen Mietvertrag. Eine Serie lässt sich als ZIP herunterladen. Die Ablage versendet nichts und gibt keine Dokumente im Mieterportal frei.
-- Unter **Objekte → Wartung** (anfangs unter **Mehr**) erfasst du Geräte und Anlagen mit Wartungsvertrag, planst wiederkehrende Prüfungen und ordnest bestehende Aufgaben zu. Du kannst einen Handwerkerauftrag vorbereiten, eine Terminvergabe starten und je Termin das Ergebnis, Nachweise und Kosten festhalten. Bei Rauchwarnmeldern siehst du Hinweise zum Bundesland des Objekts. Der Prüftermin für den Vertrag erscheint unter **Termine & Fristen**.
+- Im **Mieterportal** können Mieter zugestellte Betriebskostenabrechnungen samt Einzelpositionen und Umlageschlüssel einsehen, Belege anfragen sowie Rückfragen oder Einwendungen absenden. Die Vermieterseite zeigt offene Anliegen unter **Aufgaben**, erlaubt explizite Belegfreigaben je Datei und Abrechnungsfassung sowie je Anliegen eine Antwort direkt am Mietvertrag ([#538](https://github.com/OliverHennhoefer/mietkartei.de/pull/538)).
+- Das **Mieterportal** zeigt den Verbrauch zwischen übernommenen Zählerablesungen der eigenen Wohnungszähler mit bis zu zwölf aufklappbaren Zeiträumen ([#525](https://github.com/OliverHennhoefer/mietkartei.de/pull/525)).
+- Vor einer **Zahlungserinnerung oder Mahnung** zeigt dir das Mietkonto mögliche Zahlungseingänge und weist auf fehlende oder veraltete genutzte Bankdaten hin. Auch in der **Mietkonto**-Übersicht (inkl. **Miete ist da**) und in den Hinweisen weist **Zahlung prüfen** auf passende offene Eingänge hin. Du kannst einen Umsatz öffnen und zuordnen; erstellst du ein Schreiben trotz offener Treffer, bleibt deine Begründung im internen Protokoll. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat. Vor dem Speichern prüft mietkartei die Eingänge erneut ([#524](https://github.com/OliverHennhoefer/mietkartei.de/pull/524)).
+- Sobald das Vertragsende feststeht, zeigt **Mietvertrag → Mieterwechsel** die Neuvermietung oder den Folgevertrag, einen möglichen Leerstand, die Übergaben und die Zwischenablesung. Für die Schlussabrechnung siehst du Mietkonto, Kaution und die letzte Betriebskostenabrechnung mit der Zustellung für diesen Vertrag ([#529](https://github.com/OliverHennhoefer/mietkartei.de/pull/529)).
+- Zu jedem Einzugs- und Auszugsprotokoll kannst du Fotos ablegen. Sie bleiben beim Mietvertrag unter **Dokumente**, auch wenn du das Protokoll löschst ([#529](https://github.com/OliverHennhoefer/mietkartei.de/pull/529)).
+- Unter **Objekte → Briefe** (anfangs unter **Mehr**) erstellst du einzelne Briefe und Serienbriefe für laufende Mietverträge (bis zu 35 Briefe pro Durchgang). Du kannst Vorlagen mit Platzhaltern speichern und jedes Schreiben in der Vorschau prüfen. Die PDFs liegen beim Objekt und am jeweiligen Mietvertrag. Eine Serie lässt sich als ZIP herunterladen. Die Ablage versendet nichts und gibt keine Dokumente im Mieterportal frei ([#531](https://github.com/OliverHennhoefer/mietkartei.de/pull/531), [#545](https://github.com/OliverHennhoefer/mietkartei.de/pull/545)).
+- Unter **Objekte → Wartung** (anfangs unter **Mehr**) erfasst du Geräte und Anlagen mit Wartungsvertrag, planst wiederkehrende Prüfungen und ordnest bestehende Aufgaben zu. Du kannst einen Handwerkerauftrag vorbereiten, eine Terminvergabe starten und je Termin das Ergebnis, Nachweise und Kosten festhalten. Bei Rauchwarnmeldern siehst du Hinweise zum Bundesland des Objekts. Der Prüftermin für den Vertrag erscheint unter **Termine & Fristen** ([#535](https://github.com/OliverHennhoefer/mietkartei.de/pull/535), [#545](https://github.com/OliverHennhoefer/mietkartei.de/pull/545)).
+- Bei der **Terminvergabe** planst du Zeitfenster jetzt über mehrere Tage hinweg mit Kalender-Auswahl, bearbeitbarer 24-Stunden-Zeitleiste und Live-Vorschau (bis zu 1.000 Termine pro Durchgang); bereits vorhandene Zeitfenster werden übersprungen ([#554](https://github.com/OliverHennhoefer/mietkartei.de/pull/554)).
+
+### Geändert
+
+- Auf Objekt-, Mietvertrags- und Bankseiten erscheinen die jeweils relevanten Bereiche direkt; optionale oder noch ungenutzte Werkzeuge stehen mit kurzer Erläuterung unter **Mehr** und rücken automatisch nach vorn, sobald passende Einträge vorhanden sind ([#528](https://github.com/OliverHennhoefer/mietkartei.de/pull/528)).
 
 ### Behoben
 
-- Wenn du einem Mieter sein Guthaben aus der Nebenkostenabrechnung vor Fälligkeit vollständig auszahlst, entsteht daraus kein vorübergehender Rückstand mehr. Die Erstattung löst keine Zahlungserinnerung aus und mindert keine geleisteten Vorauszahlungen. Offene Mieten behalten ihren ursprünglichen Fälligkeitstag.
-- Das Übergabeprotokoll prüft Zählerstände gegen vorhandene Ablesungen desselben Tages. Bisher konnte bei einem Widerspruch im Protokoll ein anderer Wert stehen als in der Abrechnung.
-- Das Vertragsende zeigt die Zustellfrist der Betriebskostenabrechnung auch bei einem vom Kalenderjahr abweichenden Abrechnungszeitraum.
+- Wenn du einem Mieter sein Guthaben aus der Nebenkostenabrechnung vor Fälligkeit vollständig auszahlst, entsteht daraus kein vorübergehender Rückstand mehr. Die Erstattung löst keine Zahlungserinnerung aus und mindert keine geleisteten Vorauszahlungen. Offene Mieten behalten ihren ursprünglichen Fälligkeitstag ([#524](https://github.com/OliverHennhoefer/mietkartei.de/pull/524)).
+- Das Übergabeprotokoll prüft Zählerstände gegen vorhandene Ablesungen desselben Tages. Bisher konnte bei einem Widerspruch im Protokoll ein anderer Wert stehen als in der Abrechnung ([#529](https://github.com/OliverHennhoefer/mietkartei.de/pull/529)).
+- Das Vertragsende zeigt die Zustellfrist der Betriebskostenabrechnung auch bei einem vom Kalenderjahr abweichenden Abrechnungszeitraum ([#529](https://github.com/OliverHennhoefer/mietkartei.de/pull/529)).
+- Bei selbst gehosteten Installationen zeigt **Link & Aushang** in der Terminvergabe einen Hinweis über dem QR-Code, wenn der aktive Buchungslink auf eine lokale Netzwerkadresse verweist ([#543](https://github.com/OliverHennhoefer/mietkartei.de/pull/543)).
+- Aufklappbare Bereiche (etwa bei Bank-Aufteilungen, Belegen, Benachrichtigungen, Wartung und im Mieterportal) sowie gewählte Buchungsmodi klappen nicht mehr zurück oder springen um, wenn sie bereits vor Abschluss des JavaScript-Ladens angeklickt wurden ([#544](https://github.com/OliverHennhoefer/mietkartei.de/pull/544), [#545](https://github.com/OliverHennhoefer/mietkartei.de/pull/545)).
 
 ## [0.17.0] - 2026-12-26
 
@@ -411,7 +422,8 @@ Erste öffentliche Version. Sie enthält:
 - Betrieb gehostet unter app.mietkartei.de oder selbst als Docker-Container.
 - Selbst betreiben im eigenen Cloudflare-Konto ohne eigene Domain: eingerichtet über „Deploy to Cloudflare“, die erste Registrierung mit einem selbst gewählten Einrichtungscode, Updates per Klick in GitHub.
 
-[Unveröffentlicht]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.17.0...HEAD
+[Unveröffentlicht]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/OliverHennhoefer/mietkartei.de/compare/v0.14.0...v0.15.0
