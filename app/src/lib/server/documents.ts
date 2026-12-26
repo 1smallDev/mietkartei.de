@@ -339,7 +339,8 @@ export async function updateDocumentLinks(
 				// Decided on the row as it is at the update, so a share in the meantime cannot follow
 				// the document to another lease.
 				sharedWithTenant: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.sharedWithTenant} else 0 end`,
-				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`
+				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`,
+				...(document.propertyId !== (links.propertyId ?? null) ? { letterBatchId: null } : {})
 			})
 			.where(and(eq(documents.accountId, context.accountId), eq(documents.id, documentId))),
 		auditEntry(

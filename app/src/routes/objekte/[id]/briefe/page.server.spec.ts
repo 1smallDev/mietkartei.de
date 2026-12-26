@@ -21,12 +21,17 @@ import {
 	tenants,
 	units
 } from '#lib/server/db/schema.ts';
-import { listDocuments, MAX_ACCOUNT_DOCUMENT_BYTES } from '#lib/server/documents.ts';
+import {
+	listDocuments,
+	MAX_ACCOUNT_DOCUMENT_BYTES,
+	updateDocumentLinks
+} from '#lib/server/documents.ts';
 import { exportJson } from '#lib/server/export.ts';
 import { restoreExport } from '#lib/server/restore.ts';
 import { refusesViewer } from '#lib/server/roles.ts';
 import {
 	address,
+	contextA,
 	contextB,
 	memoryStorage,
 	outcome,
@@ -280,5 +285,24 @@ describe('property correspondence', () => {
 		await expect(post('file', form)).rejects.toThrow('storage failed');
 		expect(storage.files.size).toBe(0);
 		expect(await listDocuments(db, 'a')).toEqual([]);
+	});
+
+	it('clears letterBatchId when a filed letter moves to another property', async () => {
+		const [first] = await versions();
+		expect(await post('file', { ...draft, recipient: [first] })).toMatchObject({
+			data: { filed: expect.any(String) }
+		});
+		const [{ letters }] = await letterHistory(db, 'a', propertyId);
+		const other = await seedUnit(db, 'a', { name: 'Hof 2' });
+		expect(
+			await updateDocumentLinks(db, contextA, letters[0].id, {
+				propertyId: other.propertyId,
+				leaseId
+			})
+		).toEqual({ ok: true });
+		expect(await letterHistory(db, 'a', propertyId)).toEqual([]);
+		expect(await letterHistory(db, 'a', other.propertyId)).toEqual([]);
+		const [doc] = await db.select().from(documents).where(eq(documents.id, letters[0].id));
+		expect(doc.letterBatchId).toBeNull();
 	});
 });

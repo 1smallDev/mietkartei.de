@@ -45,7 +45,9 @@ test('previews, saves and files a template for two leases, with a separate PDF f
 	const changed = page.getByText(/Die Briefdaten haben sich geändert/);
 
 	await page.goto(`/objekte/${propertyId}`);
-	await page.getByRole('link', { name: 'Briefe', exact: true }).click();
+	const tabs = page.getByRole('navigation', { name: 'Bereiche' });
+	await tabs.getByText('Mehr', { exact: true }).click();
+	await tabs.getByRole('link', { name: /^Briefe/ }).click();
 	await page.getByLabel('Briefvorlage').selectOption({ label: 'Zählerstände anfordern' });
 	await expect(page.getByLabel('Betreff')).toHaveValue('Zählerstände für {{Einheit}}');
 	await page.getByRole('button', { name: 'Alle auswählen' }).click();

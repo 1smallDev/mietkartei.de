@@ -210,9 +210,13 @@ export async function fileLetters(
 	const storage = await getStorage();
 	const keys: string[] = [];
 	try {
-		for (const { row, bytes } of files) {
-			keys.push(row.storageKey);
-			await storage.put(row.storageKey, bytes, row.mimeType);
+		const CONCURRENCY = 6;
+		for (let i = 0; i < files.length; i += CONCURRENCY) {
+			const batch = files.slice(i, i + CONCURRENCY);
+			keys.push(...batch.map(({ row }) => row.storageKey));
+			await Promise.all(
+				batch.map(({ row, bytes }) => storage.put(row.storageKey, bytes, row.mimeType))
+			);
 		}
 		await runBatch(db, [
 			...insertInChunks(
