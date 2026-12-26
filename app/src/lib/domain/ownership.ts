@@ -49,20 +49,36 @@ function splitAmount(amount: number, weights: number[]): number[] {
 	return parts.map((part) => (amount < 0 && part ? -part : part));
 }
 
-/** Split each line once, then add the shares. Rounding the totals again would lose cents. */
+/** Split each line (and each entry when present) once, then add the shares. Rounding the totals again would lose cents. */
 export function splitTax(shares: OwnershipShare[], tax: Pick<TaxOverview, 'income' | 'costs'>) {
 	const weights = shares.map((share) => share.basisPoints);
 	const split = (lines: TaxLine[]) =>
-		lines.map(({ line, label, amount }) => ({
-			line,
-			label,
-			amounts: splitAmount(amount, weights)
-		}));
+		lines.map(({ line, label, amount, entries }) => {
+			if (entries.length > 0) {
+				const splitEntries = entries.map((entry) => ({
+					label: entry.label,
+					amounts: splitAmount(entry.amount, weights)
+				}));
+				const amounts = weights.map((_, ownerIndex) =>
+					splitEntries.reduce((sum, entry) => sum + entry.amounts[ownerIndex], 0)
+				);
+				return { line, label, amounts, splitEntries };
+			}
+			return { line, label, amounts: splitAmount(amount, weights), splitEntries: [] };
+		});
 	const income = split(tax.income);
 	const costs = split(tax.costs);
 	return shares.map((share, index) => {
 		const own = (lines: typeof income) =>
-			lines.map(({ line, label, amounts }) => ({ line, label, amount: amounts[index] }));
+			lines.map(({ line, label, amounts, splitEntries }) => ({
+				line,
+				label,
+				amount: amounts[index],
+				entries: splitEntries.map((entry) => ({
+					label: entry.label,
+					amount: entry.amounts[index]
+				}))
+			}));
 		const sum = (lines: typeof income) =>
 			lines.reduce((total, row) => total + row.amounts[index], 0);
 		const incomeTotal = sum(income);

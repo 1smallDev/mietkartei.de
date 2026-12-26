@@ -137,10 +137,6 @@
 			die jeweilige Steuernummer und DATEV-Nummern, sofern hinterlegt.
 		</p>
 	</section>
-{:else if data.role === 'owner'}
-	<p class="small">
-		<a href="/objekte/{property.id}/eigentum{query}">Eigentumsanteile ab {data.year} hinterlegen</a>
-	</p>
 {/if}
 
 {#snippet lineTable(title: string, lines: TaxLine[], totalLabel: string, total: number)}
@@ -362,6 +358,12 @@
 		</div>
 	</form>
 </section>
+
+{#if !tax.owners?.length && data.role === 'owner'}
+	<p class="small">
+		<a href="/objekte/{property.id}/eigentum{query}">Eigentumsanteile ab {data.year} hinterlegen</a>
+	</p>
+{/if}
 
 {#if property.kind === 'condominium'}
 	<p class="muted">

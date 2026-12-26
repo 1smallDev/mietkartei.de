@@ -237,7 +237,13 @@ describe('property co-ownership', () => {
 		const response = await pdf(routeEvent(db, { params: { id: propertyId }, url: link }));
 		expect(response.headers.get('content-type')).toBe('application/pdf');
 		const download = await csv(routeEvent(db, { params: { id: propertyId }, url: year }));
-		expect(await download.text()).toContain('Eigentümer: Anna;60;Ergebnis;85;Überschuss;419,99');
+		const csvText = await download.text();
+		expect(csvText).toContain('Ergebnis;85;Überschuss;Eigentümer: Anna (60 %);419,99');
+		const ownerLine = csvText
+			.split('\r\n')
+			.find((line) => line.startsWith('Ergebnis;85;Überschuss;Eigentümer: Anna'));
+		expect(ownerLine?.split(';')).toHaveLength(5);
+		expect(ownerLine?.split(';')[4]).toBe('419,99');
 		expect(await run(pdf, { url: year + '&anteil=unknown' })).toMatchObject({ error: 404 });
 		for (const user of [viewer, managerA]) {
 			expect(await run(pdf, { url: link, user })).toMatchObject({ error: 404 });

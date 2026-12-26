@@ -52,7 +52,13 @@
 			: []),
 		{ href: `/objekte/${data.property.id}/steuer`, label: 'Steuer' },
 		...(data.role === 'owner'
-			? [{ href: `/objekte/${data.property.id}/eigentum`, label: 'Eigentum' }]
+			? [
+					{
+						href: `/objekte/${data.property.id}/eigentum`,
+						label: 'Eigentum',
+						more: !data.hasShares && 'Eigentumsanteile für Miteigentümer aufteilen'
+					}
+				]
 			: []),
 		{ href: `/objekte/${data.property.id}/lage`, label: 'Lage' }
 	]);

@@ -547,44 +547,40 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 		rows.push(['Hinweis', '', csvText(finding.message), '', '']);
 	}
 	if (page.owners?.length) {
-		rows.push(
-			[],
-			[SHARE_NOTE],
-			['Eigentümer', 'Anteil in %', 'Bereich', 'Zeile', 'Bezeichnung', 'Betrag in EUR']
-		);
+		rows.push([], [SHARE_NOTE], ['Bereich', 'Zeile', 'Bezeichnung', 'Position', 'Betrag in EUR']);
 		for (const owner of page.owners) {
-			const prefix = [`Eigentümer: ${owner.name}`, percentOf(owner.basisPoints)];
+			const position = csvText(`Eigentümer: ${owner.name} (${percentOf(owner.basisPoints)} %)`);
 			for (const line of owner.income)
 				rows.push([
-					...prefix,
 					'Einnahmen',
 					String(line.line),
-					line.label,
+					csvText(line.label),
+					position,
 					formatCentsPlain(line.amount)
 				]);
 			rows.push([
-				...prefix,
 				'Einnahmen',
 				'32',
 				'Summe der Einnahmen',
+				position,
 				formatCentsPlain(owner.incomeTotal)
 			]);
 			for (const line of owner.costs)
 				rows.push([
-					...prefix,
 					'Werbungskosten',
 					String(line.line),
-					line.label,
+					csvText(line.label),
+					position,
 					formatCentsPlain(line.amount)
 				]);
 			rows.push([
-				...prefix,
 				'Werbungskosten',
 				'83',
 				'Summe der Werbungskosten',
+				position,
 				formatCentsPlain(owner.costsTotal)
 			]);
-			rows.push([...prefix, 'Ergebnis', '85', 'Überschuss', formatCentsPlain(owner.result)]);
+			rows.push(['Ergebnis', '85', 'Überschuss', position, formatCentsPlain(owner.result)]);
 		}
 	}
 	const head = [
@@ -826,7 +822,7 @@ export async function ownerTaxReport(
 			`${property.name}, ${property.street}, ${property.postalCode} ${property.city}`,
 			`Eigentumsanteil ${percentOf(owner.basisPoints)} % seit ${owner.fromYear} · Zeilen nach der Anlage V ${FORM_YEAR}`,
 			...(profile?.taxNumber ? [`Steuernummer: ${profile.taxNumber}`] : []),
-			...(profile?.client
+			...(profile?.advisor && profile?.client
 				? [`DATEV-Beraternummer ${profile.advisor} · Mandantennummer ${profile.client}`]
 				: [])
 		],

@@ -118,7 +118,7 @@
 			{@const errors =
 				form?.id === profile.id ? (form.errors as FieldErrors<CoOwnerInput>) : undefined}
 			{@const values = form?.id === profile.id ? form.values : undefined}
-			<details class="card" open={!!errors || form?.savedProfile === profile.id}>
+			<details class="card" {...errors || form?.savedProfile === profile.id ? { open: true } : {}}>
 				<summary>{profile.name}</summary>
 				{#if form?.savedProfile === profile.id}<Alert tone="success"
 						><p>Profil gespeichert.</p></Alert

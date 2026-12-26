@@ -63,6 +63,44 @@ describe('ownership', () => {
 		expect(rows.map((row) => row.costsTotal)).toEqual([29, 21]);
 	});
 
+	it('splits § 82b multi-year entries individually with horizontal and vertical cent reconciliation', () => {
+		const entries = [
+			{ label: 'Dach (§ 82b aus 2024)', amount: 10001 },
+			{ label: 'Heizung (§ 82b aus 2025)', amount: 3333 },
+			{ label: 'Erstattung', amount: -5 }
+		];
+		const maintenanceTotal = entries.reduce((sum, entry) => sum + entry.amount, 0);
+		const third = [
+			{ ...anna, basisPoints: 3334 },
+			{ ...jan, coOwnerId: 'b', name: 'B', basisPoints: 3333 },
+			{ ...jan, coOwnerId: 'c', name: 'C', basisPoints: 3333 }
+		];
+		const rows = splitTax(third, {
+			income: [],
+			costs: [{ ...taxLines.maintenance, key: 'maintenance', amount: maintenanceTotal, entries }]
+		});
+		// Horizontal per origin-year entry
+		for (const [entryIndex, source] of entries.entries()) {
+			expect(rows.reduce((sum, owner) => sum + owner.costs[0].entries[entryIndex].amount, 0)).toBe(
+				source.amount
+			);
+			expect(rows.map((owner) => owner.costs[0].entries[entryIndex].label)).toEqual([
+				source.label,
+				source.label,
+				source.label
+			]);
+		}
+		// Horizontal line total
+		expect(rows.reduce((sum, owner) => sum + owner.costs[0].amount, 0)).toBe(maintenanceTotal);
+		// Vertical per owner: sum of split entries equals owner's line total and costsTotal
+		for (const owner of rows) {
+			const entrySum = owner.costs[0].entries.reduce((sum, entry) => sum + entry.amount, 0);
+			expect(owner.costs[0].amount).toBe(entrySum);
+			expect(owner.costsTotal).toBe(entrySum);
+			expect(owner.result).toBe(-entrySum);
+		}
+	});
+
 	it('uses the year of each cash flow, reuses profiles and leaves unrelated money unassigned', () => {
 		const expense = (propertyId: string | null, date: string, amount: number) => ({
 			id: date,
