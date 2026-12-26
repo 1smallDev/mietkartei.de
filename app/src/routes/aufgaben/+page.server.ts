@@ -8,6 +8,7 @@ import { serviceProviderOptions } from '#lib/server/service-providers.ts';
 import { countUnmatched } from '#lib/server/bank/transactions.ts';
 import { costCategories } from '#lib/server/db/schema.ts';
 import { listDeadlines } from '#lib/server/deadlines.ts';
+import { countReceiptDrafts } from '#lib/server/documents.ts';
 import { leaseLabel, listLeases, listUnitsWithProperty } from '#lib/server/leases.ts';
 import { lettingLabel, lettingSuggestions, listLettings } from '#lib/server/lettings.ts';
 import { listBalances } from '#lib/server/ledger.ts';
@@ -56,7 +57,7 @@ export type FirstRun = {
 export type Reminder = {
 	/** Unique within the list: the kind and what it is about. */
 	id: string;
-	kind: 'arrears' | 'bank' | 'bank_import' | 'vacancy' | 'letting' | 'portal';
+	kind: 'receipt' | 'arrears' | 'bank' | 'bank_import' | 'vacancy' | 'letting' | 'portal';
 	title: string;
 	detail?: string;
 	/** Cents, for the arrears. */
@@ -137,9 +138,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lettingSuggestions(locals.db, accountId)
 	]);
 
-	const [meterReports, inquiries] = await Promise.all([
+	const [meterReports, inquiries, draftCount] = await Promise.all([
 		countMeterReports(locals.db, accountId),
-		countOpenInquiries(locals.db, accountId)
+		countOpenInquiries(locals.db, accountId),
+		countReceiptDrafts(locals.db, accountId)
 	]);
 	// Rückstand is what is overdue today, not this month's rent before its due day.
 	const arrears = balances.filter((balance) => balance.overdue > 0);
@@ -165,6 +167,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// checkbox and go away once the matter is handled where they link to. While setting up, the
 	// first-run checklist stands in for them.
 	const reminders: Reminder[] = [];
+	if (draftCount > 0) {
+		reminders.push({
+			id: 'receipt',
+			kind: 'receipt',
+			title: draftCount === 1 ? '1 Beleg prüfen' : `${draftCount} Belege prüfen`,
+			href: '/betriebskosten/belege/eingang'
+		});
+	}
 	// Actual tenant messages need attention even before the landlord sets up a bank account.
 	for (const inquiry of inquiries) {
 		const lease = leases.find((row) => row.id === inquiry.leaseId);
