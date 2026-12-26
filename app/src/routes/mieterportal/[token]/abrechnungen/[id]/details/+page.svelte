@@ -60,8 +60,8 @@
 		<div class="row">Geleistete Vorauszahlungen <Money cents={statement.prepaymentsTotal} /></div>
 		{#if statement.superseded || statement.balance !== statement.claim}
 			<div class="row total">
-				Rechnerische Differenz
-				<Money cents={statement.balance} />
+				Rechnerische Differenz ({balanceLabel(statement.balance)})
+				<Money cents={Math.abs(statement.balance)} />
 			</div>
 		{/if}
 		{#if !statement.superseded}

@@ -30,10 +30,16 @@
 			Boolean(form && 'resultId' in form && form.resultId === statement.id) ||
 			Boolean(
 				form && 'replied' in form && statement.inquiries.some((entry) => entry.id === form.replied)
+			) ||
+			Boolean(
+				form &&
+				'inquiryId' in form &&
+				statement.inquiries.some((entry) => entry.id === form.inquiryId)
 			)}
 	>
 		<summary>
 			<strong>Abrechnung {statement.label}</strong>
+			{#if statement.superseded}<Badge>Durch Korrektur ersetzt</Badge>{/if}
 			{#if pending}<Badge tone="warning"
 					>{pluralize(pending, 'offenes Anliegen', 'offene Anliegen')}</Badge
 				>{/if}

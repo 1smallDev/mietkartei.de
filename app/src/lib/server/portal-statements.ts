@@ -287,6 +287,7 @@ export async function listPortalStatements(db: Database, accountId: string, leas
 			statementId: result.statementId,
 			label: result.label,
 			deliveredOn: result.deliveredOn,
+			superseded: result.superseded,
 			receipts: files
 				.filter((file) => matchesLine(result, file))
 				.map((file) => ({

@@ -22,7 +22,7 @@
 	const mail = $derived(
 		linkUrl
 			? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Ihr Mieterportal für ${data.lease.unit.name}`)}&body=${encodeURIComponent(
-					`Guten Tag ${names},\n\nüber diesen Link sehen Sie Ihre Betriebskostenabrechnungen und Dokumente zu Ihrem Mietvertrag und können Zählerstände und Schäden melden:\n\n${linkUrl}\n\nBitte geben Sie den Link nicht weiter.\n\nMit freundlichen Grüßen`
+					`Guten Tag ${names},\n\nüber diesen Link sehen Sie Ihre Betriebskostenabrechnungen, Zählerstände und Verbräuche sowie freigegebene Dokumente zu Ihrem Mietvertrag. Sie können Rückfragen stellen, Belegeinsicht anfordern, Einwendungen einreichen sowie Zählerstände und Schäden melden:\n\n${linkUrl}\n\nBitte geben Sie den Link nicht weiter.\n\nMit freundlichen Grüßen`
 				)}`
 			: ''
 	);
@@ -39,11 +39,12 @@
 
 <div class="card">
 	<p>
-		Über einen geheimen Link sehen die Mieter ihre Betriebskostenabrechnungen, sobald du die
-		Zustellung eingetragen hast, und die Dokumente, die du unten freigibst. Sie sehen auch die
+		Über einen geheimen Link sehen die Mieter ihre Betriebskostenabrechnungen (sobald du die
+		Zustellung eingetragen hast) und die Dokumente, die du unten freigibst. Sie sehen auch die
 		Zählerstände und den Verbrauch ihrer Einheiten während der Mietzeit. Prüfe deshalb die Zuordnung
-		der Zähler. Die Mieter können Zählerstände und Schäden ohne Konto melden. Du gibst den Link
-		selbst weiter, etwa als QR-Code auf einem Brief, per E-Mail oder Messenger.
+		der Zähler. Ohne Konto können sie Rückfragen stellen, Belegeinsicht anfordern, Einwendungen
+		einreichen sowie Zählerstände und Schäden melden. Du gibst den Link selbst weiter, etwa als
+		QR-Code auf einem Brief, per E-Mail oder Messenger.
 	</p>
 	<p class="muted small">
 		Der Link gilt, solange der Mietvertrag läuft, und noch {PORTAL_MONTHS_AFTER_END} Monate nach seinem

@@ -624,6 +624,13 @@
       "when": 1798306587248,
       "tag": "0088_handover_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1798310970697,
+      "tag": "0089_portal_statements",
+      "breakpoints": true
     }
   ]
 }

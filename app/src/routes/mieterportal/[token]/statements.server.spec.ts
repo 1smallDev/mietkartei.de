@@ -12,6 +12,7 @@ import {
 import { deleteDocument, storeDocument, updateDocumentLinks } from '#lib/server/documents.ts';
 import { exportJson } from '#lib/server/export.ts';
 import { getLease } from '#lib/server/leases.ts';
+import { getCostItem, updateCostItem } from '#lib/server/operating-costs/cost-items.ts';
 import {
 	countOpenInquiries,
 	listPortalStatements,
@@ -296,8 +297,12 @@ describe('delivered statements in the tenant portal', () => {
 		const target = await testDatabase();
 		expect(await restoreExport(target, contextB, JSON.parse(json))).toMatchObject({ ok: true });
 		expect(await listPortalStatements(target, 'b', leaseId)).toMatchObject([
-			{ receipts: [{ shared: false }], inquiries: [] },
-			{ receipts: [{ shared: true }], inquiries: [{ itemId: null, kind: 'inspection' }] }
+			{ superseded: false, receipts: [{ shared: false }], inquiries: [] },
+			{
+				superseded: true,
+				receipts: [{ shared: true }],
+				inquiries: [{ itemId: null, kind: 'inspection' }]
+			}
 		]);
 		expect(await integrityProblems(target)).toEqual([]);
 		await resetAccount(target, contextB);
@@ -350,5 +355,42 @@ describe('delivered statements in the tenant portal', () => {
 			});
 		}
 		expect(await guest(actions.default, inquiry())).toMatchObject({ fail: 429 });
+	});
+
+	it('revokes receipt shares when a cost item moves to another property, even if moved back', async () => {
+		await deliver();
+		await release();
+		const other = await seedUnit(db, 'a', { name: 'Hof 2' });
+		const item = (await getCostItem(db, 'a', itemId))!;
+		const base = {
+			categoryId: item.categoryId,
+			allocationKeyId: item.allocationKeyId,
+			billingCircleId: null,
+			description: item.description,
+			supplier: item.supplier,
+			invoiceDate: item.invoiceDate,
+			periodStart: item.periodStart,
+			periodEnd: item.periodEnd,
+			amount: item.amount,
+			allocable: item.allocable,
+			fuel: item.fuel,
+			fuelKwh: item.fuelKwh,
+			co2Kg: item.co2Kg,
+			co2Cost: item.co2Cost,
+			associationTotal: item.associationTotal,
+			associationKey: item.associationKey,
+			associationKeyTotal: item.associationKeyTotal,
+			associationKeyShare: item.associationKeyShare,
+			taxRelief: item.taxRelief,
+			laborCost: item.laborCost
+		};
+		expect(
+			await updateCostItem(db, contextA, itemId, { ...base, propertyId: other.propertyId })
+		).toEqual({ ok: true });
+		expect(await db.select().from(statementReceiptShares)).toEqual([]);
+		expect(await updateCostItem(db, contextA, itemId, { ...base, propertyId })).toEqual({
+			ok: true
+		});
+		expect(await guest(receipt)).toMatchObject({ error: 404 });
 	});
 });
