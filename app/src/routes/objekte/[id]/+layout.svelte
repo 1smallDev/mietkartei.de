@@ -22,6 +22,11 @@
 			also: [`/objekte/${data.property.id}/einheiten`]
 		},
 		{
+			href: `/objekte/${data.property.id}/briefe`,
+			label: 'Briefe',
+			more: !data.hasCorrespondence && 'Vorlagen und Serienbriefe für Mieter'
+		},
+		{
 			href: `/objekte/${data.property.id}/zaehler`,
 			label: 'Zähler',
 			more: data.property.kind === 'condominium' && !data.hasMeters && 'Ablesungen erfassen'
