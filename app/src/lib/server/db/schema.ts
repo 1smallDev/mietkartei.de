@@ -1559,6 +1559,10 @@ export const documents = sqliteTable(
 		taskId: text('task_id').references((): AnySQLiteColumn => tasks.id, {
 			onDelete: 'no action'
 		}),
+		/** A photo of the move-in or move-out protocol of this lease. */
+		handoverId: text('handover_id').references(() => handoverProtocols.id, {
+			onDelete: 'no action'
+		}),
 		uploadedBy: text('uploaded_by').references(() => users.id, { onDelete: 'no action' }),
 		/** Shown to the tenants of its lease in the Mieterportal. */
 		sharedWithTenant: bool('shared_with_tenant', false),
@@ -1574,6 +1578,7 @@ export const documents = sqliteTable(
 		index('documents_expense_id_idx').on(table.expenseId),
 		index('documents_uploaded_by_idx').on(table.uploadedBy),
 		index('documents_task_id_idx').on(table.taskId),
+		index('documents_handover_id_idx').on(table.handoverId),
 		// The hourly jobs look documents up by their key (discarded_files, document_backups).
 		index('documents_storage_key_idx').on(table.storageKey)
 	]

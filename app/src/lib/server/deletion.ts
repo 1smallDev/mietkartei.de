@@ -147,7 +147,8 @@ function deleteOrphanedDocumentStatements(
 			isNull(documents.tenantId),
 			isNull(documents.costItemId),
 			isNull(documents.expenseId),
-			isNull(documents.taskId)
+			isNull(documents.taskId),
+			isNull(documents.handoverId)
 		);
 		statements.push(discardFiles(db, where), ...deleteWithDependents(db, documents, where));
 	}
