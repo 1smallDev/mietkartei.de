@@ -352,6 +352,69 @@ describe('mietkonto', () => {
 		});
 	});
 
+	it('sends unassigned rent to review and blocks "Miete ist da", including before the due date', async () => {
+		const { unitId } = await seedUnit(db, 'a');
+		const tenantId = await seedTenant(db, 'a');
+		const leaseId = await seedLease(db, 'a', unitId, {
+			tenantIds: [tenantId],
+			startDate: '2026-03-01'
+		});
+		const bank = await createBankAccount(db, contextA, {
+			name: 'Mieten',
+			iban: 'DE02120300000000202051',
+			bic: null,
+			holder: 'Anna'
+		});
+		if (!bank.ok) throw new Error('setup failed');
+		await db.insert(bankTransactions).values({
+			id: 'tx-rent',
+			accountId: 'a',
+			bankAccountId: bank.id,
+			amount: 80000,
+			bookingDate: '2026-03-02',
+			counterpartName: 'Erika Mustermann',
+			fingerprint: 'rent-pending'
+		});
+		// Pre-due-date (day 2 of month: balance > 0, overdue === 0).
+		vi.setSystemTime(new Date('2026-03-02T10:00:00Z'));
+		expect(await run(loadBalances)).toMatchObject({
+			data: {
+				rows: [
+					{
+						leaseId,
+						balance: 80000,
+						overdue: 0,
+						paymentPending: true,
+						paymentReviewHref: '/bank?umsatz=tx-rent&buchen=rent',
+						rentReceived: null
+					}
+				]
+			}
+		});
+		expect(await run(balanceActions.received, { form: { leaseId } })).toMatchObject({
+			fail: 400,
+			data: { message: expect.stringContaining('Bank') }
+		});
+		// After due date (overdue > 0).
+		vi.setSystemTime(new Date('2026-03-10T10:00:00Z'));
+		expect(await run(loadBalances)).toMatchObject({
+			data: {
+				rows: [
+					{
+						leaseId,
+						overdue: 80000,
+						paymentPending: true,
+						rentReceived: null
+					}
+				]
+			}
+		});
+		expect(await run(balanceActions.received, { form: { leaseId } })).toMatchObject({
+			fail: 400,
+			data: { message: expect.stringContaining('Bank') }
+		});
+	});
+
 	it('books "Miete ist da": what is owed, at most one month, dated today', async () => {
 		const { unitId } = await seedUnit(db, 'a');
 		const owing = await seedLease(db, 'a', unitId, { startDate: '2026-02-01' });

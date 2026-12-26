@@ -12,11 +12,13 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 ### Neu
 
+- Vor einer **Zahlungserinnerung oder Mahnung** zeigt dir das Mietkonto mögliche Zahlungseingänge und weist auf fehlende oder veraltete genutzte Bankdaten hin. Auch in der **Mietkonto**-Übersicht (inkl. **Miete ist da**) und in den Hinweisen weist **Zahlung prüfen** auf passende offene Eingänge hin. Du kannst einen Umsatz öffnen und zuordnen; erstellst du ein Schreiben trotz offener Treffer, bleibt deine Begründung im internen Protokoll. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat. Vor dem Speichern prüft mietkartei die Eingänge erneut.
 - Sobald das Vertragsende feststeht, zeigt **Mietvertrag → Mieterwechsel** die Neuvermietung oder den Folgevertrag, einen möglichen Leerstand, die Übergaben und die Zwischenablesung. Für die Schlussabrechnung siehst du Mietkonto, Kaution und die letzte Betriebskostenabrechnung mit der Zustellung für diesen Vertrag.
 - Zu jedem Einzugs- und Auszugsprotokoll kannst du Fotos ablegen. Sie bleiben beim Mietvertrag unter **Dokumente**, auch wenn du das Protokoll löschst.
 
 ### Behoben
 
+- Wenn du einem Mieter sein Guthaben aus der Nebenkostenabrechnung vor Fälligkeit vollständig auszahlst, entsteht daraus kein vorübergehender Rückstand mehr. Die Erstattung löst keine Zahlungserinnerung aus und mindert keine geleisteten Vorauszahlungen. Offene Mieten behalten ihren ursprünglichen Fälligkeitstag.
 - Das Übergabeprotokoll prüft Zählerstände gegen vorhandene Ablesungen desselben Tages. Bisher konnte bei einem Widerspruch im Protokoll ein anderer Wert stehen als in der Abrechnung.
 - Das Vertragsende zeigt die Zustellfrist der Betriebskostenabrechnung auch bei einem vom Kalenderjahr abweichenden Abrechnungszeitraum.
 
