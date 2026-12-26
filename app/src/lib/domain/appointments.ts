@@ -11,6 +11,7 @@ const weekdayNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 export function slotEnd(slot: TimeSlot): string {
 	const start = Number(slot.startsAt.slice(11, 13)) * 60 + Number(slot.startsAt.slice(14, 16));
 	const end = start + slot.minutes;
+	if (end === 1440) return '24:00';
 	return `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
 }
 

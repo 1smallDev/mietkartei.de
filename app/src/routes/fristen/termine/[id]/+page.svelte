@@ -9,11 +9,10 @@
 	import FormDialog from '#lib/components/FormDialog.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PreviewLink from '#lib/components/PreviewLink.svelte';
-	import { formatDate, today } from '#lib/dates.ts';
-	import { slotEnd } from '#lib/domain/appointments.ts';
+	import { formatDate } from '#lib/dates.ts';
+	import SlotPlanner from './SlotPlanner.svelte';
 	import { qrPath } from '#lib/domain/qr.ts';
 	import { pluralize } from '#lib/format.ts';
-	import { MAX_SLOTS_PER_BLOCK, slotStarts } from '#lib/forms/appointments.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -42,34 +41,12 @@
 	const addingSlots = $derived(
 		open && !viewer && page.url.searchParams.has('termine') && !(form && 'slotsAdded' in form)
 	);
-	let slotFrom = $derived(addingSlots ? (slotsRefused?.values?.from ?? '09:00') : '09:00');
-	let slotTo = $derived(addingSlots ? (slotsRefused?.values?.to ?? '12:00') : '12:00');
-	let slotMinutes = $derived<string | number | null>(
-		addingSlots ? (slotsRefused?.values?.minutes ?? '15') : '15'
-	);
-	let slotCapacity = $derived<string | number | null>(
-		addingSlots ? (slotsRefused?.values?.capacity ?? '1') : '1'
-	);
-	const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
-	const slotPreview = $derived.by(() => {
-		if (!clock.test(slotFrom) || !clock.test(slotTo)) return undefined;
-		const minutes = Number(slotMinutes);
-		const capacity = Number(slotCapacity);
-		if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) return undefined;
-		if (slotTo <= slotFrom) return 'Das Ende muss nach dem Beginn liegen.';
-		const starts = slotStarts({ from: slotFrom, to: slotTo, minutes });
-		if (starts.length === 0) return 'In diese Zeit passt kein Termin dieser Länge.';
-		if (starts.length > MAX_SLOTS_PER_BLOCK) {
-			return `Höchstens ${MAX_SLOTS_PER_BLOCK} Termine an einem Tag möglich.`;
-		}
-		const end = slotEnd({ startsAt: `2000-01-01T${starts.at(-1)}`, minutes });
-		const places =
-			Number.isInteger(capacity) && capacity >= 1 && capacity <= 50
-				? `, ${starts.length === 1 ? '' : 'je '}${pluralize(capacity, 'Platz', 'Plätze')}`
-				: '';
-		return `${pluralize(starts.length, 'Termin', 'Termine')} (${starts[0]}–${end} Uhr${places})`;
-	});
-	let slotsFeedback = $state<{ slotsAdded: number; slotsDay: string; linkRotated?: boolean }>();
+	let slotsFeedback = $state<{
+		slotsAdded: number;
+		slotsDay: string;
+		addedDays?: number;
+		linkRotated?: boolean;
+	}>();
 	$effect(() => {
 		if (addingSlots) slotsFeedback = undefined;
 	});
@@ -77,10 +54,11 @@
 		addingSlots
 			? undefined
 			: (slotsFeedback ??
-					(form && 'slotsAdded' in form
+					(form && typeof form.slotsAdded === 'number'
 						? {
 								slotsAdded: form.slotsAdded,
 								slotsDay: form.slotsDay,
+								addedDays: form.addedDays,
 								linkRotated: 'linkRotated' in form && form.linkRotated === true
 							}
 						: undefined))
@@ -180,9 +158,18 @@
 </div>
 {#if slotsShown}
 	<p role="status">
-		{slotsShown.slotsAdded === 0
-			? `Am ${slotsShown.slotsDay} gibt es diese Termine schon.`
-			: `${slotsShown.slotsAdded === 1 ? 'Ein Termin' : `${slotsShown.slotsAdded} Termine`} am ${slotsShown.slotsDay} angelegt.${slotsShown.linkRotated && data.bookingUrl ? ' Ein neuer Buchungslink ist aktiv; frühere Links und QR-Codes gelten nicht mehr.' : ''}`}
+		{#if slotsShown.slotsAdded === 0}
+			Diese Zeitfenster sind bereits belegt.
+		{:else}
+			{slotsShown.slotsAdded === 1
+				? 'Ein Termin'
+				: pluralize(slotsShown.slotsAdded, 'Termin', 'Termine')}
+			{slotsShown.slotsDay
+				? 'am ' + slotsShown.slotsDay
+				: slotsShown.addedDays === 1
+					? 'an einem Tag'
+					: 'an ' + slotsShown.addedDays + ' Tagen'} angelegt.
+		{/if}
 	</p>
 {/if}
 {#if form && 'bookingCancelled' in form}
@@ -388,80 +375,21 @@
 {/if}
 
 {#if addingSlots}
-	<FormDialog
-		title="Zeitfenster anlegen"
-		action="?/addSlots"
-		submitLabel="Termine anlegen"
+	<SlotPlanner
 		close={base}
+		slots={data.slots}
+		refused={slotsRefused}
 		onsaved={(saved) => {
 			if (typeof saved?.slotsAdded === 'number' && typeof saved?.slotsDay === 'string') {
 				slotsFeedback = {
 					slotsAdded: saved.slotsAdded,
 					slotsDay: saved.slotsDay,
+					addedDays: typeof saved.addedDays === 'number' ? saved.addedDays : undefined,
 					linkRotated: saved.linkRotated === true
 				};
 			}
 		}}
-	>
-		<Field label="Tag" error={slotsRefused?.errors?.date}>
-			<input
-				name="date"
-				type="date"
-				min={today()}
-				defaultValue={slotsRefused?.values?.date ?? ''}
-				aria-invalid={slotsRefused?.errors?.date ? 'true' : undefined}
-				required
-			/>
-		</Field>
-		<Field label="Von" error={slotsRefused?.errors?.from}>
-			<input
-				name="from"
-				type="time"
-				bind:value={slotFrom}
-				aria-invalid={slotsRefused?.errors?.from ? 'true' : undefined}
-				required
-			/>
-		</Field>
-		<Field label="Bis" error={slotsRefused?.errors?.to}>
-			<input
-				name="to"
-				type="time"
-				bind:value={slotTo}
-				aria-invalid={slotsRefused?.errors?.to ? 'true' : undefined}
-				required
-			/>
-		</Field>
-		<Field
-			label="Minuten je Termin"
-			error={slotsRefused?.errors?.minutes}
-			hint="Die Zeit von–bis wird in gleich lange Termine aufgeteilt."
-		>
-			<input
-				name="minutes"
-				type="number"
-				min="5"
-				max="240"
-				step="5"
-				bind:value={slotMinutes}
-				aria-invalid={slotsRefused?.errors?.minutes ? 'true' : undefined}
-				required
-			/>
-		</Field>
-		<Field label="Plätze je Termin" error={slotsRefused?.errors?.capacity}>
-			<input
-				name="capacity"
-				type="number"
-				min="1"
-				max="50"
-				bind:value={slotCapacity}
-				aria-invalid={slotsRefused?.errors?.capacity ? 'true' : undefined}
-				required
-			/>
-		</Field>
-		{#if slotPreview}
-			<p class="preview form-wide muted small" aria-live="polite">{slotPreview}</p>
-		{/if}
-	</FormDialog>
+	/>
 {/if}
 
 {#if data.editing && !viewer}
@@ -521,9 +449,6 @@
 <style>
 	.notes {
 		white-space: pre-line;
-	}
-	.preview {
-		margin: 0;
 	}
 	.slot-day + .slot-day {
 		margin-top: 1rem;
