@@ -142,10 +142,10 @@ function landlordDataDeletes(db: Database, accountId: string) {
 		.from(leases)
 		.where(eq(leases.accountId, accountId));
 	return [
-		// A photo uploaded after the documents went may still point at its task or protocol.
+		// A file uploaded after the documents went may still point at its task, protocol or device.
 		db
 			.update(documents)
-			.set({ taskId: null, handoverId: null })
+			.set({ taskId: null, handoverId: null, equipmentId: null })
 			.where(eq(documents.accountId, accountId)),
 		// leaseTenants has no accountId column and goes by its leases, so before deleting leases.
 		db.delete(leaseTenants).where(inArray(leaseTenants.leaseId, accountLeases)),

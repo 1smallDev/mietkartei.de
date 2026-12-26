@@ -11,6 +11,7 @@ import {
 	depositSettlements,
 	depositTransactions,
 	documents,
+	equipment,
 	insurancePolicies,
 	leases,
 	letterTemplates,
@@ -25,6 +26,7 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 	function has(
 		table:
 			| typeof meters
+			| typeof equipment
 			| typeof billingCircles
 			| typeof insurancePolicies
 			| typeof associationStatements
@@ -63,6 +65,7 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 					.where(eq(letterTemplates.accountId, accountId))
 			).mapWith(Boolean),
 			hasMeters: has(meters),
+			hasEquipment: has(equipment),
 			hasCircles: has(billingCircles),
 			multipleUnits: has(units, 1),
 			hasPolicies: has(insurancePolicies),

@@ -168,6 +168,7 @@ describe('documentRow', () => {
 			expenseId: 'e1',
 			taskId: null,
 			handoverId: null,
+			equipmentId: null,
 			uploadedBy: 'user-a',
 			sharedWithTenant: false,
 			createdAt

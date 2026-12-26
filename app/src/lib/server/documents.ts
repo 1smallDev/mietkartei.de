@@ -9,6 +9,7 @@ import { discardFiles } from './document-safety';
 import {
 	costItems,
 	documents,
+	equipment,
 	expenses,
 	handoverProtocols,
 	leases,
@@ -43,8 +44,10 @@ export type DocumentLinks = {
 	costItemId?: string | null;
 	/** The Ausgabe the document is the receipt of. */
 	expenseId?: string | null;
-	/** The Schadensmeldung a photo came with; set by the Mieterportal only. */
+	/** A damage photo or an inspection record. */
 	taskId?: string | null;
+	/** A maintenance contract for a device. */
+	equipmentId?: string | null;
 };
 
 export type DocumentFilter = {
@@ -76,6 +79,7 @@ const linkTables: [keyof DocumentLinks, LinkedTable][] = [
 	['tenantId', tenants],
 	['costItemId', costItems],
 	['expenseId', expenses],
+	['equipmentId', equipment],
 	['taskId', tasks]
 ];
 
@@ -89,12 +93,13 @@ async function linksBelongToAccount(
 	accountId: string,
 	links: DocumentLinks
 ): Promise<boolean> {
+	if (links.equipmentId && !links.propertyId) return false;
 	const checks: Promise<boolean>[] = [];
 	for (const [key, table] of linkTables) {
 		const id = links[key];
 		if (!id) continue;
-		if (links.propertyId && (table === units || table === costItems)) {
-			const owned = table as typeof units | typeof costItems;
+		if (links.propertyId && (table === units || table === costItems || table === equipment)) {
+			const owned = table as typeof units | typeof costItems | typeof equipment;
 			checks.push(
 				db
 					.select({ propertyId: owned.propertyId })
@@ -202,6 +207,7 @@ export async function storeDocument(
 				expenseId: links.expenseId ?? null,
 				taskId: links.taskId ?? null,
 				handoverId: input.handoverId ?? null,
+				equipmentId: links.equipmentId ?? null,
 				uploadedBy: context.userId
 			}),
 			auditEntry(db, context, 'document', id, 'upload', `Dokument ${name} hochgeladen`)
@@ -284,6 +290,7 @@ const unassigned = [
 	isNull(documents.costItemId),
 	isNull(documents.expenseId),
 	isNull(documents.handoverId),
+	isNull(documents.equipmentId),
 	isNull(documents.taskId)
 ];
 
@@ -306,13 +313,28 @@ export async function updateDocumentLinks(
 	db: Database,
 	context: AuditContext,
 	documentId: string,
-	links: Omit<DocumentLinks, 'taskId'>
-): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' }> {
+	links: Omit<DocumentLinks, 'taskId' | 'equipmentId'>
+): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' | 'property-locked' }> {
 	const document = await getDocument(db, context.accountId, documentId);
 	if (!document) return { ok: false, reason: 'missing' };
 	// Saving the same assignment must keep existing receipt grants.
-	if (linkTables.every(([key]) => key === 'taskId' || document[key] === (links[key] ?? null))) {
+	if (
+		linkTables.every(
+			([key]) => key === 'taskId' || key === 'equipmentId' || document[key] === (links[key] ?? null)
+		)
+	) {
 		return { ok: true };
+	}
+	// A maintenance record belongs with its property even when edited from the inbox.
+	if (document.propertyId !== (links.propertyId ?? null)) {
+		if (document.equipmentId) return { ok: false, reason: 'property-locked' };
+		if (document.taskId) {
+			const [task] = await db
+				.select({ equipmentId: tasks.equipmentId })
+				.from(tasks)
+				.where(and(eq(tasks.id, document.taskId), eq(tasks.accountId, context.accountId)));
+			if (task?.equipmentId) return { ok: false, reason: 'property-locked' };
+		}
 	}
 	if (!(await linksBelongToAccount(db, context.accountId, links))) {
 		return { ok: false, reason: 'unknown-link' };

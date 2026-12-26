@@ -61,6 +61,7 @@ import {
 	depositSettlements,
 	depositTransactions,
 	documents,
+	equipment,
 	handoverProtocols,
 	expenses,
 	insurancePolicies,
@@ -2868,6 +2869,28 @@ export async function createDemoData(
 			note
 		};
 	};
+	const boiler = {
+		id: crypto.randomUUID(),
+		accountId,
+		propertyId: rosenheimId,
+		unitId: unitId('Wohnung 9'),
+		kind: 'heating' as const,
+		name: 'Gastherme',
+		location: 'Bad',
+		serialNumber: 'GT-104-09',
+		serviceProviderId: heating.id,
+		contractNumber: 'W-104-09',
+		contractReviewOn: addMonths(date, 5)
+	};
+	const alarms = {
+		id: crypto.randomUUID(),
+		accountId,
+		propertyId: lindenId,
+		kind: 'smoke_alarm' as const,
+		name: 'Funk-Rauchwarnmelder',
+		location: 'Alle Wohnungen',
+		serviceProviderId: electrician.id
+	};
 	const repairRows = [
 		repair('Malerarbeiten und Boden nach Auszug EG rechts', painter, lindenId, [painting]),
 		repair('Heizung ohne Wärme: Umwälzpumpe tauschen', heating, lindenId, [circulationPump]),
@@ -2880,7 +2903,12 @@ export async function createDemoData(
 		),
 		repair('Dachrinne und Fallrohr Hofseite erneuern', roofer, lindenId, [gutter]),
 		repair('Tropfende Badarmatur Wohnung 14', plumber, parkId, [tap]),
-		repair('Gastherme Wohnung 9 heizt nicht', heating, rosenheimId, [heatExchanger]),
+		{
+			...repair('Gastherme Wohnung 9 heizt nicht', heating, rosenheimId, [heatExchanger]),
+			equipmentId: boiler.id,
+			performedOn: addDays(soFar(expenseDay(heatExchanger)), -3),
+			report: 'Wärmetauscher erneuert. Probelauf ohne Störung.'
+		},
 		repair(
 			'Schimmel im Schlafzimmer 1. OG beseitigen',
 			painter,
@@ -2917,6 +2945,8 @@ export async function createDemoData(
 			id: crypto.randomUUID(),
 			accountId,
 			title: 'Rauchwarnmelder prüfen lassen',
+			equipmentId: alarms.id,
+			orderedOn: addDays(date, -4),
 			category: 'inspection' as const,
 			dueDate: addMonths(date, 1),
 			repeatMonths: 12,
@@ -2930,6 +2960,7 @@ export async function createDemoData(
 			id: crypto.randomUUID(),
 			accountId,
 			title: 'Wartung der Gastherme beauftragen',
+			equipmentId: boiler.id,
 			category: 'maintenance' as const,
 			dueDate: addDays(date, 21),
 			repeatMonths: 12,
@@ -3571,6 +3602,7 @@ export async function createDemoData(
 			...insert(associationStatements, associationRows),
 			...insert(operatingCostStatements, draftRows),
 			...insert(serviceProviders, serviceProviderRows),
+			...insert(equipment, [alarms, boiler]),
 			// Before the expenses that paid for them.
 			...insert(tasks, [...taskRows, ...portalDamageRows]),
 			...insert(
