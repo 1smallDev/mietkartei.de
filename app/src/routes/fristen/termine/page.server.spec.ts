@@ -97,7 +97,7 @@ describe('/fristen/termine', () => {
 
 	it('rejects oversized plans before inserting any slots', async () => {
 		const params = { id: (await createSample()).id };
-		const date = Array.from({ length: 36 }, (_, i) =>
+		const date = Array.from({ length: 4 }, (_, i) =>
 			new Date(Date.UTC(2027, 0, i + 1)).toISOString().slice(0, 10)
 		);
 		expect(

@@ -479,7 +479,7 @@
 					{lengthError ||
 						(capacityError
 							? 'Wähle 1 bis 50 Plätze.'
-							: 'Ein Konto fasst höchstens 10.000 Termine.')}
+							: 'Lege höchstens 1.000 Termine auf einmal an.')}
 				</p>{/if}
 			<div class="tools">
 				<h3>Vorschau</h3>

@@ -66,7 +66,7 @@ export function parseAppointmentPlan(form: FormData): ParseResult<AppointmentPla
 		}
 		count += slots.length;
 		if (count > maxPlanSlots) {
-			parser.fail('days', 'Ein Konto fasst höchstens 10.000 Termine.');
+			parser.fail('days', 'Lege höchstens 1.000 Termine auf einmal an.');
 			break;
 		}
 	}

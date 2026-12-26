@@ -7,8 +7,9 @@ export type Interval = { start: number; end: number };
 
 export const dayMinutes = 24 * 60;
 export const step = 5;
-// Bound expansion of untrusted form data before it reaches the account-wide quota check.
-export const maxPlanSlots = 10_000;
+// Bound one submission to keep D1.batch well within statement/payload limits (~72 INSERT
+// statements); the account-wide quota remains 10,000.
+export const maxPlanSlots = 1_000;
 
 export function clock(n: number) {
 	return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
