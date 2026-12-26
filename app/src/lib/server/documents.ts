@@ -7,6 +7,7 @@ import { runBatch } from './db/batch';
 import { deleteWithDependents } from './db/dependents';
 import { discardFiles } from './document-safety';
 import {
+	associationStatements,
 	costItems,
 	documents,
 	equipment,
@@ -156,7 +157,10 @@ export async function storeDocument(
 		/** The id of the new document, e.g. the requestId of an API call; a new UUID if left out. */
 		id?: string;
 	},
-	options?: StorageOptions
+	options?: StorageOptions & {
+		/** Save records referring to this document in the same batch, including file cleanup on failure. */
+		withDocument?: (id: string) => Parameters<typeof runBatch>[1];
+	}
 ): Promise<{ ok: true; id: string } | { ok: false; reason: DocumentError }> {
 	const { accountId } = context;
 	const size = input.bytes.byteLength;
@@ -210,7 +214,8 @@ export async function storeDocument(
 				equipmentId: links.equipmentId ?? null,
 				uploadedBy: context.userId
 			}),
-			auditEntry(db, context, 'document', id, 'upload', `Dokument ${name} hochgeladen`)
+			auditEntry(db, context, 'document', id, 'upload', `Dokument ${name} hochgeladen`),
+			...(options?.withDocument?.(id) ?? [])
 		]);
 	} catch (error) {
 		// The original error is what the caller needs to see, even if the cleanup fails too.
@@ -349,6 +354,19 @@ export async function updateDocumentLinks(
 					eq(statementReceiptShares.documentId, documentId)
 				)
 			),
+		...(document.propertyId !== (links.propertyId ?? null)
+			? [
+					db
+						.update(associationStatements)
+						.set({ documentId: null })
+						.where(
+							and(
+								eq(associationStatements.accountId, context.accountId),
+								eq(associationStatements.documentId, documentId)
+							)
+						)
+				]
+			: []),
 		db
 			.update(documents)
 			.set({

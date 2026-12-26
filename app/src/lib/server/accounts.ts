@@ -7,6 +7,7 @@ import { deleteWithDependents } from './db/dependents';
 import {
 	accounts,
 	assistantActions,
+	associationStatements,
 	bankConnections,
 	calendarFeeds,
 	deletedAccounts,
@@ -279,11 +280,15 @@ export async function resetAccount(db: Database, context: AuditContext): Promise
 		// The files stay TRASH_DAYS, like those of a single deleted document: a reset by mistake can
 		// be undone for a while. One statement, however many documents there are.
 		discardFiles(db, ofAccount),
-		// The meter reports go with the rest of the data below; their photos go now.
+		// The meter reports and association statements go with the rest of the data below; unlink their files first.
 		db
 			.update(tenantMeterReports)
 			.set({ documentId: null })
 			.where(eq(tenantMeterReports.accountId, accountId)),
+		db
+			.update(associationStatements)
+			.set({ documentId: null })
+			.where(eq(associationStatements.accountId, accountId)),
 		db.delete(documents).where(ofAccount),
 		...landlordDataDeletes(db, accountId),
 		db
