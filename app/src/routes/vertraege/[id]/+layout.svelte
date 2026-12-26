@@ -23,11 +23,22 @@
 
 	const tabs = $derived([
 		{ href: `/vertraege/${data.lease.id}`, label: 'Übersicht' },
+		...(data.lease.endDate
+			? [{ href: `/vertraege/${data.lease.id}/mieterwechsel`, label: 'Mieterwechsel' }]
+			: []),
 		{ href: `/vertraege/${data.lease.id}/miethoehe`, label: 'Miethöhe' },
 		{ href: `/vertraege/${data.lease.id}/mietkonto`, label: 'Mietkonto' },
-		{ href: `/vertraege/${data.lease.id}/kaution`, label: 'Kaution' },
+		{
+			href: `/vertraege/${data.lease.id}/kaution`,
+			label: 'Kaution',
+			more: !data.showDeposit && 'Zahlungen und Rückgabe erfassen'
+		},
 		{ href: `/vertraege/${data.lease.id}/uebergabe`, label: 'Übergabe' },
-		{ href: `/vertraege/${data.lease.id}/co2`, label: 'CO₂' },
+		{
+			href: `/vertraege/${data.lease.id}/co2`,
+			label: 'CO₂',
+			more: !data.showCo2 && 'Kostenaufteilung bei eigenem Heizvertrag des Mieters'
+		},
 		{ href: `/vertraege/${data.lease.id}/dokumente`, label: 'Dokumente' },
 		{ href: `/vertraege/${data.lease.id}/mieterportal`, label: 'Mieterportal' }
 	]);

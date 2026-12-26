@@ -160,7 +160,7 @@ try {
 		await page.evaluate((top) => {
 			/** @param {Element | null} element */
 			const hide = (element) => element instanceof HTMLElement && (element.style.display = 'none');
-			const tabs = /** @type {HTMLElement} */ (document.querySelector('nav.tabs'));
+			const tabs = /** @type {HTMLElement} */ (document.querySelector('nav:has(> .tabs)'));
 			const tiles = /** @type {HTMLElement} */ (document.querySelector('ul.tiles'));
 			const chart = /** @type {HTMLElement} */ (document.querySelector('#flow')?.parentElement);
 			hide(document.querySelector('.page-header'));
