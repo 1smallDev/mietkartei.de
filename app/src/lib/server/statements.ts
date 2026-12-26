@@ -1,6 +1,14 @@
 import { mainFirst } from '../domain/addressee';
 import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import {
+	HeatingError,
+	heatingItems,
+	systemMeters,
+	prepareHeating,
+	readHeating,
+	type HeatingInput
+} from '../domain/heating';
 import { currentParties } from '../domain/lease-parties';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { addDays, formatDate, monthOf, today, type DateRange, type IsoDate } from '../dates';
@@ -25,7 +33,7 @@ import {
 } from '../domain/statement';
 import { reconcileStatementCredits } from '../domain/statement-payouts';
 import { pluralize } from '../format';
-import { formatCents } from '../money';
+import { formatCents, type AmountInput } from '../money';
 import { landlordAddress } from './accounts';
 import { auditEntry, type AuditContext } from './audit';
 import type { Database } from './db';
@@ -381,6 +389,7 @@ export async function loadStatementInput(
 		leases: statementLeases,
 		items: itemRows.map((item) => ({
 			id: item.id,
+			invoiceDate: item.invoiceDate,
 			description: item.description,
 			supplier: item.supplier,
 			categoryId: item.categoryId,
@@ -480,11 +489,19 @@ async function previousPeriod(
 		.limit(1);
 	if (!row?.result) return undefined;
 	const totals = new Map<string, number>();
-	for (const item of (JSON.parse(row.result) as PropertyResult).items) {
+	const result = JSON.parse(row.result) as PropertyResult;
+	for (const item of result.items) {
 		if (item.allocable)
 			totals.set(item.categoryName, (totals.get(item.categoryName) ?? 0) + item.total);
 	}
+	const fuelStocks =
+		addDays(row.periodEnd, 1) === start
+			? result.heating
+					?.filter((system) => system.closing.length)
+					.map(({ name, source, circleId, closing }) => ({ name, source, circleId, closing }))
+			: undefined;
 	return {
+		...(fuelStocks?.length && { fuelStocks }),
 		start: row.periodStart,
 		end: row.periodEnd,
 		categories: [...totals].map(([name, total]) => ({ name, total }))
@@ -761,7 +778,124 @@ async function computeDraft(
 		start: row.periodStart,
 		end: row.periodEnd
 	});
-	return input && computeStatement(input, options);
+	return input && computeStatement({ ...input, heating: row.heating }, options);
+}
+
+/** Only the information the editor needs. In particular no tenant or rent account details. */
+export async function heatingDraft(db: Database, accountId: string, id: string) {
+	const row = await statementRow(db, accountId, id);
+	if (!row || row.status !== 'draft') return undefined;
+	const data = await loadStatementInput(db, accountId, row.propertyId, {
+		start: row.periodStart,
+		end: row.periodEnd
+	});
+	if (!data) return undefined;
+	const { period, keys, units, circles, categories } = data;
+	const input: HeatingInput = {
+		period,
+		keys,
+		units,
+		circles,
+		categories,
+		items: heatingItems(data),
+		meters: systemMeters(data)
+	};
+	let systems: ReturnType<typeof readHeating>;
+	try {
+		systems = readHeating(row.heating);
+	} catch (error) {
+		if (!(error instanceof HeatingError)) throw error;
+		// A malformed restored configuration must remain replaceable.
+		systems = [];
+	}
+	return {
+		input,
+		systems,
+		previous: row.heating,
+		stocks: data.previous?.fuelStocks ?? [],
+		propertyName: data.property.name
+	};
+}
+
+// Like the period guard on creation, fail the entire batch on a race. A concurrent edit must
+// never freeze an older computation alongside newer heating inputs.
+function guardHeating(db: Database, accountId: string, id: string, previous: string | null) {
+	const table = operatingCostStatements;
+	return db.insert(table).select(
+		db
+			.select()
+			.from(table)
+			.where(
+				and(
+					eq(table.accountId, accountId),
+					eq(table.id, id),
+					or(eq(table.status, 'approved'), sql`${table.heating} is not ${previous}`)
+				)
+			)
+	);
+}
+
+const staleDraft = {
+	ok: false as const,
+	message:
+		'Dieser Entwurf wurde inzwischen geändert oder freigegeben. Bitte lade die Abrechnung neu.'
+};
+
+async function commitDraft(
+	db: Database,
+	accountId: string,
+	id: string,
+	previous: string | null,
+	statements: Statement[]
+): Promise<StatementOutcome> {
+	try {
+		await runBatch(db, [guardHeating(db, accountId, id, previous), ...statements]);
+		return { ok: true, id };
+	} catch (error) {
+		const row = await statementRow(db, accountId, id);
+		if (!row || row.status !== 'draft' || row.heating !== previous) return staleDraft;
+		throw error;
+	}
+}
+
+export async function saveHeating(
+	db: Database,
+	context: AuditContext,
+	id: string,
+	raw: string,
+	previous: string | null,
+	amountInput: AmountInput = 'comma'
+): Promise<StatementOutcome> {
+	const { accountId } = context;
+	const draft = await heatingDraft(db, accountId, id);
+	if (!draft || draft.previous !== previous) return staleDraft;
+	try {
+		const systems = readHeating(raw, amountInput);
+		prepareHeating(draft.input, systems);
+		return commitDraft(db, accountId, id, previous, [
+			db
+				.update(operatingCostStatements)
+				.set({ heating: systems.length ? JSON.stringify(systems) : null })
+				.where(
+					and(
+						eq(operatingCostStatements.id, id),
+						eq(operatingCostStatements.accountId, accountId),
+						eq(operatingCostStatements.status, 'draft')
+					)
+				),
+			auditEntry(
+				db,
+				context,
+				'statement',
+				id,
+				'update',
+				`Heizkosten für ${draft.propertyName} ab ${formatDate(draft.input.period.start)} ${systems.length ? 'eingerichtet' : 'zurückgesetzt'}`
+			)
+		]);
+	} catch (error) {
+		if (error instanceof HeatingError) return { ok: false, message: error.message };
+		throw error;
+	}
 }
 
 /** The statement with its result: recomputed for a draft, frozen for an approved one. */
@@ -998,6 +1132,8 @@ export async function createStatement(
 }
 
 export type ApprovalInput = {
+	/** Heating configuration shown to the person approving the draft. */
+	expectedHeating?: string | null;
 	/** § 556 Abs. 3 BGB: the landlord is not responsible for the late statement. */
 	lateApprovalJustified: boolean;
 	note: string | null;
@@ -1024,6 +1160,8 @@ export async function approveStatement(
 	if (row.status === 'approved') {
 		return { ok: false, message: 'Diese Abrechnung ist schon freigegeben.' };
 	}
+	if (input.expectedHeating !== undefined && input.expectedHeating !== row.heating)
+		return staleDraft;
 	// The prepayments of months still to come are not charged yet; they would count as unpaid.
 	if (row.periodEnd >= approvedOn) {
 		return {
@@ -1119,7 +1257,7 @@ export async function approveStatement(
 		assertQuota(db, accountId, 'rentCharges', statements.length)
 	]);
 
-	await runBatch(db, [
+	return commitDraft(db, accountId, id, row.heating, [
 		db
 			.update(operatingCostStatements)
 			.set({
@@ -1150,7 +1288,6 @@ export async function approveStatement(
 			`${name} freigegeben: ${pluralize(frozen.length, 'Mietvertrag', 'Mietverträge')}, Nachzahlungen ${formatCents(propertyResult.nachzahlungen)}, Guthaben ${formatCents(propertyResult.guthaben)}`
 		)
 	]);
-	return { ok: true, id };
 }
 
 function postingNote(label: string, lease: LeaseStatement, posted: number): string {
@@ -1222,7 +1359,8 @@ export async function createCorrection(
 			periodEnd: row.periodEnd,
 			version,
 			status: 'draft',
-			correctsId: id
+			correctsId: id,
+			heating: row.heating
 		}),
 		auditEntry(
 			db,
