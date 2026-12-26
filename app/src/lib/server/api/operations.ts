@@ -310,9 +310,12 @@ function documentEntry(document: Document) {
 
 /** The answer to a refused upload or assignment. */
 function documentRefused(
-	reason: 'too-large' | 'empty' | 'unknown-link' | 'quota' | 'missing'
+	reason: 'too-large' | 'empty' | 'unknown-link' | 'property-locked' | 'quota' | 'missing'
 ): never {
 	if (reason === 'missing') notFound('Document');
+	if (reason === 'property-locked') {
+		invalid('Maintenance contracts and inspection records must stay with their property.');
+	}
 	if (reason === 'unknown-link') {
 		notFound('A linked record (or a unit or cost item of another property)');
 	}
@@ -1594,7 +1597,7 @@ export const operations: Operation[] = [
 				documentId,
 				documentLinks(input)
 			);
-			if (!result.ok) documentRefused(result.reason === 'missing' ? 'missing' : 'unknown-link');
+			if (!result.ok) documentRefused(result.reason);
 			return documentEntry((await getDocument(db, caller.user.accountId, documentId))!);
 		}
 	},

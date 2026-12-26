@@ -38,22 +38,22 @@ const living =
 const sleepingUse =
 	'Prüfe Räume, in denen bestimmungsgemäß geschlafen wird, und die zugehörigen Rettungswege.';
 const smokeAlarmChecks: Record<GermanState, [string, string]> = {
-	BW: ['LBO Baden-Württemberg', sleepingUse],
+	BW: ['§ 15 LBO BW', sleepingUse],
 	BY: ['Art. 46 BayBO', sleeping],
 	BE: ['§ 48 BauO Bln', living],
 	BB: ['§ 48 BbgBO', living],
-	HB: ['Bremische Landesbauordnung', sleeping],
-	HH: ['Hamburgische Bauordnung', sleeping],
-	HE: ['Hessische Bauordnung', sleepingUse],
-	MV: ['Landesbauordnung Mecklenburg-Vorpommern', sleeping],
-	NI: ['Niedersächsische Bauordnung', sleeping],
+	HB: ['§ 48 BremLBO', sleeping],
+	HH: ['§ 45 HBauO', sleeping],
+	HE: ['§ 14 HBO', sleeping],
+	MV: ['§ 48 LBauO M-V', sleeping],
+	NI: ['§ 44 NBauO', sleeping],
 	NW: ['§ 47 BauO NRW', sleeping],
-	RP: ['Landesbauordnung Rheinland-Pfalz', sleeping],
-	SL: ['Landesbauordnung des Saarlandes', sleeping],
-	SN: ['Sächsische Bauordnung', sleepingUse],
-	ST: ['Bauordnung des Landes Sachsen-Anhalt', sleeping],
-	SH: ['Landesbauordnung Schleswig-Holstein', sleeping],
-	TH: ['Thüringer Bauordnung', sleeping]
+	RP: ['§ 44 LBauO RP', sleeping],
+	SL: ['§ 46 LBO SL', sleeping],
+	SN: ['§ 47 SächsBO', sleepingUse],
+	ST: ['§ 47 BauO LSA', sleeping],
+	SH: ['§ 49 LBO SH', sleeping],
+	TH: ['§ 48 ThürBO', sleeping]
 };
 
 export function inspectionHint(kind: EquipmentKind, state: GermanState | null): string {
@@ -61,7 +61,7 @@ export function inspectionHint(kind: EquipmentKind, state: GermanState | null): 
 		if (!state)
 			return 'Ergänze das Bundesland im Objekt, um den Hinweis zu Rauchwarnmeldern zu sehen. Prüfe Zuständigkeit und Intervall vor Ort.';
 		const [source, rooms] = smokeAlarmChecks[state];
-		const responsibility = ['BY', 'BE', 'BW', 'NW', 'HE', 'NI', 'SN', 'SH'].includes(state)
+		const responsibility = ['BY', 'BE', 'BW', 'HB', 'HE', 'NI', 'NW', 'SH', 'SN'].includes(state)
 			? 'Kläre, ob die Bewohner die Betriebsbereitschaft sicherstellen oder der Eigentümer das übernommen hat.'
 			: 'Prüfe, wer die Betriebsbereitschaft sicherstellen muss.';
 		return [

@@ -13,6 +13,7 @@ import {
 	depositSettlements,
 	depositTransactions,
 	documents,
+	equipment,
 	insurancePolicies,
 	letterTemplates,
 	meters,
@@ -30,6 +31,7 @@ it('keeps the context of each property separate, including historical records', 
 	const empty = {
 		hasCorrespondence: false,
 		hasMeters: false,
+		hasEquipment: false,
 		hasPolicies: false,
 		multipleUnits: false,
 		hasCircles: false,
@@ -48,6 +50,7 @@ it('keeps the context of each property separate, including historical records', 
 	expect(await load(propertyId)).toMatchObject({ hasCorrespondence: true });
 	expect(await load(other)).toMatchObject({ hasCorrespondence: false });
 	await db.insert(meters).values({ ...scope, kind: 'heat', unit: 'kWh', removedAt: '2025-01-01' });
+	await db.insert(equipment).values({ ...scope, kind: 'heating', name: 'Therme' });
 	await db.insert(billingCircles).values({ ...scope, name: 'Haus A' });
 	await db.insert(insurancePolicies).values({
 		...scope,
@@ -70,6 +73,7 @@ it('keeps the context of each property separate, including historical records', 
 		property: { id: propertyId },
 		hasCorrespondence: true,
 		hasMeters: true,
+		hasEquipment: true,
 		hasPolicies: true,
 		multipleUnits: false,
 		hasCircles: true,

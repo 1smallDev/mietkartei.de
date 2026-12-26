@@ -14,7 +14,7 @@ import {
 	saveEquipment,
 	saveVisit
 } from '#lib/server/maintenance.ts';
-import { listUnits } from '#lib/server/properties.ts';
+import { getProperty, listUnits } from '#lib/server/properties.ts';
 import { serviceProviderOptions } from '#lib/server/service-providers.ts';
 import { auditContext, requireAccount } from '#lib/server/session.ts';
 import { createTask, setDone } from '#lib/server/tasks.ts';
@@ -44,8 +44,19 @@ function saved(propertyId: string): never {
 	redirect(303, '/objekte/' + propertyId + '/wartung');
 }
 
+async function refuseArchived({ locals, params }: Pick<RequestEvent, 'locals' | 'params'>) {
+	const accountId = requireAccount(locals);
+	const property = await getProperty(locals.db, accountId, params.id!);
+	if (!property) missing();
+	if (property.archivedAt) return fail(400, { message: 'Dieses Objekt ist archiviert.' });
+	return null;
+}
+
 const providerError = 'Diesen Dienstleister gibt es nicht.';
-async function save({ request, locals, params }: RequestEvent, creating: boolean) {
+async function save(event: RequestEvent, creating: boolean) {
+	const blocked = await refuseArchived(event);
+	if (blocked) return blocked;
+	const { request, locals, params } = event;
 	const form = await request.formData();
 	const id = creating ? null : (formId(form) ?? missing());
 	const result = parseEquipment(form, creating);
@@ -79,12 +90,18 @@ async function save({ request, locals, params }: RequestEvent, creating: boolean
 export const actions: Actions = {
 	create: (event) => save(event, true),
 	update: (event) => save(event, false),
-	delete: async ({ request, locals, params }) => {
+	delete: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const id = formId(await request.formData()) ?? missing();
 		if (!(await deleteEquipment(locals.db, auditContext(locals), params.id, id))) missing();
 		saved(params.id);
 	},
-	plan: async ({ request, locals, params }) => {
+	plan: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const form = await request.formData();
 		const id = formId(form) ?? missing();
 		const context = auditContext(locals);
@@ -103,7 +120,10 @@ export const actions: Actions = {
 		if (!created.ok) missing();
 		saved(params.id);
 	},
-	link: async ({ request, locals, params }) => {
+	link: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const form = await request.formData();
 		const id = formId(form) ?? missing();
 		const taskId = formId(form, 'taskId') ?? missing();
@@ -116,7 +136,10 @@ export const actions: Actions = {
 			});
 		saved(params.id);
 	},
-	visit: async ({ request, locals, params }) => {
+	visit: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const form = await request.formData();
 		const id = formId(form) ?? missing();
 		const taskId = formId(form, 'taskId') ?? missing();
@@ -145,7 +168,10 @@ export const actions: Actions = {
 			return fail(400, { errors: { serviceProviderId: providerError }, values: result.values });
 		saved(params.id);
 	},
-	done: async ({ request, locals, params }) => {
+	done: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const form = await request.formData();
 		const id = formId(form) ?? missing();
 		const taskId = formId(form, 'taskId') ?? missing();
@@ -154,7 +180,10 @@ export const actions: Actions = {
 		if (!(await setDone(locals.db, context, taskId, form.get('done') === 'true'))) missing();
 		saved(params.id);
 	},
-	upload: async ({ request, locals, params }) => {
+	upload: async (event) => {
+		const blocked = await refuseArchived(event);
+		if (blocked) return blocked;
+		const { request, locals, params } = event;
 		const form = await request.formData();
 		const id = formId(form) ?? missing();
 		const taskId = form.has('taskId') ? (formId(form, 'taskId') ?? missing()) : null;

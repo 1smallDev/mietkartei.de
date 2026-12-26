@@ -5,7 +5,7 @@ description: "So planst du Wartungen für ein Haus oder eine Wohnung, hältst Au
 
 # Wartungen und Prüfungen
 
-Öffne unter **Objekte** dein Haus oder deine Eigentumswohnung und wähle **Wartung**. Dort siehst du die Geräte mit der nächsten fälligen Aufgabe zuerst. Mit **Überfällig** findest du verpasste Termine. **Nachweis fehlt** zeigt Geräte, bei denen du eine Aufgabe erledigt hast und noch ein Ergebnis oder eine Datei ergänzen kannst.
+Öffne unter **Objekte** dein Haus oder deine Eigentumswohnung und wähle **Wartung** (anfangs unter **Mehr**, bis ein Gerät angelegt ist). Dort siehst du die Geräte mit der nächsten fälligen Aufgabe zuerst. Mit **Überfällig** findest du verpasste Termine. **Nachweis fehlt** zeigt Geräte, bei denen du eine Aufgabe erledigt hast und noch ein Ergebnis oder eine Datei ergänzen kannst.
 
 ## Ein Gerät eintragen
 

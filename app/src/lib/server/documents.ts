@@ -314,7 +314,7 @@ export async function updateDocumentLinks(
 	context: AuditContext,
 	documentId: string,
 	links: Omit<DocumentLinks, 'taskId' | 'equipmentId'>
-): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' }> {
+): Promise<{ ok: true } | { ok: false; reason: 'missing' | 'unknown-link' | 'property-locked' }> {
 	const document = await getDocument(db, context.accountId, documentId);
 	if (!document) return { ok: false, reason: 'missing' };
 	// Saving the same assignment must keep existing receipt grants.
@@ -327,13 +327,13 @@ export async function updateDocumentLinks(
 	}
 	// A maintenance record belongs with its property even when edited from the inbox.
 	if (document.propertyId !== (links.propertyId ?? null)) {
-		if (document.equipmentId) return { ok: false, reason: 'unknown-link' };
+		if (document.equipmentId) return { ok: false, reason: 'property-locked' };
 		if (document.taskId) {
 			const [task] = await db
 				.select({ equipmentId: tasks.equipmentId })
 				.from(tasks)
 				.where(and(eq(tasks.id, document.taskId), eq(tasks.accountId, context.accountId)));
-			if (task?.equipmentId) return { ok: false, reason: 'unknown-link' };
+			if (task?.equipmentId) return { ok: false, reason: 'property-locked' };
 		}
 	}
 	if (!(await linksBelongToAccount(db, context.accountId, links))) {

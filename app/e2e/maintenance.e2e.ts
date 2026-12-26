@@ -9,7 +9,9 @@ test('a visit is filed against one device and only the plan repeats', async ({ p
 	const path = '/objekte/' + propertyId + '/wartung';
 	const year = new Date().getFullYear() + 1;
 	await page.goto('/objekte/' + propertyId);
-	await page.getByRole('link', { name: 'Wartung', exact: true }).click();
+	const tabs = page.getByRole('navigation', { name: 'Bereiche' });
+	await tabs.getByText('Mehr', { exact: true }).click();
+	await tabs.getByRole('link', { name: /^Wartung/ }).click();
 	await page.getByRole('link', { name: 'Gerät anlegen' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Gerät anlegen' });
 	await dialog.getByLabel('Geräteart').selectOption('smoke_alarm');

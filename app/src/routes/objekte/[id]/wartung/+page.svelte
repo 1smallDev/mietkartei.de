@@ -16,7 +16,7 @@
 	let { data, form }: PageProps = $props();
 	type Device = PageProps['data']['devices'][number];
 	type Visit = Device['visits'][number];
-	const writable = $derived(data.role !== 'viewer');
+	const writable = $derived(data.role !== 'viewer' && !data.property.archivedAt);
 	const query = $derived(page.url.searchParams);
 	const close = $derived(page.url.pathname);
 	const errors = $derived<Record<string, string | undefined>>(form?.errors ?? {});
@@ -71,6 +71,7 @@
 			street + ', ' + postalCode + ' ' + city,
 			item.name + ' · ' + locationOf(item),
 			...(item.serialNumber ? ['Seriennummer ' + item.serialNumber] : []),
+			...(item.contractNumber ? ['Vertragsnummer ' + item.contractNumber] : []),
 			...(task.dueDate ? ['Gewünschte Ausführung bis ' + formatDate(task.dueDate)] : []),
 			'',
 			'Bitte bestätigen Sie den Termin und senden Sie uns nach der Ausführung das Prüfprotokoll.',

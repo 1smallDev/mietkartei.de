@@ -7,6 +7,7 @@ import {
 	documents,
 	equipment,
 	expenses,
+	properties,
 	serviceProviders,
 	tasks
 } from '#lib/server/db/schema.ts';
@@ -182,7 +183,7 @@ describe('maintenance at a property', () => {
 			expect(await getDocument(db, 'b', doc.id)).toBeUndefined();
 			expect(await updateDocumentLinks(db, contextA, doc.id, {})).toEqual({
 				ok: false,
-				reason: 'unknown-link'
+				reason: 'property-locked'
 			});
 		}
 		const nextId = item.visits[0].id;
@@ -515,5 +516,19 @@ describe('maintenance at a property', () => {
 			{ taskId: ids.taskId, propertyId: null }
 		]);
 		expect(await integrityProblems(db)).toEqual([]);
+	});
+
+	it('refuses maintenance writes and skips contract deadlines for archived properties', async () => {
+		const ids = await create();
+		await db
+			.update(properties)
+			.set({ archivedAt: '2026-03-01' })
+			.where(eq(properties.id, propertyId));
+		expect(await run(actions.create, device)).toMatchObject({ fail: 400 });
+		expect(await run(actions.update, { ...device, id: ids.id })).toMatchObject({ fail: 400 });
+		expect(await run(actions.delete, { id: ids.id })).toMatchObject({ fail: 400 });
+		expect(await run(actions.done, { ...ids, done: 'true' })).toMatchObject({ fail: 400 });
+		const entries = await calendarEntries(db, 'a', 'https://example.org', '2026-03-16');
+		expect(entries.some((entry) => entry.kind === 'maintenance_contract')).toBe(false);
 	});
 });

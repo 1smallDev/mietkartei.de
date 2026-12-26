@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import {
 	addDays,
 	addMonths,
@@ -283,7 +283,13 @@ export async function listDeadlines(
 			})
 			.from(equipment)
 			.innerJoin(properties, eq(equipment.propertyId, properties.id))
-			.where(and(eq(equipment.accountId, accountId), isNotNull(equipment.contractReviewOn)))
+			.where(
+				and(
+					eq(equipment.accountId, accountId),
+					isNotNull(equipment.contractReviewOn),
+					isNull(properties.archivedAt)
+				)
+			)
 	]);
 
 	const leaseById = new Map(allLeases.map((lease) => [lease.id, lease]));
