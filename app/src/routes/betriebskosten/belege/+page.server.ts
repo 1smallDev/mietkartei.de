@@ -1,5 +1,6 @@
 import { today } from '#lib/dates.ts';
 import { filterYears, sumByCategory, yearOf } from '#lib/domain/operating-costs.ts';
+import { countReceiptDrafts } from '#lib/server/documents.ts';
 import {
 	ensureDefaults,
 	listCostItemYears,
@@ -14,9 +15,10 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const accountId = requireAccount(locals);
 	await ensureDefaults(locals.db, accountId);
-	const [properties, yearsWithItems] = await Promise.all([
+	const [properties, yearsWithItems, drafts] = await Promise.all([
 		listProperties(locals.db, accountId, { archived: true }),
-		listCostItemYears(locals.db, accountId)
+		listCostItemYears(locals.db, accountId),
+		countReceiptDrafts(locals.db, accountId)
 	]);
 	const propertyParam = url.searchParams.get('property');
 	const property = properties.find((candidate) => candidate.id === propertyParam) ?? null;
@@ -50,6 +52,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			: []
 	]);
 	return {
+		drafts,
 		properties,
 		years,
 		property,

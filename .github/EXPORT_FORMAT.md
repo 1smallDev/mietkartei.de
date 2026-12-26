@@ -923,6 +923,10 @@ An uploaded file, stored via the storage adapter under `<accountId>/<id>`.
 | `equipmentId`      | text                 |          | The equipment a maintenance contract belongs to. References `equipment.id`.                    |
 | `uploadedBy`       | text                 |          | References `users.id`.                                                                         |
 | `sharedWithTenant` | boolean              |          | Shown to the tenants of its lease in the Mieterportal.                                         |
+| `contentHash`      | text                 |          | SHA-256 of an invoice uploaded via the receipt inbox, for duplicate detection.                 |
+| `receiptDraft`     | text                 |          | JSON draft while an invoice waits in the receipt inbox for review.                             |
+| `invoiceNumber`    | text                 |          | Supplier invoice number recorded when accepting a receipt draft.                               |
+| `invoiceKey`       | text                 |          | Normalized [supplier, invoiceNumber] key while linked to a cost item.                          |
 | `createdAt`        | timestamp (ISO 8601) |          |                                                                                                |
 
 ### `tenant_meter_reports`
