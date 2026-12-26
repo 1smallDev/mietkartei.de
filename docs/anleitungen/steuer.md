@@ -64,13 +64,13 @@ Mit **PDF** lädst du die Übersicht als Bericht herunter, mit den Zeilen, den E
 
 ## Steuerberaterpaket für alle Objekte
 
-Als Kontoinhaber öffnest du **Steuerberaterpaket für alle Objekte** auf der Seite **Steuer** oder **Steuerberaterpaket prüfen** unter **Bank → DATEV**. Wähle das Kalenderjahr und klicke auf **Anzeigen**. Das Paket umfasst deinen gesamten Bestand einschließlich archivierter Objekte.
+Als Kontoinhaber öffnest du **Steuerberaterpaket für alle Objekte** auf der Seite **Steuer** oder **Steuerberaterpaket prüfen** unter **Bank → DATEV**. Wähle das Kalenderjahr und klicke auf **Anzeigen**. Das Paket umfasst alle aktiven Objekte sowie archivierte Objekte, die im gewählten Jahr (oder danach) archiviert wurden oder in diesem Jahr noch Buchungen, Zinsen oder Mietverträge hatten.
 
 Unter **Offene Punkte** führt dich ein Klick zur betroffenen Buchung, zum Beleg oder zur Steuerübersicht. Prüfe zum Beispiel offene Bankumsätze, fehlende Gegenkonten und fehlende Angaben zu AfA oder Darlehenszinsen. Fehlt bei einer einzelnen Ausgabe die Datei, kannst du sie mit **Beleg hochladen** direkt ergänzen. Zahlen mehrere Abschläge eine Rechnung, hinterlegst du die Datei einmal am gemeinsamen Beleg.
 
 Bei einer Rechnung vergleicht mietkartei den Betrag mit allen verknüpften Zahlungen, auch denen aus anderen Jahren. Dafür zählt das Rechnungsdatum, ersatzweise das Ende des Leistungszeitraums. Eine Abweichung kann auch bedeuten, dass du die Rechnung erst später bezahlst.
 
-Mit **Paket herunterladen** erhältst du eine ZIP-Datei. Der Download ist auch mit offenen Punkten möglich. Die Übersicht im Paket nennt sie für die Kanzlei. Prüfe vor dem Weitergeben auch Namen und Beträge offener Umsätze auf einem gemischt genutzten Konto. mietkartei versendet das Paket nicht.
+Mit **Paket herunterladen** erhältst du eine ZIP-Datei. Der Download ist auch mit offenen Punkten möglich. Die Übersicht im Paket nennt sie für die Kanzlei. Prüfe vor dem Weitergeben auch Namen und Beträge offener Umsätze auf einem gemischt genutzten Konto. mietkartei versendet das Paket nicht. Bei mehr als 15 Belegdateien erscheint zusätzlich **Ohne Originale herunterladen** (`?belege=0`); das lässt `Belege.zip` und den Ordner `Originale/` weg und umgeht auf Cloudflare Workers Free das Limit von 50 Subrequests je Anfrage. Für vollständige Pakete mit vielen Belegen empfiehlt sich Workers Paid oder der selbst gehostete Docker-Betrieb.
 
 | Datei | Inhalt |
 | --- | --- |

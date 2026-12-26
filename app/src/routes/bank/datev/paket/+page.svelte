@@ -25,8 +25,9 @@
 
 <h2>Steuerberaterpaket {year}</h2>
 <p class="muted">
-	Das Paket umfasst alle Objekte deines Kontos, auch archivierte. Prüfe vor der Weitergabe an die
-	Kanzlei, ob offene Bankumsätze private Angaben enthalten.
+	Das Paket umfasst alle aktiven Objekte sowie archivierte Objekte mit Aktivität im Jahr {year}
+	(oder Archivierung ab {year}). Prüfe vor der Weitergabe an die Kanzlei, ob offene Bankumsätze
+	private Angaben enthalten.
 </p>
 
 <form method="GET" class="toolbar" data-sveltekit-keepfocus>
@@ -38,7 +39,24 @@
 	<a class="button" href="/bank/datev/paket/herunterladen?jahr={year}" download>
 		<Icon name="download" size={14} /> Paket {year} herunterladen
 	</a>
+	{#if summary.files > 15}
+		<a
+			class="button secondary"
+			href="/bank/datev/paket/herunterladen?jahr={year}&belege=0"
+			download
+		>
+			<Icon name="download" size={14} /> Ohne Originale herunterladen
+		</a>
+	{/if}
 </form>
+
+{#if summary.files > 15}
+	<p class="muted small">
+		Auf Cloudflare Workers Free (50 Subrequests/Anfrage) können Downloads mit mehr als 15–20
+		Belegdateien an das Limit stoßen. Nutze in diesem Fall „Ohne Originale herunterladen“, Workers
+		Paid oder eine selbst gehostete Docker-Installation.
+	</p>
+{/if}
 
 <dl class="card details" aria-label="Inhalt des Steuerberaterpakets">
 	<dt>Anlage V</dt>
@@ -77,7 +95,7 @@
 	<h2>Offene Punkte ({summary.findings.length})</h2>
 	<p>Du kannst das Paket schon herunterladen. Die Übersicht im ZIP führt die offenen Punkte auf.</p>
 	{#each groups as group (group.name)}
-		<details class="card" open={group.rows.length <= 5}>
+		<details class="card" {...group.rows.length <= 5 ? { open: true } : {}}>
 			<summary>{group.name} ({group.rows.length})</summary>
 			<ul class="list">
 				{#each group.rows as row (row)}

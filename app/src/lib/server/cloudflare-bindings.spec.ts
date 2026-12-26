@@ -128,6 +128,15 @@ describe('R2 storage', () => {
 		expect(bucket.calls).toEqual({ list: 3, delete: 3, put: 0 });
 	});
 
+	it('lists keys across multiple pages of 1000 without touching other accounts', async () => {
+		const own = Array.from({ length: 2200 }, (_, index) => `a/${String(index).padStart(4, '0')}`);
+		const bucket = fakeBucket([...own, 'b/1', 'ab/1']);
+		bindings.env = { DOCUMENTS: bucket };
+		const keys = await openR2().listKeys('a/');
+		expect(keys).toEqual(own);
+		expect(bucket.calls).toEqual({ list: 3, delete: 0, put: 0 });
+	});
+
 	it('deletes the copies of a prefix in the backup as well', async () => {
 		const documents = fakeBucket(['a/1', 'b/1']);
 		const backup = fakeBucket(['a/1', 'a/old', 'b/1']);

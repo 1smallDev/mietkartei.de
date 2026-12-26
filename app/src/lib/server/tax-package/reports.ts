@@ -7,7 +7,11 @@ import type { Report } from '../pdf';
 import type { Receipt } from './receipts';
 import type { TaxPackage } from './review';
 
-export function overviewReport({ summary, datev }: TaxPackage, createdAt: Date): Report {
+export function overviewReport(
+	{ summary, datev }: TaxPackage,
+	createdAt: Date,
+	includeOriginals = true
+): Report {
 	const {
 		year,
 		findings,
@@ -22,7 +26,9 @@ export function overviewReport({ summary, datev }: TaxPackage, createdAt: Date):
 	} = summary;
 	const blocks: Report['blocks'] = [
 		{
-			paragraph: `Anlage V für ${pluralize(properties, 'Objekt', 'Objekte')} als PDF und CSV. Das Belegjournal führt ${pluralize(expenses, 'Ausgabe', 'Ausgaben')} nach Zahlungsdatum auf. ${pluralize(files, 'Originaldatei', 'Originaldateien')} im Paket. Jede Datei ist auch bei mehreren Zahlungen nur einmal enthalten.`
+			paragraph: includeOriginals
+				? `Anlage V für ${pluralize(properties, 'Objekt', 'Objekte')} als PDF und CSV. Das Belegjournal führt ${pluralize(expenses, 'Ausgabe', 'Ausgaben')} nach Zahlungsdatum auf. ${pluralize(files, 'Originaldatei', 'Originaldateien')} im Paket. Jede Datei ist auch bei mehreren Zahlungen nur einmal enthalten.`
+				: `Anlage V für ${pluralize(properties, 'Objekt', 'Objekte')} als PDF und CSV. Das Belegjournal führt ${pluralize(expenses, 'Ausgabe', 'Ausgaben')} nach Zahlungsdatum auf. Ohne Originaldateien exportiert (${pluralize(files, 'Datei', 'Dateien')} nicht enthalten; Belege.zip und Ordner Originale/ ausgelassen).`
 		},
 		{
 			paragraph: datev

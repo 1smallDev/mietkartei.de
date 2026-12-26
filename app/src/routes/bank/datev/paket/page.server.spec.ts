@@ -261,12 +261,18 @@ describe('annual tax package', () => {
 		const [, columns, a, b] = parseCsv(decodeCsv(files[extf]));
 		expect(columns).toHaveLength(20);
 		expect(columns[19]).toBe('Beleglink');
-		expect(a[19]).toMatch(/^BEDI "[a-f0-9-]{36}"$/);
+		expect(a[19]).toMatch(
+			/^BEDI "[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"$/
+		);
 		expect(b[19]).toBe(a[19]);
 		const guid = a[19].slice(6, -1);
 		const inner = unzipSync(files['Belege.zip']);
 		expect(Object.keys(inner)).toEqual(['document.xml', 'Beleg_0001.pdf']);
-		expect(strFromU8(inner['document.xml'])).toContain(
+		const manifest = strFromU8(inner['document.xml']);
+		expect(manifest).toContain('http://xml.datev.de/bedi/tps/document/v06.0');
+		expect(manifest).toContain('Document_v060.xsd');
+		expect(manifest).toContain('version="6.0"');
+		expect(manifest).toContain(
 			`guid="${guid}" type="1"><extension xsi:type="File" name="Beleg_0001.pdf"`
 		);
 		expect(strFromU8(inner['Beleg_0001.pdf'])).toBe('%PDF-../A & "B".pdf');
@@ -496,5 +502,61 @@ describe('annual tax package', () => {
 		storage.files.clear();
 		await expect(broken.arrayBuffer()).rejects.toThrow('Receipt disappeared');
 		expect(await exportsOf()).toEqual([]);
+	});
+
+	it('skips Belege.zip and Originale/ with zero storage.get calls when belege=0 and lists keys once', async () => {
+		await setDatevNumbers(db, contextA, numbers);
+		await bank('Erste', -5000);
+		await assign('Erste');
+		const [first] = await db.select().from(expenses).where(eq(expenses.bankTransactionId, 'Erste'));
+		await attach({ expenseId: first.id }, 'Eins.pdf');
+		await db.insert(expenses).values({
+			id: 'manual-pdf',
+			accountId: 'a',
+			propertyId,
+			date: '2025-02-01',
+			amount: 3000,
+			category: 'other',
+			description: 'Bar'
+		});
+		await attach({ expenseId: 'manual-pdf' }, 'Zwei.pdf');
+		const listSpy = vi.spyOn(storage, 'listKeys');
+		const getSpy = vi.spyOn(storage, 'get');
+		const existsSpy = vi.spyOn(storage, 'exists');
+		const response = (await GET(routeEvent(db, { url: `${url}&belege=0` }))) as Response;
+		const files = await unzip(response);
+		expect(files['Belege.zip']).toBeUndefined();
+		expect(Object.keys(files).filter((key) => key.startsWith('Originale/'))).toEqual([]);
+		expect(files[extf]).toBeDefined();
+		expect(files['00 Übersicht.pdf']).toBeDefined();
+		expect(listSpy).toHaveBeenCalledTimes(1);
+		expect(getSpy).not.toHaveBeenCalled();
+		expect(existsSpy).not.toHaveBeenCalled();
+		expect(await exportsOf()).toMatchObject([
+			{
+				summary: expect.stringContaining('ohne Originale')
+			}
+		]);
+	});
+
+	it('excludes a property archived before the tax year even when AfA settings are populated', async () => {
+		const sold = await seedUnit(db, 'a', { propertyName: 'Verkauftes Haus' });
+		await saveDepreciation(db, contextA, sold.propertyId, {
+			acquisitionDate: '2018-01-01',
+			acquisitionCost: 30000000,
+			buildingShare: 80,
+			depreciationRate: 2
+		});
+		await db
+			.update(properties)
+			.set({ archivedAt: '2023-06-30' })
+			.where(eq(properties.id, sold.propertyId));
+		const view = (await review()) as {
+			summary: { properties: number; findings: { label: string }[] };
+		};
+		expect(view.summary.properties).toBe(1);
+		expect(view.summary.findings.some((f) => f.label === 'Verkauftes Haus')).toBe(false);
+		const files = await unzip(await download());
+		expect(Object.keys(files).some((key) => key.includes('Verkauftes'))).toBe(false);
 	});
 });

@@ -192,7 +192,17 @@ export async function reviewTaxPackage(
 		});
 	}
 
-	const reports = await loadTaxOverviews(db, accountId, objects, year);
+	const allReports = await loadTaxOverviews(db, accountId, objects, year);
+	const reports = allReports.filter(
+		({ property, page }) =>
+			!property.archivedAt ||
+			property.archivedAt >= from ||
+			page.leases.length > 0 ||
+			page.incomeTotal !== 0 ||
+			page.nonDeductible.length > 0 ||
+			page.loanInterest !== null ||
+			page.costs.some((line) => line.key !== 'depreciation' && line.amount !== 0)
+	);
 	for (const { property, page } of reports) {
 		for (const finding of page.findings) {
 			// Portfolio expenses are already listed individually above.
@@ -208,7 +218,7 @@ export async function reviewTaxPackage(
 	const summary = {
 		year,
 		findings,
-		properties: objects.length,
+		properties: reports.length,
 		expenses: journal.length,
 		withReceipt,
 		files: receipts.length,

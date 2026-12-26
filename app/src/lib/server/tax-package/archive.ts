@@ -41,9 +41,11 @@ export async function taxPackageZip(
 	db: Database,
 	context: AuditContext,
 	year: number,
-	storage?: Storage
+	storage?: Storage,
+	options?: { includeOriginals?: boolean }
 ) {
 	const { accountId } = context;
+	const includeOriginals = options?.includeOriginals ?? true;
 	const createdAt = new Date();
 	const data = await reviewTaxPackage(db, accountId, year, storage);
 	const { summary, datev, reports, receipts } = data;
@@ -64,7 +66,10 @@ export async function taxPackageZip(
 	}
 
 	async function* entries(): AsyncGenerator<Entry> {
-		yield ['00 Übersicht.pdf', await renderReport(overviewReport(data, createdAt))];
+		yield [
+			'00 Übersicht.pdf',
+			await renderReport(overviewReport(data, createdAt, includeOriginals))
+		];
 		yield ['Belegjournal.csv', journalCsv(data)];
 		if (summary.expenses) yield ['Belegjournal.pdf', await renderReport(journalReport(data))];
 		if (summary.corrections) yield ['Stornoprotokoll.csv', correctionsCsv(data)];
@@ -78,10 +83,12 @@ export async function taxPackageZip(
 		if (datev) {
 			const { numbers, data, from, to } = datev;
 			yield [datevFilename(from, to), datevFile(numbers, data, from, to, createdAt)];
-			if (linked.length) yield ['Belege.zip', archive(datevEntries())];
+			if (includeOriginals && linked.length) yield ['Belege.zip', archive(datevEntries())];
 		}
-		for (const file of receipts) {
-			if (!file.guid) yield [`Originale/${file.filename}`, await original(file)];
+		if (includeOriginals) {
+			for (const file of receipts) {
+				if (!file.guid) yield [`Originale/${file.filename}`, await original(file)];
+			}
 		}
 		await auditEntry(
 			db,
@@ -89,7 +96,7 @@ export async function taxPackageZip(
 			'account',
 			accountId,
 			'export',
-			`Steuerberaterpaket ${year} exportiert (DATEV-Buchungen: ${summary.bookings}, Dateien zu Ausgaben: ${summary.files}, offene Punkte: ${summary.findings.length})`
+			`Steuerberaterpaket ${year} exportiert (${includeOriginals ? 'mit Originalen' : 'ohne Originale'}, DATEV-Buchungen: ${summary.bookings}, Dateien zu Ausgaben: ${summary.files}, offene Punkte: ${summary.findings.length})`
 		);
 	}
 	return archive(entries());

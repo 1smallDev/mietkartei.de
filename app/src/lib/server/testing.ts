@@ -141,6 +141,9 @@ export function memoryStorage(options?: { backup?: boolean }): Storage & {
 		async deleteMany(keys) {
 			for (const key of keys) files.delete(key);
 		},
+		async listKeys(prefix) {
+			return [...files.keys()].filter((key) => key.startsWith(prefix));
+		},
 		async purgeTrash(before) {
 			let purged = 0;
 			for (const key of [...files.keys()]) {

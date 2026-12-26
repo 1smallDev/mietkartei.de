@@ -332,7 +332,7 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 					section,
 					String(line.line),
 					line.label,
-					entry.label,
+					csvText(entry.label),
 					formatCentsPlain(entry.amount)
 				]);
 			}

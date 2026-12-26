@@ -1,10 +1,9 @@
 import { and, asc, eq, gte, inArray, lte, or } from 'drizzle-orm';
 import type { BankBooking } from '../bank/datev';
 import type { Database } from '../db';
-import { chunk } from '../db/batch';
 import { documents, expenses } from '../db/schema';
 import { listExpenses, type ExpenseRow } from '../expenses';
-import { accountPrefix, getStorage, hasStoredObject, type Storage } from '../storage';
+import { accountPrefix, getStorage, type Storage } from '../storage';
 
 export type Receipt = {
 	name: string;
@@ -29,13 +28,21 @@ const datevTypes = new Map([
 	['image/png', 'png']
 ]);
 
-// A stable UUID per original, including documents with an API-supplied, non-UUID id. Repeated
-// exports and instalments use the same Beleglink, even when the file is renamed.
+// RFC 4122 NAMESPACE_URL (6ba7b811-9dad-11d1-80b4-00c04fd430c8)
+const UUID_NAMESPACE_URL = new Uint8Array([
+	0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8
+]);
+
+// A stable RFC 4122 UUIDv5 per original, including documents with an API-supplied, non-UUID id.
+// Repeated exports and instalments use the same Beleglink, even when the file is renamed.
 async function receiptGuid(accountId: string, documentId: string): Promise<string> {
-	const key = new TextEncoder().encode(`mietkartei/DATEV/${accountId}/${documentId}`);
-	const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', key)).subarray(0, 16);
-	bytes[6] = (bytes[6] & 15) | 0x80;
-	bytes[8] = (bytes[8] & 63) | 0x80;
+	const name = new TextEncoder().encode(`https://mietkartei.de/datev/${accountId}/${documentId}`);
+	const input = new Uint8Array(UUID_NAMESPACE_URL.length + name.length);
+	input.set(UUID_NAMESPACE_URL);
+	input.set(name, UUID_NAMESPACE_URL.length);
+	const bytes = new Uint8Array(await crypto.subtle.digest('SHA-1', input)).subarray(0, 16);
+	bytes[6] = (bytes[6] & 0x0f) | 0x50;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
 	const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 	return [
 		hex.slice(0, 8),
@@ -95,19 +102,17 @@ export async function expenseJournal(
 	const byItem = new Map<string, Receipt[]>();
 	const receipts: Receipt[] = [];
 	const eligible = new Map<Receipt, string>();
-	// Bound simultaneous storage requests on Workers. Check metadata only, in small batches,
-	// so a large review does not wait for each R2 request in turn.
+	// List once per account prefix (1 subrequest per 1,000 objects on R2) instead of per-file head().
 	const available = new Set<string>();
 	const prefix = accountPrefix(accountId);
-	for (const group of chunk(files, 5)) {
-		const store = (storage ??= await getStorage());
-		await Promise.all(
-			group.map(async ({ key }) => {
-				const name = key.slice(prefix.length);
-				if (!key.startsWith(prefix) || !name || /[/\\]/.test(name) || name === '..') return;
-				if (await hasStoredObject(store, key)) available.add(key);
-			})
-		);
+	if (files.length > 0) {
+		const store = storage ?? (await getStorage());
+		const listed = new Set(await store.listKeys(prefix));
+		for (const { key } of files) {
+			const name = key.slice(prefix.length);
+			if (!key.startsWith(prefix) || !name || /[/\\]/.test(name) || name === '..') continue;
+			if (listed.has(key)) available.add(key);
+		}
 	}
 	for (const [index, file] of files.entries()) {
 		const missing = !available.has(file.key);
@@ -159,10 +164,10 @@ export async function expenseJournal(
 
 /** Only generated names, UUIDs, dates and the numeric year enter the XML. */
 export function datevManifest(receipts: Receipt[], year: number, createdAt: Date): string {
-	const ns = 'http://xml.datev.de/bedi/tps/document/v05.0';
+	const ns = 'http://xml.datev.de/bedi/tps/document/v06.0';
 	return [
 		'<?xml version="1.0" encoding="UTF-8"?>',
-		`<archive xmlns="${ns}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="${ns} document_v050.xsd" version="5.0" generatingSystem="mietkartei">`,
+		`<archive xmlns="${ns}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="${ns} Document_v060.xsd" version="6.0" generatingSystem="mietkartei">`,
 		`<header><date>${createdAt.toISOString().slice(0, 19)}</date><description>mietkartei ${year}</description></header>`,
 		'<content>',
 		...receipts.map(

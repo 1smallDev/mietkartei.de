@@ -19,6 +19,8 @@ export interface Storage {
 	deletePrefix(prefix: string): Promise<void>;
 	/** Deletes these keys, many per call where the storage allows; missing keys are fine. */
 	deleteMany(keys: string[]): Promise<void>;
+	/** Lists every object key starting with `prefix` (ends in `/`), in bulk pages where supported. */
+	listKeys(prefix: string): Promise<string[]>;
 	/**
 	 * Deletes what went to `trash/` before `before`; returns how many files. Version 0.4.0 moved
 	 * the files of deleted documents there; since then they stay where they are and

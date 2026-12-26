@@ -102,6 +102,17 @@ describe('openFileStorage', () => {
 		expect(await storage.purgeTrash(new Date())).toBe(0);
 	});
 
+	it('lists keys under a prefix, skipping .type sidecars and returning [] when missing', async () => {
+		expect(await storage.listKeys(accountPrefix('missing'))).toEqual([]);
+		await storage.put(storageKey('a', 'doc-1'), new Uint8Array([1]), 'application/pdf');
+		await storage.put('a/sub/doc-2', new Uint8Array([2]), 'image/png');
+		await storage.put(storageKey('b', 'doc-3'), new Uint8Array([3]), 'application/pdf');
+		expect((await storage.listKeys(accountPrefix('a'))).sort()).toEqual(['a/doc-1', 'a/sub/doc-2']);
+		await expect(storage.listKeys('a')).rejects.toThrow('Invalid storage prefix');
+		await expect(storage.listKeys('./')).rejects.toThrow('Invalid storage prefix');
+		await expect(storage.listKeys('../')).rejects.toThrow('Invalid storage key');
+	});
+
 	it('refuses keys and prefixes that leave the directory', async () => {
 		await expect(storage.put('../outside', new Uint8Array([1]), 'text/plain')).rejects.toThrow(
 			'Invalid storage key'
@@ -122,6 +133,7 @@ describe('getStorage', () => {
 			'deletePrefix',
 			'exists',
 			'get',
+			'listKeys',
 			'purgeTrash',
 			'put'
 		]);

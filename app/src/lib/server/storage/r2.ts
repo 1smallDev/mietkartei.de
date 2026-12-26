@@ -38,6 +38,9 @@ export function openR2(): Storage {
 			// One bulk delete per 1000 keys, each a single subrequest.
 			for (let at = 0; at < keys.length; at += 1000) await bucket.delete(keys.slice(at, at + 1000));
 		},
+		async listKeys(prefix) {
+			return (await pages(bucket, prefix)).flat().map((object) => object.key);
+		},
 		async purgeTrash(before) {
 			let purged = 0;
 			for (const page of await pages(bucket, TRASH_PREFIX)) {
