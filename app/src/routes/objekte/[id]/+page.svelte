@@ -21,6 +21,13 @@
 
 	const errors = $derived(form && 'errors' in form ? form.errors : undefined);
 	const values = $derived(form && 'values' in form ? form.values : undefined);
+	const hasOccupants = $derived(data.units.some((unit) => unit.occupancies.length > 0));
+	const canStartCostItems = $derived(
+		!data.hasCostItems &&
+			!data.property.archivedAt &&
+			data.role !== 'viewer' &&
+			(data.property.kind === 'building' || hasOccupants)
+	);
 </script>
 
 <!-- The heading, address and tab bar come from +layout.svelte; this page is the "Einheiten" tab. -->
@@ -63,19 +70,21 @@
 			</li>
 		{/each}
 	</ul>
-	<div class="toolbar">
-		{#if data.units.some((unit) => unit.occupancies.length > 0)}
-			<a href="/mieter?objekt={data.property.id}">Mieter dieses Objekts</a>
-		{/if}
-		{#if data.hasCostItems}
-			<a href="/betriebskosten/belege?property={data.property.id}&year=">Belege</a>
-			{#if data.role !== 'viewer' && !data.property.archivedAt}
-				<a href="/betriebskosten?objekt={data.property.id}&neu">Abrechnung erstellen</a>
+	{#if hasOccupants || data.hasCostItems || canStartCostItems}
+		<div class="toolbar unit-links">
+			{#if hasOccupants}
+				<a href="/mieter?objekt={data.property.id}">Mieter dieses Objekts</a>
 			{/if}
-		{:else if data.property.kind === 'building' && !data.property.archivedAt && data.role !== 'viewer'}
-			<a href="/betriebskosten/belege/neu?property={data.property.id}">Ersten Beleg erfassen</a>
-		{/if}
-	</div>
+			{#if data.hasCostItems}
+				<a href="/betriebskosten/belege?property={data.property.id}&year=">Belege</a>
+				{#if data.role !== 'viewer' && !data.property.archivedAt}
+					<a href="/betriebskosten?objekt={data.property.id}&neu">Abrechnung erstellen</a>
+				{/if}
+			{:else if canStartCostItems}
+				<a href="/betriebskosten/belege/neu?property={data.property.id}">Ersten Beleg erfassen</a>
+			{/if}
+		</div>
+	{/if}
 {/if}
 
 {#if creating}
@@ -96,5 +105,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.25rem 0.75rem;
+	}
+	.unit-links {
+		margin-top: 1rem;
 	}
 </style>

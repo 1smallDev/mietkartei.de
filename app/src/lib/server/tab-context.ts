@@ -97,5 +97,6 @@ export async function usesBookkeeping(db: Database, accountId: string) {
 		})
 		.from(accounts)
 		.where(eq(accounts.id, accountId));
+	if (!row) return false;
 	return row.advisor || row.client || row.ledger || row.contra;
 }

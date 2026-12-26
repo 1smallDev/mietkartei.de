@@ -24,8 +24,7 @@
 		{
 			href: `/objekte/${data.property.id}/zaehler`,
 			label: 'Zähler',
-			more:
-				data.property.kind === 'condominium' && !data.hasMeters && 'Zähler und Ablesungen erfassen'
+			more: data.property.kind === 'condominium' && !data.hasMeters && 'Ablesungen erfassen'
 		},
 		{
 			href: `/objekte/${data.property.id}/abrechnungskreise`,

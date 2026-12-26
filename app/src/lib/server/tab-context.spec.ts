@@ -16,6 +16,7 @@ import {
 	meters,
 	units
 } from './db/schema';
+import { usesBookkeeping } from './tab-context';
 import { routeEvent, seedCostItem, seedLease, seedUnit, testDatabase } from './testing';
 
 it('keeps the context of each property separate, including historical records', async () => {
@@ -133,4 +134,5 @@ it('offers the chart of accounts and DATEV together only for an account using bo
 	await db.update(bankAccounts).set({ ledgerNumber: null }).where(eq(bankAccounts.id, bank.id));
 	await db.insert(contraAccounts).values({ accountId: 'a', name: 'Privat', kind: 'private' });
 	expect(await load()).toEqual({ bookkeeping: true });
+	expect(await usesBookkeeping(db, 'missing')).toBe(false);
 });

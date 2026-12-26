@@ -34,7 +34,7 @@
 		{
 			href: `/vertraege/${data.lease.id}/co2`,
 			label: 'CO₂',
-			more: !data.showCo2 && 'CO₂-Kosten bei eigenem Heizvertrag des Mieters aufteilen'
+			more: !data.showCo2 && 'Kostenaufteilung bei eigenem Heizvertrag des Mieters'
 		},
 		{ href: `/vertraege/${data.lease.id}/dokumente`, label: 'Dokumente' },
 		{ href: `/vertraege/${data.lease.id}/mieterportal`, label: 'Mieterportal' }

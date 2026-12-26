@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { groupTabs, isCurrentTab, type Tab } from '../tabs';
+	import Icon from './Icon.svelte';
 
 	// Links styled as tabs. The tab the current path belongs to is marked current; see ../tabs.ts.
 	let { tabs, label = 'Bereiche' }: { tabs: Tab[]; label?: string } = $props();
@@ -11,11 +12,14 @@
 	let nav = $state<HTMLElement>();
 	$effect(() => {
 		void groups;
-		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (!nav || !current) return;
-		const left = current.offsetLeft - nav.offsetLeft;
-		if (left < nav.scrollLeft || left + current.offsetWidth > nav.scrollLeft + nav.clientWidth)
-			nav.scrollLeft = left - (nav.clientWidth - current.offsetWidth) / 2;
+		void page.url.pathname;
+		if (!nav) return;
+		const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
+		if (current) {
+			const left = current.offsetLeft - nav.offsetLeft;
+			if (left < nav.scrollLeft || left + current.offsetWidth > nav.scrollLeft + nav.clientWidth)
+				nav.scrollLeft = left - (nav.clientWidth - current.offsetWidth) / 2;
+		}
 		edges();
 	});
 
@@ -50,10 +54,14 @@
 	{#if groups.more.length}
 		{#key page.url.pathname}
 			<details>
-				<summary>Mehr</summary>
+				<summary>Mehr <Icon name="chevron-right" size={14} /></summary>
 				<div class="links">
 					{#each groups.more as tab (tab.href)}
-						<a href={tab.href}>{tab.label}<span class="muted small">{tab.more}</span></a>
+						<a href={tab.href}
+							>{tab.label}<span class="visually-hidden">: </span><span class="muted small"
+								>{tab.more}</span
+							></a
+						>
 					{/each}
 				</div>
 			</details>
@@ -76,12 +84,32 @@
 		top: 0;
 		right: 0;
 		width: 5rem;
-		padding: 0.75rem 0 1rem;
-		text-align: right;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.2rem;
+		list-style: none;
+		padding: 0.75rem 0 calc(1rem + 1px);
 		cursor: pointer;
 		font-size: var(--text-sm);
-		font-weight: 500;
+		font-weight: 400;
+		color: var(--color-muted);
 		border-bottom: 1px solid var(--color-border);
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary :global(svg) {
+		flex-shrink: 0;
+		transform: rotate(90deg);
+		transition: transform 150ms ease;
+	}
+	summary:hover,
+	details[open] > summary {
+		color: var(--color-text);
+	}
+	details[open] > summary :global(svg) {
+		transform: rotate(-90deg);
 	}
 	.links {
 		display: grid;
@@ -101,7 +129,7 @@
 	.links a:hover {
 		background: var(--color-hover);
 	}
-	.links span {
+	.links span:not(.visually-hidden) {
 		display: block;
 		font-weight: 400;
 	}
@@ -133,6 +161,7 @@
 	}
 	/* At large text sizes, give long labels the whole row and put Mehr below it. */
 	@container (inline-size < 17rem) {
+		.tabs,
 		.with-more .tabs {
 			margin-inline: -0.75rem;
 			--tab-fade: 0.5rem;
@@ -140,8 +169,9 @@
 		summary {
 			position: static;
 			width: auto;
-			text-align: left;
+			justify-content: flex-start;
 			border-bottom: 0;
+			padding: 0.5rem 0;
 		}
 	}
 	.tabs::-webkit-scrollbar {
@@ -155,6 +185,16 @@
 		color: var(--color-muted);
 		border-bottom: 2px solid transparent;
 		margin-bottom: -1px;
+	}
+	@media (pointer: coarse) {
+		.tabs a {
+			display: inline-flex;
+			align-items: center;
+			padding-block: 0.5rem;
+		}
+		summary {
+			padding-block: 0.5rem;
+		}
 	}
 	.tabs a[aria-current='page'] {
 		color: var(--color-text);
