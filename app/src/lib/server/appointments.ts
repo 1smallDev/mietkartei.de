@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 import { dayOf, formatDate, localMinute } from '../dates';
+import { clock, occupiedByDay, previewDay, type AppointmentPlan } from '../domain/appointment-plan';
 import {
 	appointmentLinkExpired,
 	calendarEvent,
@@ -498,7 +499,9 @@ function replaceExpiredCode(db: Database, appointment: Appointment, onlyIfEmpty 
 }
 
 /**
- * Adds a block of slots on one day. Undefined when the Terminvergabe is missing or closed;
+ * Adds a whole plan in one batch, including any code rotation and the audit entry.
+ * The API still submits one block and skips duplicate starts. The planner also skips
+ * partial overlaps. Undefined when the Terminvergabe is missing or closed;
  * otherwise how many slots were added (times that already exist are skipped) and whether an
  * expired public link was replaced with a new one.
  */
@@ -506,16 +509,29 @@ export async function addAppointmentSlots(
 	db: Database,
 	context: AuditContext,
 	appointmentId: string,
-	input: AppointmentSlotsInput
-): Promise<{ added: number; linkRotated: boolean } | undefined> {
+	input: AppointmentSlotsInput | AppointmentPlan
+): Promise<{ added: number; linkRotated: boolean; addedDays?: number } | undefined> {
 	const appointment = await getAppointment(db, context.accountId, appointmentId);
 	if (!appointment || appointment.closedAt) return undefined;
 	const times = await appointmentTimes(db, context.accountId, appointmentId);
-	const existing = new Set(times.map((row) => row.startsAt));
-	const starts = slotStarts(input)
-		.map((time) => `${input.date}T${time}`)
-		.filter((startsAt) => !existing.has(startsAt));
+	let starts: string[];
+	if ('days' in input) {
+		const busy = occupiedByDay(times);
+		starts = input.days.flatMap(({ date, ranges }) =>
+			previewDay(ranges, input.minutes, busy.get(date)).slots.map(
+				({ start }) => date + 'T' + clock(start)
+			)
+		);
+	} else {
+		const existing = new Set(times.map((row) => row.startsAt));
+		starts = slotStarts(input)
+			.map((time) => `${input.date}T${time}`)
+			.filter((startsAt) => !existing.has(startsAt));
+	}
 	if (starts.length === 0) return { added: 0, linkRotated: false };
+	const addedDays = new Set(starts.map((s) => s.slice(0, 10))).size;
+	const when =
+		addedDays === 1 ? 'am ' + formatDate(starts[0].slice(0, 10)) : `an ${addedDays} Tagen`;
 	await assertQuota(db, context.accountId, 'appointmentSlots', starts.length);
 	const rows = starts.map((startsAt) => ({
 		id: crypto.randomUUID(),
@@ -540,10 +556,10 @@ export async function addAppointmentSlots(
 			'appointment',
 			appointmentId,
 			'update',
-			`Terminvergabe ${appointmentLabel(appointment)}: ${starts.length === 1 ? 'einen Termin' : `${starts.length} Termine`} am ${formatDate(input.date)} angelegt${linkRotated ? ' und neuen Buchungslink erstellt' : ''}`
+			`Terminvergabe ${appointmentLabel(appointment)}: ${starts.length === 1 ? 'einen Termin' : `${starts.length} Termine`} ${when} angelegt${linkRotated ? ' und neuen Buchungslink erstellt' : ''}`
 		)
 	]);
-	return { added: starts.length, linkRotated };
+	return { added: starts.length, linkRotated, ...('days' in input ? { addedDays } : {}) };
 }
 
 /**

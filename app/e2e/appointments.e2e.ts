@@ -12,7 +12,8 @@ test('a guest can type the short link from the notice and book without an accoun
 	await expect(page).toHaveURL(/\/fristen\/termine\/[\w-]+$/);
 	const url = page.url();
 	await page.getByRole('link', { name: 'Termine anlegen' }).click();
-	await page.getByLabel('Tag', { exact: true }).fill(`${new Date().getFullYear() + 1}-02-01`);
+	await page.getByRole('button', { name: 'Nächster Monat' }).click();
+	await page.getByRole('button', { name: /^10\..*hinzufügen/ }).click();
 	await page.getByRole('button', { name: 'Termine anlegen' }).click();
 	await expect(page.getByText('12 Termine am', { exact: false })).toBeVisible();
 
@@ -118,7 +119,8 @@ test('existing notices work until the last slot ends and expired links stay inac
 	await expect(page.getByText(/Lena Berg/)).toBeVisible();
 	await expect(page.getByLabel('Link zur Terminbuchung')).toHaveCount(0);
 	await page.getByRole('link', { name: 'Termine anlegen' }).click();
-	await page.getByLabel('Tag', { exact: true }).fill(future);
+	await page.getByRole('button', { name: 'Nächster Monat' }).click();
+	await page.getByRole('button', { name: /^10\..*hinzufügen/ }).click();
 	await page.getByRole('button', { name: 'Termine anlegen' }).click();
 	const fresh = await page.getByLabel('Link zur Terminbuchung').inputValue();
 	await expect(page.getByText(/Lena Berg/)).toBeVisible();
@@ -129,4 +131,126 @@ test('existing notices work until the last slot ends and expired links stay inac
 	await form.goto(fresh);
 	await expect(form.getByRole('heading', { name: 'Wartung Vorjahr' })).toBeVisible();
 	await guest.close();
+});
+
+test('plans linked and individual windows, previews breaks and saves only the remaining days', async ({
+	page
+}) => {
+	const {
+		ids: [id]
+	} = await seedRows(page.request, 'appointments', [{ title: 'Zählerablesung' }]);
+	await page.goto(`/fristen/termine/${id}?termine`);
+	const dialog = page.getByRole('dialog', { name: 'Zeitfenster anlegen' });
+	const button = (name: string | RegExp) => dialog.getByRole('button', { name });
+	await button('Nächster Monat').click();
+	for (const n of [10, 11, 12]) await button(new RegExp('^' + n + '[.].*hinzufügen')).click();
+	await button(/^12\..*verknüpft bearbeiten/).click();
+	const rows = dialog.locator('.line:not(.axis)');
+	await expect(rows).toHaveCount(3);
+	await button('Nur dieser Tag').click();
+	const day = rows.nth(2);
+	await expect(day).toContainText('Einzeln');
+	await button(/^10\..*verknüpft bearbeiten/).click();
+	await button(/Von · Uhrzeit auswählen/).click();
+	const numbers = dialog.locator('.numbers');
+	await numbers.getByRole('button', { name: '08', exact: true }).click();
+	await numbers.getByRole('button', { name: '30', exact: true }).click();
+	for (const i of [0, 1]) await expect(rows.nth(i)).toContainText('08:30–12:00');
+	await expect(day).toContainText('09:00–12:00');
+	await button('Zeitraum hinzufügen').click();
+	await expect(rows.first()).toContainText('13:00–14:00');
+	await dialog.getByLabel('Dauer je Termin').fill('30');
+	await expect(button('24 Termine anlegen')).toBeEnabled();
+	await button(/^12\..*mit der Gruppe verknüpfen/).click();
+	const confirm = dialog.getByRole('group', { name: 'Änderung bestätigen' });
+	await confirm.getByRole('button', { name: 'Abbrechen' }).click();
+	await expect(day).toContainText('09:00–12:00');
+	await button('Alle verknüpfen').click();
+	await confirm.getByRole('button', { name: 'Alle verknüpfen' }).click();
+	await expect(button('27 Termine anlegen')).toBeEnabled();
+	await button('Rückgängig').click();
+	await expect(day).toContainText('09:00–12:00');
+	await button('Einzeltermine').click();
+	await expect(dialog.locator('li')).toHaveCount(24);
+	await button('Übersicht').click();
+	await button(/^11\..*aus der Planung entfernen/).click();
+	await expect(confirm.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(rows).toHaveCount(3);
+	await button(/^11\..*aus der Planung entfernen/).click();
+	await button(/^Entfernen$/).click();
+	await expect(rows).toHaveCount(2);
+	await button('Rückgängig').click();
+	await expect(rows).toHaveCount(3);
+	await button(/^11\..*aus der Planung entfernen/).click();
+	await button(/^Entfernen$/).click();
+	await button('15 Termine anlegen').click();
+	await expect(page.getByText('15 Termine an 2 Tagen angelegt.')).toBeVisible();
+	await page.reload();
+	await expect(page.locator('.slot-day')).toHaveCount(2);
+	await expect(page.locator('.slot-list > li')).toHaveCount(15);
+	await page.getByRole('link', { name: 'Termine anlegen' }).click();
+	await button('Nächster Monat').click();
+	await button(/^10\..*hinzufügen/).click();
+	await expect(dialog.getByText(/überschneiden sich/)).toContainText('12 Termine');
+	await expect(button('Termine anlegen')).toBeDisabled();
+});
+
+test('draws, resizes and moves ranges on a linked 24 hour track', async ({ page }) => {
+	const {
+		ids: [id]
+	} = await seedRows(page.request, 'appointments', [{ title: 'Hauswartung' }]);
+	await page.goto(`/fristen/termine/${id}?termine`);
+	const dialog = page.getByRole('dialog', { name: 'Zeitfenster anlegen' });
+	await dialog.getByRole('button', { name: 'Nächster Monat' }).click();
+	for (const n of [10, 11])
+		await dialog.getByRole('button', { name: new RegExp('^' + n + '[.].*hinzufügen') }).click();
+	const track = dialog.locator('.track').first();
+	const rows = dialog.locator('.line:not(.axis)');
+	async function drag(from: number, to: number) {
+		await track.scrollIntoViewIfNeeded();
+		const box = (await track.boundingBox())!;
+		const at = (hour: number) => box.x + (hour * box.width) / 24;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(at(from), y);
+		await page.mouse.down();
+		await page.mouse.move(at(to), y, { steps: 6 });
+		await page.mouse.up();
+	}
+	await drag(15, 18);
+	await expect(rows.last()).toContainText('15:00–18:00');
+	await drag(10.5, 11.5);
+	await expect(rows.last()).toContainText('10:00–13:00');
+	await drag(12.8, 13.3);
+	await expect(rows.last()).toContainText('10:00–13:30');
+	await track.locator('button').first().press('ArrowLeft');
+	await expect(rows.first()).toContainText('09:55–13:25');
+	await dialog.getByRole('button', { name: 'Rückgängig' }).click();
+	await expect(rows.first()).toContainText('10:00–13:30');
+	await dialog.getByLabel('Dauer je Termin').fill('1440');
+	await dialog.getByRole('button', { name: /00:00–24:00 Uhr verwenden/ }).click();
+	await dialog.getByRole('button', { name: '2 Termine anlegen' }).click();
+	await expect(page.locator('.slot-time').first()).toHaveText('00:00–24:00 Uhr');
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('keeps the single window after a validation error and accepts 24:00', async ({ page }) => {
+		const {
+			ids: [id]
+		} = await seedRows(page.request, 'appointments', [{ title: 'Schlüsselübergabe' }]);
+		await page.goto(`/fristen/termine/${id}?termine`);
+		const dialog = page.getByRole('dialog', { name: 'Zeitfenster anlegen' });
+		const day = `${new Date().getFullYear() + 1}-02-01`;
+		await dialog.getByLabel('Tag', { exact: true }).fill(day);
+		await dialog.getByLabel('Von').fill('23:30');
+		await dialog.getByRole('button', { name: 'Termine anlegen' }).click();
+		await expect(dialog.getByRole('alert')).toContainText('Das Ende muss nach dem Beginn liegen.');
+		await expect(dialog.getByLabel('Tag', { exact: true })).toHaveValue(day);
+		await expect(dialog.getByLabel('Von')).toHaveValue('23:30');
+		await dialog.getByLabel('Bis').fill('24:00');
+		await dialog.getByRole('button', { name: 'Termine anlegen' }).click();
+		await expect(page.locator('.slot-time').last()).toHaveText('23:45–24:00 Uhr');
+	});
 });

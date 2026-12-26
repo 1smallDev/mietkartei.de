@@ -187,8 +187,8 @@ test('navigation and form controls stay touch sized in both orientations', async
 	for (const viewport of [portrait, landscape]) {
 		await page.setViewportSize(viewport);
 		await expectFits(page, 'dialog, .form-actions, .control');
-		await expectTargets(dialog.locator('button, .button, input:visible'));
-		await expect(dialog.getByLabel('Tag', { exact: true })).toHaveCSS('font-size', '16px');
+		await expectTargets(dialog.locator('button:visible, .button:visible, input:visible'));
+		await expect(dialog.getByLabel('Von', { exact: true })).toHaveCSS('font-size', '16px');
 	}
 	await page.goto('/einstellungen/profil');
 	await expect(page.locator('.settings-content')).toHaveCSS('overscroll-behavior-y', 'contain');
@@ -269,7 +269,7 @@ test('desktop keeps its layout after changing size and on a touch-capable displa
 		const dialog = target.locator('dialog:modal');
 		await expect(dialog).toBeVisible();
 		await target.evaluate(() => document.fonts.ready);
-		await expect(dialog.locator('input[type=date]')).toHaveCSS('font-size', '14px');
+		await expect(dialog.getByLabel('Von', { exact: true })).toHaveCSS('font-size', '16px');
 		const box = (await dialog.boundingBox())!;
 		expect(box.width).toBeLessThan(viewport.width);
 		expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
