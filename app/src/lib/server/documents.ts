@@ -115,6 +115,24 @@ async function linksBelongToAccount(
 	return (await Promise.all(checks)).every(Boolean);
 }
 
+/** Check a single upload or an entire series of generated PDFs before writing any file. */
+export async function fitsDocumentQuota(
+	db: Database,
+	accountId: string,
+	files: number,
+	bytes: number
+) {
+	if (!accountLimits()) return true;
+	const [stored] = await db
+		.select({ documents: count(), bytes: sum(documents.size) })
+		.from(documents)
+		.where(eq(documents.accountId, accountId));
+	return (
+		stored.documents + files <= MAX_ACCOUNT_DOCUMENTS &&
+		Number(stored.bytes ?? 0) + bytes <= MAX_ACCOUNT_DOCUMENT_BYTES
+	);
+}
+
 /**
  * Stores the bytes and the row, atomically as far as two systems allow: the object is written
  * first, so a row never points at nothing; if the row cannot be written, the object is removed
@@ -153,15 +171,7 @@ export async function storeDocument(
 		if (!protocol || protocol.leaseId !== links.leaseId)
 			return { ok: false, reason: 'unknown-link' };
 	}
-	const [stored] = await db
-		.select({ documents: count(), bytes: sum(documents.size) })
-		.from(documents)
-		.where(eq(documents.accountId, accountId));
-	if (
-		accountLimits() &&
-		(stored.documents >= MAX_ACCOUNT_DOCUMENTS ||
-			Number(stored.bytes ?? 0) + size > MAX_ACCOUNT_DOCUMENT_BYTES)
-	) {
+	if (!(await fitsDocumentQuota(db, accountId, 1, size))) {
 		return { ok: false, reason: 'quota' };
 	}
 
@@ -329,7 +339,8 @@ export async function updateDocumentLinks(
 				// Decided on the row as it is at the update, so a share in the meantime cannot follow
 				// the document to another lease.
 				sharedWithTenant: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.sharedWithTenant} else 0 end`,
-				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`
+				handoverId: sql`case when ${documents.leaseId} is ${links.leaseId ?? null} then ${documents.handoverId} end`,
+				...(document.propertyId !== (links.propertyId ?? null) ? { letterBatchId: null } : {})
 			})
 			.where(and(eq(documents.accountId, context.accountId), eq(documents.id, documentId))),
 		auditEntry(
