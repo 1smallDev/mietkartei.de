@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { formatCents } from '../money';
 import { reminderRows } from '../domain/reminders';
 import type { Database } from './db';
-import { accounts, auditLog, paymentReminders } from './db/schema';
+import { accounts, auditLog, bankAccounts, bankTransactions, paymentReminders } from './db/schema';
 import type { LetterBlock } from '../domain/letters';
 import { createPayment, listBalances, postCharge } from './ledger';
 import {
@@ -285,5 +285,39 @@ describe('the letters of a lease', () => {
 		expect(await deleteReminder(db, contextB, leaseId, result.id)).toBe(false);
 		expect(await deleteReminder(db, contextA, leaseId, result.id)).toBe(true);
 		expect(await db.select().from(paymentReminders)).toEqual([]);
+	});
+
+	it('refuses a backdated reminder when the debt shrunk later and exposes non-sensitive pendingPayments', async () => {
+		await createPayment(db, contextA, {
+			leaseId,
+			date: '2025-03-11',
+			amount: 130000,
+			source: 'manual'
+		});
+		expect(
+			await createReminder(db, contextA, leaseId, input, undefined, '2025-03-12')
+		).toMatchObject({
+			ok: false,
+			message: expect.stringContaining('verringert')
+		});
+		await db
+			.insert(bankAccounts)
+			.values({ id: 'rent', accountId: 'a', name: 'Mieten', iban: 'DE00', holder: 'Erika' });
+		await db.insert(bankTransactions).values({
+			accountId: 'a',
+			bankAccountId: 'rent',
+			bookingDate: '2025-03-09',
+			amount: 130000,
+			counterpartIban: 'DE02120300000000202051',
+			counterpartName: 'Geheim',
+			purpose: 'Miete geheim',
+			fingerprint: 'pending-state'
+		});
+		const state = await reminderState(db, 'a', leaseId, input.date);
+		expect(state.pendingPayments).toMatchObject([
+			{ bookingDate: '2025-03-09', amount: 130000, source: 'amount' }
+		]);
+		expect(JSON.stringify(state.pendingPayments)).not.toContain('DE02120300000000202051');
+		expect(JSON.stringify(state.pendingPayments)).not.toContain('Geheim');
 	});
 });

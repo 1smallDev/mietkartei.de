@@ -51,16 +51,16 @@ Passt der Vorschlag, klickst du **Zuordnen**. Ordnest du einen Umsatz als Miete 
 
 ### Vor einer Zahlungserinnerung oder Mahnung
 
-Im **Mietkonto** des Vertrags siehst du unter **Zahlungserinnerung und Mahnung**, ob ein offener Bankumsatz zum Rückstand passen könnte. Liegt die letzte Buchung oder der letzte erfolgreiche Abruf eines Kontos vor heute oder fehlen die Daten ganz, zeigt mietkartei einen Hinweis. Prüfe dann unter **Bank**, ob du noch Umsätze importieren oder abrufen musst. Ohne Bankverbindung zählen wie bisher die von Hand gebuchten Zahlungen.
+Im **Mietkonto** des Vertrags siehst du unter **Zahlungserinnerung und Mahnung**, ob ein offener Bankumsatz zum Rückstand passen könnte. Auch in der **Mietkonto**-Übersicht (einschließlich **Miete ist da**) und in den Hinweisen weist mietkartei mit **Zahlung prüfen** auf passende offene Eingänge hin, damit du keine Zahlung doppelt buchst oder vorschnell mahnst. Fehlen Bankdaten oder haben die genutzten Konten den erwarteten Zahlungstag noch nicht erreicht, zeigt mietkartei einen Hinweis. Prüfe dann unter **Bank**, ob du noch Umsätze importieren oder abrufen musst. Ohne Bankverbindung zählen wie bisher die von Hand gebuchten Zahlungen.
 
-Die Suche beginnt 14 Tage vor der Fälligkeit des ältesten offenen Postens und reicht bis heute. Sie berücksichtigt Zuordnungsregeln, bekannte IBANs, Mieternamen und Einheiten. Gibt es keinen Zuordnungsvorschlag, kann auch der genaue Betrag eines offenen Postens oder des gesamten Rückstands ein Hinweis sein. Zwei gleich hohe Eingänge bleiben einzeln sichtbar.
+Die Suche beginnt 31 Tage vor der Fälligkeit des ältesten offenen Postens (bzw. vor heute bei noch nicht fälliger Miete) und reicht bis heute. Sie berücksichtigt Zuordnungsregeln, bekannte IBANs, Mieternamen und Einheiten. Gibt es keinen Zuordnungsvorschlag, kann im Mietvertrag auch der genaue Betrag eines offenen Postens oder des gesamten Rückstands ein Hinweis sein. Zwei gleich hohe Eingänge bleiben einzeln sichtbar.
 
 Hast du zum Beispiel 1.040 € auf Wohnung und Garage aufgeteilt, kann die nächste Überweisung über 1.040 € von derselben IBAN bei beiden Verträgen erscheinen. Prüfe unter **Bank**, ob du den Betrag wieder aufteilen musst, auch wenn dort nur ein Vertrag vorausgewählt ist.
 
 - **Die Zahlung gehört zum Vertrag.** Öffne den Umsatz mit **Prüfen und zuordnen** und bestätige die Zuordnung unter **Bank**. Von 990 € Rückstand bleiben nach einer Zahlung von 600 € noch 390 € offen. Ist alles bezahlt, entfällt das Schreiben. Hebst du die Zuordnung auf, prüft mietkartei den Eingang wieder.
 - **Die offenen Treffer betreffen etwas anderes.** Begründe kurz, warum du das Schreiben trotzdem erstellst. Die Begründung steht nur im internen Protokoll. Die Umsätze bleiben für die nächste Prüfung offen.
 
-Beim Erstellen prüft mietkartei die Eingänge erneut. Ist inzwischen eine passende Zahlung hinzugekommen, siehst du sie vor dem Speichern. Das gilt auch für eine letzte Mahnung.
+Beim Erstellen prüft mietkartei die Eingänge erneut. Ist inzwischen eine passende Zahlung hinzugekommen, siehst du sie vor dem Speichern. Das gilt auch für eine letzte Mahnung. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat.
 
 ### Schon von Hand erfasst?
 

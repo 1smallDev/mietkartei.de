@@ -314,7 +314,7 @@
 			}}
 	>
 		{#if bankReview}
-			<BankReview review={bankReview} today={data.today} />
+			<BankReview review={bankReview} />
 		{/if}
 		<Field
 			label="Art des Schreibens"

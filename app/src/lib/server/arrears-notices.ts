@@ -1,13 +1,14 @@
 import { leaseTenantName } from '../domain/addressee';
 import { addDays, formatDate, type IsoDate } from '../dates';
+import { ARREARS_GRACE_WORKING_DAYS, paymentExpectedBy } from '../domain/reminders';
 import { formatCents } from '../money';
-import { isWorkingDay } from '../working-days';
 import type { CalendarEntry } from './calendar';
 import type { Database } from './db';
 import { bankDataDates } from './bank/accounts';
 import { countUnmatched } from './bank/transactions';
 import { leaseLabel, listLeases } from './leases';
 import { listBalances } from './ledger';
+import { ADVANCE_DAYS, pendingPaymentsByLease } from './reminder-bank';
 
 // Hinweise about money that did not come in. A lease whose newest charge is not paid at all gets
 // "Miete ausgeblieben" once per charge; a part left open gets "Rückstand" once per charge it
@@ -17,18 +18,7 @@ import { listBalances } from './ledger';
 // keeps bank accounts, its imported or fetched transactions must cover that day, or the money may
 // simply not be imported yet. Without bank accounts the payments entered by hand are all there is.
 
-/** Working days after the due date that a payment may still arrive. */
-export const ARREARS_GRACE_WORKING_DAYS = 2;
-
-/** The day the money should be there: two working days after `due` (national holidays). */
-export function paymentExpectedBy(due: IsoDate): IsoDate {
-	let date = due;
-	for (let left = ARREARS_GRACE_WORKING_DAYS; left > 0;) {
-		date = addDays(date, 1);
-		if (isWorkingDay(date, null)) left -= 1;
-	}
-	return date;
-}
+export { ARREARS_GRACE_WORKING_DAYS, paymentExpectedBy };
 
 /**
  * The last day the account's bank data covers: the newest booking or the last Bankabruf,
@@ -60,6 +50,16 @@ export async function arrearsEntries(
 		bankDataUntil(db, accountId, today),
 		countUnmatched(db, accountId)
 	]);
+	const pending = await pendingPaymentsByLease(
+		db,
+		accountId,
+		balances.map((balance) => ({
+			leaseId: balance.leaseId,
+			from: addDays(balance.openSinceDate!, -ADVANCE_DAYS)
+		})),
+		today,
+		leases
+	);
 	const entries: CalendarEntry[] = [];
 	for (const balance of balances) {
 		const lastDue = balance.lastDue!;
@@ -72,24 +72,29 @@ export async function arrearsEntries(
 		if (dataUntil !== undefined && (dataUntil === null || dataUntil < expected)) continue;
 		const lease = leases.find((row) => row.id === balance.leaseId);
 		const name = lease ? leaseTenantName(lease.tenants) || leaseLabel(lease) : 'Mietvertrag';
-		const title = missed
-			? lastDue.rent
-				? 'Miete ausgeblieben'
-				: 'Zahlung ausgeblieben'
-			: 'Rückstand';
-		const detail = [
-			missed
-				? `${name}: ${formatCents(lastDue.amount)}, fällig am ${formatDate(lastDue.date)}, ist nicht eingegangen.`
-				: `${name}: ${formatCents(balance.overdue)} sind seit dem ${formatDate(balance.openSinceDate!)} offen.`,
-			missed && balance.overdue > lastDue.amount
-				? `Insgesamt offen: ${formatCents(balance.overdue)}.`
-				: '',
-			unmatched > 0
-				? `${unmatched === 1 ? 'Ein Bankumsatz ist' : `${unmatched} Bankumsätze sind`} noch nicht zugeordnet, vielleicht ist die Zahlung dabei.`
-				: ''
-		]
-			.filter(Boolean)
-			.join(' ');
+		const review = pending.has(balance.leaseId);
+		const title = review
+			? 'Zahlung prüfen'
+			: missed
+				? lastDue.rent
+					? 'Miete ausgeblieben'
+					: 'Zahlung ausgeblieben'
+				: 'Rückstand';
+		const detail = review
+			? `${name}: Auf dem Mietkonto sind ${formatCents(balance.overdue)} offen. Unter Bank gibt es passende Eingänge. Prüfe die Zuordnung vor einer Erinnerung.`
+			: [
+					missed
+						? `${name}: ${formatCents(lastDue.amount)}, fällig am ${formatDate(lastDue.date)}, ist nicht eingegangen.`
+						: `${name}: ${formatCents(balance.overdue)} sind seit dem ${formatDate(balance.openSinceDate!)} offen.`,
+					missed && balance.overdue > lastDue.amount
+						? `Insgesamt offen: ${formatCents(balance.overdue)}.`
+						: '',
+					unmatched > 0
+						? `${unmatched === 1 ? 'Ein Bankumsatz ist' : `${unmatched} Bankumsätze sind`} noch nicht zugeordnet, vielleicht ist die Zahlung dabei.`
+						: ''
+				]
+					.filter(Boolean)
+					.join(' ');
 		entries.push({
 			uid: `arrears-${balance.leaseId}@mietkartei.de`,
 			key: `arrears-${balance.leaseId}`,

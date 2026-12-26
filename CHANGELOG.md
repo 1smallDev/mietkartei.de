@@ -12,7 +12,7 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 ### Neu
 
-- Vor einer **Zahlungserinnerung oder Mahnung** zeigt dir das Mietkonto mögliche Zahlungseingänge und weist auf fehlende oder ältere Bankdaten hin. Du kannst einen Umsatz öffnen und zuordnen. Erstellst du das Schreiben trotz offener Treffer, bleibt deine Begründung im internen Protokoll. Vor dem Speichern prüft mietkartei die Eingänge erneut.
+- Vor einer **Zahlungserinnerung oder Mahnung** zeigt dir das Mietkonto mögliche Zahlungseingänge und weist auf fehlende oder veraltete genutzte Bankdaten hin. Auch in der **Mietkonto**-Übersicht (inkl. **Miete ist da**) und in den Hinweisen weist **Zahlung prüfen** auf passende offene Eingänge hin. Du kannst einen Umsatz öffnen und zuordnen; erstellst du ein Schreiben trotz offener Treffer, bleibt deine Begründung im internen Protokoll. Rückdatierte Schreiben lehnt mietkartei ab, wenn sich der damalige Rückstand inzwischen verringert hat. Vor dem Speichern prüft mietkartei die Eingänge erneut.
 
 ### Behoben
 

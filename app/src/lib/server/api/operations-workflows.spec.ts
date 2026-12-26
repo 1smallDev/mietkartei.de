@@ -68,6 +68,19 @@ describe('workflow tools', () => {
 			purpose: 'Private bank details',
 			fingerprint: 'incoming'
 		});
+		const state = (await call('get_reminder_state', { id: ids.leaseId })) as {
+			pendingPayments: {
+				transactionId: string;
+				bookingDate: string;
+				amount: number;
+				source: string;
+			}[];
+		};
+		expect(state.pendingPayments).toMatchObject([
+			{ bookingDate: today(), amount: 80000, source: 'amount' }
+		]);
+		expect(JSON.stringify(state.pendingPayments)).not.toContain('Private bank details');
+		expect(JSON.stringify(state.pendingPayments)).not.toContain('DE001');
 		await expect(
 			call('create_reminder', {
 				id: ids.leaseId,

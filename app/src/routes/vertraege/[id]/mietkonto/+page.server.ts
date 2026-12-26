@@ -19,8 +19,7 @@ import {
 	updatePayment,
 	type LedgerLine
 } from '#lib/server/ledger.ts';
-import { reminderBankReview } from '#lib/server/reminder-bank.ts';
-import { createReminder, deleteReminder, reminderState } from '#lib/server/reminders.ts';
+import { createReminder, deleteReminder, reminderStateWithReview } from '#lib/server/reminders.ts';
 import { auditContext, requireAccount } from '#lib/server/session.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -62,13 +61,14 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
 	// ?bearbeiten=<id> opens a manual payment or adjustment in the edit dialog, ?schreiben=<id> a
 	// reminder in its dialog.
 	const editId = url.searchParams.get('bearbeiten');
-	const [details, reminders, landlord, latestPayment, editLine] = await Promise.all([
+	const [details, reminderOverview, landlord, latestPayment, editLine] = await Promise.all([
 		listLedgerLineDetails(locals.db, accountId, lease.id),
-		reminderState(locals.db, accountId, lease.id, currentDate),
+		reminderStateWithReview(locals.db, accountId, lease.id, currentDate),
 		landlordAddress(locals.db, accountId),
 		lastPayment(locals.db, accountId, lease.id),
 		editId ? getEditableLine(locals.db, accountId, lease.id, editId) : undefined
 	]);
+	const reminders = reminderOverview.state;
 	const reminderId = url.searchParams.get('schreiben');
 
 	const shown = ledger.lines.filter((line) => line.date <= to);
@@ -101,13 +101,7 @@ export const load: PageServerLoad = async ({ locals, parent, url }) => {
 		paymentDefault: ledger.balance > 0 ? ledger.balance : total(lease.currentRent),
 		lastPayment: latestPayment ?? null,
 		reminders,
-		bankReview: await reminderBankReview(
-			locals.db,
-			accountId,
-			lease.id,
-			reminders.items,
-			currentDate
-		),
+		bankReview: reminderOverview.bankReview,
 		paymentDeadlineDefault: defaultPaymentDeadline(currentDate),
 		landlordComplete: landlord.complete
 	};

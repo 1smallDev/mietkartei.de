@@ -2,28 +2,29 @@
 	import Alert from '#lib/components/Alert.svelte';
 	import Field from '#lib/components/Field.svelte';
 	import Money from '#lib/components/Money.svelte';
-	import { formatDate, type IsoDate } from '#lib/dates.ts';
+	import { formatDate } from '#lib/dates.ts';
 	import { suggestionSourceLabels } from '#lib/domain/bank-matching.ts';
 	import type { ReminderBankReview } from '#lib/server/reminder-bank.ts';
 
-	let { review, today }: { review: NonNullable<ReminderBankReview>; today: IsoDate } = $props();
-	const stale = $derived(
-		review.accounts.filter((account) => !account.until || account.until < today)
-	);
+	let { review }: { review: NonNullable<ReminderBankReview> } = $props();
 </script>
 
 <section class="form-wide" aria-label="Zahlungseingänge prüfen">
-	{#if stale.length}
+	{#if review.staleAccounts.length}
 		<Alert tone="warning" role="note">
 			<p><strong>Bankdaten prüfen</strong></p>
-			{#each stale as account (account.id)}
+			{#each review.staleAccounts as account (account.id)}
 				<p>
 					{account.name} · {account.until
 						? `Letzte Buchung oder letzter Abruf am ${formatDate(account.until)}`
 						: 'Noch keine Bankdaten'}
 				</p>
 			{/each}
-			<p>Neuere Zahlungen können fehlen. <a href="/bank">Bank öffnen</a></p>
+			<!-- Loading /bank can trigger Enable Banking syncDue and auto-booking. Wait for an actual click. -->
+			<p>
+				Neuere Zahlungen können fehlen.
+				<a href="/bank" data-sveltekit-preload-data="false">Bank öffnen</a>
+			</p>
 		</Alert>
 	{/if}
 
@@ -43,9 +44,11 @@
 								: suggestionSourceLabels[match.source]}
 						</div>
 					</div>
+					<!-- Loading /bank can trigger Enable Banking syncDue and auto-booking. Wait for an actual click. -->
 					<a
 						class="button secondary small"
-						href={`/bank?umsatz=${encodeURIComponent(match.id)}&buchen=rent`}>Prüfen und zuordnen</a
+						href={`/bank?umsatz=${encodeURIComponent(match.id)}&buchen=rent`}
+						data-sveltekit-preload-data="false">Prüfen und zuordnen</a
 					>
 				</li>
 			{/each}

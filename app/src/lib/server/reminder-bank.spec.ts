@@ -9,10 +9,11 @@ import {
 	bankTransactions,
 	contraAccounts,
 	matchingRules,
-	paymentReminders
+	paymentReminders,
+	payments
 } from './db/schema';
 import { createPayment } from './ledger';
-import { reminderBankReview } from './reminder-bank';
+import { pendingPaymentsByLease, reminderBankReview } from './reminder-bank';
 import { createReminder, reminderState } from './reminders';
 import { contextA, seedLease, seedTenant, seedUnit, testDatabase } from './testing';
 
@@ -254,17 +255,100 @@ describe('bank review before a reminder', () => {
 		]);
 		await transaction({ accountId: 'b', bankAccountId: 'foreign' });
 		await transaction({ amount: -99000, counterpartName: 'Schmidt' });
-		await transaction({ bookingDate: '2026-02-17' });
+		await transaction({ bookingDate: '2026-01-31' });
 		await transaction({ bookingDate: '2026-03-11' });
 		await transaction({ status: 'ignored' });
 		await transaction({ status: 'matched' });
 		await transaction({ purpose: 'Sparbuch Schmidt' });
 		await transaction({ purpose: 'Anderer Vertrag' });
 		const id = await transaction({
-			bookingDate: '2026-02-18',
+			bookingDate: '2026-02-01',
 			amount: 20000,
 			purpose: 'Dauerauftrag'
 		});
 		expect((await review())?.matches).toMatchObject([{ id, source: 'rule' }]);
+	});
+
+	it('avoids stale warnings for CSV through the expected date and quiet secondary accounts', async () => {
+		await account('rent');
+		await account('deposit');
+		// All accounts empty -> warn about all.
+		expect((await review())?.staleAccounts.map((a) => a.id)).toEqual(['deposit', 'rent']);
+		// Rent due 2026-03-04 -> payment expected by 2026-03-06. Booking on 2026-03-06 suffices for CSV.
+		await transaction({ bankAccountId: 'rent', bookingDate: '2026-03-06', amount: -100 });
+		expect((await review())?.staleAccounts).toEqual([]);
+		// A quiet deposit account stays silent even after recording a payment on the rent account.
+		const previousTx = await transaction({
+			bankAccountId: 'rent',
+			bookingDate: '2026-02-04',
+			amount: 10000,
+			status: 'matched'
+		});
+		await db.insert(payments).values({
+			accountId: 'a',
+			leaseId,
+			date: '2026-02-04',
+			amount: 10000,
+			source: 'bank',
+			bankTransactionId: previousTx
+		});
+		expect((await review())?.staleAccounts).toEqual([]);
+		// If the deposit account is fresh while this lease's own rent account is behind expected date, warn on rent.
+		await transaction({ bankAccountId: 'deposit', bookingDate: '2026-03-09', amount: -100 });
+		await db
+			.update(bankTransactions)
+			.set({ bookingDate: '2026-03-01' })
+			.where(eq(bankTransactions.bookingDate, '2026-03-06'));
+		expect((await review())?.staleAccounts.map((a) => a.id)).toEqual(['rent']);
+	});
+
+	it('matches suggestions and shared-IBAN repeats in pendingPaymentsByLease without loose amount matches', async () => {
+		await account();
+		const { unitId } = await seedUnit(db, 'a', { name: 'Garage 19' });
+		const garage = await seedLease(db, 'a', unitId, {
+			startDate: '2026-03-01',
+			baseRent: 5000,
+			operatingCostPrepayment: 0,
+			heatingCostPrepayment: 0
+		});
+		const transfer = { counterpartIban: iban, amount: 104000, purpose: 'Miete und Garage' };
+		const previous = await transaction({ ...transfer, bookingDate: '2026-02-01' });
+		await assignTransaction(db, contextA, previous, {
+			target: 'rent',
+			parts: [
+				{ leaseId, amount: 99000 },
+				{ leaseId: garage, amount: 5000 }
+			]
+		});
+		const repeated = await transaction({ ...transfer, bookingDate: '2026-03-02' });
+		await transaction({ amount: 99000, bookingDate: '2026-03-03' }); // exact amount only, ignored here
+		await db
+			.insert(contraAccounts)
+			.values({ id: 'priv', accountId: 'a', kind: 'private', name: 'Privat' });
+		await db.insert(matchingRules).values({
+			accountId: 'a',
+			contraAccountId: 'priv',
+			field: 'purpose',
+			pattern: 'Privat'
+		});
+		await transaction({ purpose: 'Privat Schmidt', bookingDate: '2026-03-03' });
+		const early = await transaction({
+			counterpartName: 'Schmidt',
+			amount: 5000,
+			bookingDate: '2026-02-01'
+		});
+		expect((await pendingPaymentsByLease(db, 'a', [], today)).size).toBe(0);
+		const found = await pendingPaymentsByLease(
+			db,
+			'a',
+			[
+				{ leaseId, from: '2026-02-02' },
+				{ leaseId: garage, from: '2026-03-01' }
+			],
+			today
+		);
+		expect(found.get(leaseId)).toMatchObject([{ transactionId: repeated, source: 'iban' }]);
+		expect(found.get(garage)).toMatchObject([{ transactionId: repeated, source: 'iban' }]);
+		expect(found.get(leaseId)?.some((row) => row.transactionId === early)).toBe(false);
 	});
 });

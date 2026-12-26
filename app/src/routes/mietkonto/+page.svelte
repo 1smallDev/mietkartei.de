@@ -204,7 +204,16 @@
 											class="button secondary small"
 											href="/vertraege/{row.leaseId}/mietkonto#zahlungserinnerung"
 										>
-											{row.reminder ? 'Mahnen' : 'Erinnern'}
+											{row.paymentPending ? 'Zahlung prüfen' : row.reminder ? 'Mahnen' : 'Erinnern'}
+										</a>
+									{:else if row.paymentPending && row.paymentReviewHref && data.role !== 'viewer'}
+										<!-- Loading /bank can trigger Enable Banking syncDue and auto-booking. Wait for an actual click. -->
+										<a
+											class="button secondary small"
+											href={row.paymentReviewHref}
+											data-sveltekit-preload-data="false"
+										>
+											Zahlung prüfen
 										</a>
 									{/if}
 									<!-- The name in the first column leads there too; the arrow is for the eye. -->
