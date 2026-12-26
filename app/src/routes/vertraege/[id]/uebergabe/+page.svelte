@@ -175,16 +175,14 @@
 								? `Erfasst am ${formatDate(previous.readAt)}: ${formatNumber(previous.value, 6)} ${meter.unit}${previous.estimated ? ' (geschätzt)' : ''}.`
 								: undefined}
 						>
-							{#key suggest}
-								<input
-									name="reading-{meter.id}"
-									inputmode="decimal"
-									defaultValue={value(
-										`reading-${meter.id}`,
-										suggest ? previous.value : data.form.readings[meter.id]
-									)}
-								/>
-							{/key}
+							<input
+								name="reading-{meter.id}"
+								inputmode="decimal"
+								defaultValue={value(
+									`reading-${meter.id}`,
+									suggest ? previous.value : data.form.readings[meter.id]
+								)}
+							/>
 						</Field>
 					{/each}
 				</fieldset>

@@ -164,7 +164,13 @@ export function finalBillingPeriod(
 	statements: { periodStart: IsoDate; periodEnd: IsoDate }[],
 	end: IsoDate
 ) {
-	return billingPeriods(statements, [{ start: end, end }], addMonths(end, 12))[0];
+	const year = end.slice(0, 4);
+	return (
+		billingPeriods(statements, [{ start: end, end }], addMonths(end, 12))[0] ?? {
+			start: `${year}-01-01`,
+			end: `${year}-12-31`
+		}
+	);
 }
 
 /** Consumption is split at the start of the next occupancy (including a vacancy).
