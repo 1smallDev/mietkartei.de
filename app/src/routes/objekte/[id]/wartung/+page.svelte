@@ -219,7 +219,8 @@
 					{/if}
 				</div>
 				{#if done.length}
-					<details class="history" open={filter === 'proof'}>
+					<!-- Spread open only when true so hydration does not fold back a click made before JS loads. -->
+					<details class="history" {...filter === 'proof' ? { open: true } : {}}>
 						<summary
 							>Verlauf ({done.length}){done.some(missingProof) ? ' · Nachweis fehlt' : ''}</summary
 						>

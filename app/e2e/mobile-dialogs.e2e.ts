@@ -65,7 +65,7 @@ async function expectDialogFits(page: Page, name: string) {
 	expect(top).toBeCloseTo(bottom, 0);
 }
 
-test('appointment and viewing slots fit with native date and time fields', async ({ page }) => {
+test('the appointment planner and native viewing slot fields fit', async ({ page }) => {
 	const { unitId } = await seedLease(page.request);
 	const {
 		ids: [appointment]
@@ -93,7 +93,8 @@ test.describe('touch screens', () => {
 		await page.getByRole('link', { name: 'Termine anlegen' }).tap();
 		const dialog = page.getByRole('dialog', { name: 'Zeitfenster anlegen' });
 		await expect(dialog).toBeVisible();
-		await dialog.getByLabel('Tag', { exact: true }).fill('2030-10-12');
+		await dialog.getByRole('button', { name: 'Nächster Monat' }).tap();
+		await dialog.getByRole('button', { name: /^10\..*hinzufügen/ }).tap();
 		const pageOverflow = await page.evaluate(async () => {
 			await document.fonts.ready;
 			const root = document.documentElement;

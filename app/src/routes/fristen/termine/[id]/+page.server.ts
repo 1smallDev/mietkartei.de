@@ -1,6 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { formatDate } from '#lib/dates.ts';
-import { parseAppointment, parseAppointmentSlots } from '#lib/forms/appointments.ts';
+import {
+	parseAppointment,
+	parseAppointmentPlan,
+	parseAppointmentSlots
+} from '#lib/forms/appointments.ts';
 import { landlordAddress } from '#lib/server/accounts.ts';
 import { appointmentShareLink } from '#lib/server/appointment-links.ts';
 import {
@@ -50,6 +54,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		slots: slots.map((slot) => ({
 			id: slot.id,
 			day: slot.startsAt.slice(0, 10),
+			startsAt: slot.startsAt,
+			minutes: slot.minutes,
 			label: slotLabel(slot),
 			capacity: slot.capacity,
 			free: slot.free,
@@ -97,7 +103,8 @@ export const actions: Actions = {
 		redirect(303, `/fristen/termine/${params.id}`);
 	},
 	addSlots: async ({ request, locals, params }) => {
-		const result = parseAppointmentSlots(await request.formData());
+		const form = await request.formData();
+		const result = form.has('plan') ? parseAppointmentPlan(form) : parseAppointmentSlots(form);
 		if (!result.ok) {
 			return fail(400, { slotsRefused: true, errors: result.errors, values: result.values });
 		}
@@ -110,7 +117,13 @@ export const actions: Actions = {
 		if (outcome === undefined) error(404, missing);
 		return {
 			slotsAdded: outcome.added,
-			slotsDay: formatDate(result.data.date),
+			slotsDay:
+				'days' in result.data
+					? result.data.days.length === 1
+						? formatDate(result.data.days[0].date)
+						: ''
+					: formatDate(result.data.date),
+			...(outcome.addedDays !== undefined ? { addedDays: outcome.addedDays } : {}),
 			...(outcome.linkRotated ? { linkRotated: true } : {})
 		};
 	},

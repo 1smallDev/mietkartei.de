@@ -14,6 +14,13 @@
 		| 'menu'
 		| 'close'
 		| 'plus'
+		| 'minus'
+		| 'link'
+		| 'lock'
+		| 'undo'
+		| 'clock'
+		| 'move-horizontal'
+		| 'list'
 		| 'search'
 		| 'arrow-left'
 		| 'arrow-right'
@@ -66,6 +73,13 @@
 		menu: 'M4 6h16M4 12h16M4 18h16',
 		close: 'm6 6 12 12M6 18 18 6',
 		plus: 'M12 5v14M5 12h14',
+		minus: 'M5 12h14',
+		link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7',
+		lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+		undo: 'M3 10l5-5m-5 5 5 5M3 10h11a5 5 0 0 1 0 10h-3',
+		clock: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M12 6v6l4 2',
+		'move-horizontal': 'M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5',
+		list: 'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1',
 		search: 'm21 21-4.35-4.35M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
 		'arrow-left': 'M19 12H5m5-5-5 5 5 5',
 		'arrow-right': 'M5 12h14m-5-5 5 5-5 5',

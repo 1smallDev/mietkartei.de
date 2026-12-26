@@ -21,6 +21,10 @@
 		deleteMessage,
 		close,
 		error,
+		wide = false,
+		headerActions,
+		summary,
+		submitDisabled = false,
 		upload = false,
 		submitLabel = 'Speichern',
 		submitMessage,
@@ -28,6 +32,10 @@
 		children
 	}: {
 		title: string;
+		wide?: boolean;
+		headerActions?: Snippet;
+		summary?: Snippet;
+		submitDisabled?: boolean;
 		/** The action that saves the fields; without it the dialog only shows the row. */
 		action?: string;
 		/** The submit button, such as "Dienstleister anlegen" in a dialog that creates a row. */
@@ -129,6 +137,7 @@
 <dialog
 	bind:this={dialog}
 	class="form-dialog mobile-fullscreen"
+	class:wide
 	aria-labelledby={id}
 	open
 	oncancel={(event) => {
@@ -139,6 +148,7 @@
 >
 	<div class="dialog-head">
 		<h2 {id}>{title}</h2>
+		{@render headerActions?.()}
 		<button
 			type="button"
 			class="icon-button"
@@ -157,7 +167,8 @@
 		{@render children()}
 		{#if error}<p class="error form-wide" role="alert">{error}</p>{/if}
 		<div class="form-actions">
-			{#if action}<button type="submit">{submitLabel}</button>{/if}
+			{@render summary?.()}
+			{#if action}<button type="submit" disabled={submitDisabled}>{submitLabel}</button>{/if}
 			<a
 				href={close}
 				class={['button', action && 'secondary']}
@@ -176,6 +187,37 @@
 </dialog>
 
 <style>
+	.wide {
+		width: min(69rem, calc(100vw - 2rem));
+	}
+	.wide .dialog-head {
+		gap: 0.5rem;
+		border-bottom: 1px solid var(--color-border);
+		padding-bottom: 0.85rem;
+	}
+	.wide h2 {
+		margin-right: auto;
+	}
+	.wide .form-actions {
+		border-top: 1px solid var(--color-border);
+		padding-top: 1rem;
+	}
+	.wide .form-actions button[type='submit'] {
+		order: 1;
+	}
+	.wide .form-actions a {
+		margin-left: auto;
+	}
+	.wide .form-actions button:disabled {
+		opacity: 1;
+		background: color-mix(in srgb, var(--color-accent) 45%, var(--color-background));
+		border-color: transparent;
+	}
+	@media (max-width: 40rem), (width < 60rem) and (pointer: coarse) {
+		.wide[open] {
+			width: 100%;
+		}
+	}
 	.delete {
 		margin-left: auto;
 	}

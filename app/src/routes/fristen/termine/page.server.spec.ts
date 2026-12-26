@@ -46,6 +46,76 @@ async function createSample(withProperty = true) {
 }
 
 describe('/fristen/termine', () => {
+	it('validates the entire plan, saves disjoint windows together and skips collisions on retry', async () => {
+		const params = { id: (await createSample()).id };
+		const date = '2026-11-18',
+			next = '2026-11-19';
+		const form = {
+			plan: '1',
+			date: [date, date, next],
+			from: ['07:00', '18:00', '00:00'],
+			to: ['17:00', '19:00', '24:00'],
+			minutes: '5',
+			capacity: '2'
+		};
+		const submit = (patch: Record<string, string | string[]> = {}) =>
+			run(detailPage.actions.addSlots, { params, form: { ...form, ...patch } });
+		const invalid: Record<string, string | string[]>[] = [
+			{ date: [] },
+			{ date: [date] },
+			{ date: [date, date, '2026-02-30'] },
+			{ date: [date, date, '2026-11-10'] },
+			{ from: ['07:00', '16:59', '00:00'] },
+			{ to: ['06:00', '19:00', '24:00'] },
+			{ to: ['07:04', '19:00', '24:00'] },
+			{ from: ['07:00', '24:00', '00:00'] },
+			{ to: ['17:00', '19:00', '24:01'] },
+			{ minutes: '16' },
+			{ minutes: '0' },
+			{ minutes: '1445' },
+			{ minutes: '' },
+			{ capacity: '51' },
+			{ capacity: '' }
+		];
+		for (const patch of invalid) {
+			expect(await submit(patch)).toMatchObject({ fail: 400, data: { slotsRefused: true } });
+		}
+		expect(await listAppointmentSlots(db, 'a', params.id)).toEqual([]);
+		expect(await submit()).toEqual({ data: { slotsAdded: 420, slotsDay: '', addedDays: 2 } });
+		expect(await submit()).toMatchObject({ data: { slotsAdded: 0 } });
+		expect(await submit({ date, from: '16:58', to: '17:08' })).toMatchObject({
+			data: { slotsAdded: 1, slotsDay: '18.11.2026' }
+		});
+		const slots = await listAppointmentSlots(db, 'a', params.id);
+		expect(slots).toHaveLength(421);
+		expect(slots[120]).toMatchObject({ startsAt: date + 'T17:03', minutes: 5, capacity: 2 });
+		expect(slots.at(-1)?.startsAt).toBe(next + 'T23:55');
+		expect(
+			await submit({ date: '2026-11-20', from: '00:00', to: '24:00', minutes: '1440' })
+		).toMatchObject({ data: { slotsAdded: 1 } });
+	});
+
+	it('rejects oversized plans before inserting any slots', async () => {
+		const params = { id: (await createSample()).id };
+		const date = Array.from({ length: 4 }, (_, i) =>
+			new Date(Date.UTC(2027, 0, i + 1)).toISOString().slice(0, 10)
+		);
+		expect(
+			await run(detailPage.actions.addSlots, {
+				params,
+				form: {
+					plan: '1',
+					date,
+					from: date.map(() => '00:00'),
+					to: date.map(() => '24:00'),
+					minutes: '5',
+					capacity: '1'
+				}
+			})
+		).toMatchObject({ fail: 400 });
+		expect(await listAppointmentSlots(db, 'a', params.id)).toEqual([]);
+	});
+
 	it('lists appointments and validates creation input', async () => {
 		const { propertyId } = await seedUnit(db, 'a');
 		expect(await run(listPage.load)).toMatchObject({

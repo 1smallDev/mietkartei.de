@@ -21,7 +21,7 @@ export type Recipient = {
 	fields: LetterFields;
 };
 export type LetterDraft = { subject: string; body: string };
-export const MAX_LETTERS = 40;
+export const MAX_LETTERS = 35;
 export const MAX_BODY = 12000;
 export const MAX_SUBJECT = 180;
 export const changedLetterData =

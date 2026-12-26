@@ -24,18 +24,17 @@
 {#each statements as statement (statement.id)}
 	{@const pending = statement.inquiries.filter((entry) => !entry.repliedAt).length}
 	{@const shared = statement.receipts.filter((file) => file.shared).length}
+	<!-- Spread open only when true so hydration does not fold back a click made before JS loads. -->
 	<details
 		class="card"
-		open={pending > 0 ||
-			Boolean(form && 'resultId' in form && form.resultId === statement.id) ||
-			Boolean(
-				form && 'replied' in form && statement.inquiries.some((entry) => entry.id === form.replied)
-			) ||
-			Boolean(
-				form &&
-				'inquiryId' in form &&
-				statement.inquiries.some((entry) => entry.id === form.inquiryId)
-			)}
+		{...pending > 0 ||
+		(form && 'resultId' in form && form.resultId === statement.id) ||
+		(form && 'replied' in form && statement.inquiries.some((entry) => entry.id === form.replied)) ||
+		(form &&
+			'inquiryId' in form &&
+			statement.inquiries.some((entry) => entry.id === form.inquiryId))
+			? { open: true }
+			: {}}
 	>
 		<summary>
 			<strong>Abrechnung {statement.label}</strong>

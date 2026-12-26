@@ -948,7 +948,7 @@
 										type="radio"
 										name="mode-{transaction.id}"
 										value={option.mode}
-										checked={mode === option.mode}
+										defaultChecked={mode === option.mode}
 									/>
 									<span>{option.label}</span>
 								</label>

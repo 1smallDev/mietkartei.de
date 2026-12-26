@@ -17,6 +17,7 @@ describe('maintenance guidance', () => {
 		expect(inspectionHint('smoke_alarm', 'BW')).toContain('geschlafen');
 		expect(inspectionHint('smoke_alarm', 'HE')).toContain('Schlafräume');
 		expect(inspectionHint('smoke_alarm', 'HB')).toContain('Bewohner');
+		expect(inspectionHint('smoke_alarm', 'MV')).toContain('Bewohner');
 	});
 	it('offers an interval only where a template exists', () => {
 		for (const kind of equipmentKinds) {

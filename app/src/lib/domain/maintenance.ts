@@ -61,7 +61,9 @@ export function inspectionHint(kind: EquipmentKind, state: GermanState | null): 
 		if (!state)
 			return 'Ergänze das Bundesland im Objekt, um den Hinweis zu Rauchwarnmeldern zu sehen. Prüfe Zuständigkeit und Intervall vor Ort.';
 		const [source, rooms] = smokeAlarmChecks[state];
-		const responsibility = ['BY', 'BE', 'BW', 'HB', 'HE', 'NI', 'NW', 'SH', 'SN'].includes(state)
+		const responsibility = ['BY', 'BE', 'BW', 'HB', 'HE', 'MV', 'NI', 'NW', 'SH', 'SN'].includes(
+			state
+		)
 			? 'Kläre, ob die Bewohner die Betriebsbereitschaft sicherstellen oder der Eigentümer das übernommen hat.'
 			: 'Prüfe, wer die Betriebsbereitschaft sicherstellen muss.';
 		return [
