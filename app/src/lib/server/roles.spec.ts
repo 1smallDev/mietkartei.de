@@ -7,6 +7,10 @@ describe('refusesViewer', () => {
 	it('lets viewers read, but not open the pages that create or edit', () => {
 		expect(refusesViewer('GET', '/objekte')).toBe(false);
 		expect(refusesViewer('HEAD', '/mietkonto/x')).toBe(false);
+		expect(refusesViewer('GET', '/betriebskosten/abrechnungen/x')).toBe(false);
+		expect(refusesViewer('GET', '/betriebskosten/abrechnungen/x/heizkosten')).toBe(true);
+		expect(refusesViewer('GET', '/betriebskosten/abrechnungen/x/heizkosten/')).toBe(true);
+		expect(refusesViewer('POST', '/betriebskosten/abrechnungen/x/heizkosten')).toBe(true);
 		expect(refusesViewer('GET', '/objekte/neu')).toBe(true);
 		expect(refusesViewer('GET', '/mieter/x/bearbeiten/')).toBe(true);
 	});
