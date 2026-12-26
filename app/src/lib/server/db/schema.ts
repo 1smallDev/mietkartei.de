@@ -1592,6 +1592,14 @@ export const documents = sqliteTable(
 		uploadedBy: text('uploaded_by').references(() => users.id, { onDelete: 'no action' }),
 		/** Shown to the tenants of its lease in the Mieterportal. */
 		sharedWithTenant: bool('shared_with_tenant', false),
+		/** SHA-256 of an invoice uploaded via the receipt inbox, for duplicate detection. */
+		contentHash: text('content_hash'),
+		/** JSON draft while an invoice waits in the receipt inbox for review. */
+		receiptDraft: text('receipt_draft'),
+		/** Supplier invoice number recorded when accepting a receipt draft. */
+		invoiceNumber: text('invoice_number'),
+		/** Normalized [supplier, invoiceNumber] key while linked to a cost item. */
+		invoiceKey: text('invoice_key'),
 		createdAt: createdAt()
 	},
 	(table) => [
@@ -1607,7 +1615,14 @@ export const documents = sqliteTable(
 		index('documents_handover_id_idx').on(table.handoverId),
 		index('documents_equipment_id_idx').on(table.equipmentId),
 		// The hourly jobs look documents up by their key (discarded_files, document_backups).
-		index('documents_storage_key_idx').on(table.storageKey)
+		index('documents_storage_key_idx').on(table.storageKey),
+		index('documents_hash_idx').on(table.accountId, table.contentHash),
+		uniqueIndex('documents_draft_hash_idx')
+			.on(table.accountId, table.contentHash)
+			.where(sql`${table.receiptDraft} is not null`),
+		uniqueIndex('documents_invoice_idx')
+			.on(table.accountId, table.invoiceKey)
+			.where(sql`${table.invoiceKey} is not null and ${table.costItemId} is not null`)
 	]
 );
 

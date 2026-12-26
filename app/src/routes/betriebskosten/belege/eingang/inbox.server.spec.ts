@@ -1,0 +1,222 @@
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { invoiceFixture } from '#lib/domain/invoice-fixture.ts';
+import { type Draft } from '#lib/domain/receipt-draft.ts';
+import type { Database } from '#lib/server/db/index.ts';
+import {
+	billingCircles,
+	costCategories,
+	costItems,
+	documents,
+	expenses,
+	properties
+} from '#lib/server/db/schema.ts';
+import {
+	countReceiptDrafts,
+	countUnassignedDocuments,
+	getDocument,
+	storeDocument,
+	updateDocumentLinks
+} from '#lib/server/documents.ts';
+import {
+	deleteCostItem,
+	ensureDefaults,
+	listCategories,
+	listCostItems,
+	updateCostItem
+} from '#lib/server/operating-costs.ts';
+import {
+	contextA,
+	integrityProblems,
+	memoryStorage,
+	seedUnit,
+	testDatabase
+} from '#lib/server/testing.ts';
+import { accept, revise } from './accept.server';
+import { intake } from './intake.server';
+import { review, suggest } from './suggest.server';
+
+let db: Database;
+let storage: ReturnType<typeof memoryStorage>;
+let propertyId: string;
+let circleId: string;
+
+beforeEach(async () => {
+	storage = memoryStorage();
+	db = await testDatabase();
+	({ propertyId } = await seedUnit(db, 'a'));
+	await db
+		.update(properties)
+		.set({ street: 'Lindenstraße 4', postalCode: '10115' })
+		.where(eq(properties.id, propertyId));
+	await ensureDefaults(db, 'a');
+	circleId = crypto.randomUUID();
+	await db.insert(billingCircles).values({ id: circleId, accountId: 'a', propertyId, name: 'Hof' });
+	const categories = await listCategories(db, 'a');
+	const garden = categories.find((c) => c.betrkvItem === 10)!;
+	await db
+		.update(costCategories)
+		.set({ billingCircleId: circleId })
+		.where(eq(costCategories.id, garden.id));
+});
+
+describe('receipt inbox v1', () => {
+	it('applies property billingCircleId default when suggesting category by description', async () => {
+		const res = await intake(
+			db,
+			contextA,
+			{
+				file: new File([invoiceFixture()], 'rechnung.xml', { type: 'application/xml' })
+			},
+			storage
+		);
+		expect('id' in res).toBe(true);
+		if (!('id' in res)) return;
+		const doc = await getDocument(db, 'a', res.id);
+		const draft = JSON.parse(doc!.receiptDraft!) as Draft;
+		expect(draft.fields.propertyId).toBe(propertyId);
+		expect(draft.fields.billingCircleId).toBe(circleId);
+		expect(await countReceiptDrafts(db, 'a')).toBe(1);
+		expect(await countUnassignedDocuments(db, 'a')).toBe(0);
+		expect(await integrityProblems(db)).toEqual([]);
+
+		// Open receipt drafts cannot be reassigned via updateDocumentLinks.
+		expect(await updateDocumentLinks(db, contextA, res.id, { propertyId })).toEqual({
+			ok: false,
+			reason: 'draft-locked'
+		});
+	});
+
+	it('detects duplicate files, accepts atomically with payment link, allows re-import after delete', async () => {
+		const xml = invoiceFixture();
+		const upload = await intake(
+			db,
+			contextA,
+			{ file: new File([xml], 'garten.xml', { type: 'application/xml' }) },
+			storage
+		);
+		if (!('id' in upload)) throw new Error(upload.error);
+
+		// Duplicate SHA-256 rejected.
+		const dup = await intake(
+			db,
+			contextA,
+			{ file: new File([xml], 'garten-copy.xml', { type: 'application/xml' }) },
+			storage
+		);
+		expect('error' in dup).toBe(true);
+
+		const expenseId = crypto.randomUUID();
+		await db.insert(expenses).values({
+			id: expenseId,
+			accountId: 'a',
+			propertyId,
+			date: '2025-01-31',
+			amount: 11900,
+			category: 'operating_costs',
+			description: 'Gartenpflege Fein GmbH'
+		});
+
+		const doc = await getDocument(db, 'a', upload.id);
+		const draft = JSON.parse(doc!.receiptDraft!) as Draft;
+		const accepted = await accept(db, contextA, upload.id, draft.revision, draft.fields, {
+			confirm: true,
+			payments: [expenseId]
+		});
+		expect(accepted).toMatchObject({ id: upload.id, notice: 'Beleg übernommen.' });
+		if (!('itemId' in accepted) || !accepted.itemId) throw new Error('missing itemId');
+
+		const stored = await getDocument(db, 'a', upload.id);
+		expect(stored?.receiptDraft).toBeNull();
+		expect(stored?.costItemId).toBe(accepted.itemId);
+		expect(stored?.invoiceNumber).toBe('RE-2025-01');
+		expect(stored?.invoiceKey).toBe('["feingmbh","re202501"]');
+		expect(await countReceiptDrafts(db, 'a')).toBe(0);
+		expect(await integrityProblems(db)).toEqual([]);
+
+		// Updating supplier syncs invoiceKey cleanly.
+		const [item] = await db.select().from(costItems).where(eq(costItems.id, accepted.itemId));
+		expect(
+			await updateCostItem(db, contextA, item.id, { ...item, supplier: 'Fein Neu GmbH' })
+		).toEqual({ ok: true });
+		expect((await getDocument(db, 'a', upload.id))?.invoiceKey).toBe('["feinneugmbh","re202501"]');
+
+		// Clearing supplier is refused while an invoice number is linked.
+		expect(await updateCostItem(db, contextA, item.id, { ...item, supplier: null })).toEqual({
+			ok: false,
+			reason: 'invoice-supplier'
+		});
+
+		// Deleting the cost item preserves the surviving expense receipt and clears invoiceKey/invoiceNumber.
+		await db.update(documents).set({ expenseId }).where(eq(documents.id, upload.id));
+		expect(await deleteCostItem(db, contextA, item.id)).toBe('deleted');
+		const survivor = await getDocument(db, 'a', upload.id);
+		expect(survivor).toMatchObject({
+			expenseId,
+			costItemId: null,
+			invoiceKey: null,
+			invoiceNumber: null
+		});
+		expect(await integrityProblems(db)).toEqual([]);
+
+		// A fresh invoice with the same supplier+number is no longer blocked by the deleted item.
+		const retry = await intake(
+			db,
+			contextA,
+			{ file: new File([xml + ' '], 'garten-neu.xml', { type: 'application/xml' }) },
+			storage
+		);
+		if (!('id' in retry)) throw new Error(retry.error);
+		const retryDraft = JSON.parse((await getDocument(db, 'a', retry.id))!.receiptDraft!) as Draft;
+		const checks = await review(db, 'a', retryDraft.fields, retry.id);
+		expect(checks.duplicate).toBeUndefined();
+	});
+
+	it('takes an unassigned document into the inbox and dismisses cleanly back to Dokumente', async () => {
+		const stored = await storeDocument(
+			db,
+			contextA,
+			{
+				name: 'rechnung.xml',
+				mimeType: 'application/xml',
+				bytes: new TextEncoder().encode(invoiceFixture())
+			},
+			{ storage }
+		);
+		if (!stored.ok) throw new Error(stored.reason);
+		expect(await countUnassignedDocuments(db, 'a')).toBe(1);
+
+		const taken = await intake(db, contextA, { documentId: stored.id }, storage);
+		expect(taken).toMatchObject({ id: stored.id });
+		expect(await countReceiptDrafts(db, 'a')).toBe(1);
+		expect(await countUnassignedDocuments(db, 'a')).toBe(0);
+
+		const doc = await getDocument(db, 'a', stored.id);
+		const draft = JSON.parse(doc!.receiptDraft!) as Draft;
+		expect(await revise(db, contextA, stored.id, draft.revision, null)).toMatchObject({
+			id: stored.id,
+			notice: 'Original unter Dokumente abgelegt.'
+		});
+		expect(await countReceiptDrafts(db, 'a')).toBe(0);
+		expect(await countUnassignedDocuments(db, 'a')).toBe(1);
+		expect(await listCostItems(db, 'a')).toEqual([]);
+	});
+
+	it('uses getCategoryForProperty default even when there is no prior supplier history', async () => {
+		const draft = await suggest(db, 'a', {
+			source: 'PDF',
+			supplier: 'Neu AG',
+			number: '1',
+			date: '2025-05-01',
+			start: '2025-04-01',
+			end: '2025-04-30',
+			total: '50,00',
+			description: 'Gartenpflege',
+			address: 'Lindenstraße 4 10115',
+			evidence: [],
+			warnings: []
+		});
+		expect(draft.fields.propertyId).toBe(propertyId);
+		expect(draft.fields.billingCircleId).toBe(circleId);
+	});
+});

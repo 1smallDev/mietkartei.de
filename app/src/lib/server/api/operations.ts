@@ -310,11 +310,21 @@ function documentEntry(document: Document) {
 
 /** The answer to a refused upload or assignment. */
 function documentRefused(
-	reason: 'too-large' | 'empty' | 'unknown-link' | 'property-locked' | 'quota' | 'missing'
+	reason:
+		| 'too-large'
+		| 'empty'
+		| 'unknown-link'
+		| 'property-locked'
+		| 'draft-locked'
+		| 'quota'
+		| 'missing'
 ): never {
 	if (reason === 'missing') notFound('Document');
 	if (reason === 'property-locked') {
 		invalid('Maintenance contracts and inspection records must stay with their property.');
+	}
+	if (reason === 'draft-locked') {
+		invalid('This document is an open receipt draft. Review or dismiss it in the receipt inbox.');
 	}
 	if (reason === 'unknown-link') {
 		notFound('A linked record (or a unit or cost item of another property)');
