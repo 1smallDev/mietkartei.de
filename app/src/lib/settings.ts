@@ -19,6 +19,7 @@ export type SettingsSection = {
 
 const sections: SettingsSection[] = [
 	{ href: '/einstellungen/profil', label: 'Profil', icon: 'user' },
+	{ href: '/einstellungen/sicherheit', label: 'Sicherheit', icon: 'key' },
 	{ href: '/einstellungen/zugaenge', label: 'Zugänge', icon: 'people', ownerOnly: true },
 	{ href: '/einstellungen/darstellung', label: 'Darstellung', icon: 'map' },
 	{ href: '/einstellungen/benachrichtigungen', label: 'Benachrichtigungen', icon: 'bell' },

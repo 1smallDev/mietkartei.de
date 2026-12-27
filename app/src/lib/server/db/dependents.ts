@@ -61,6 +61,7 @@ import {
 	rentChanges,
 	rentCharges,
 	sessions,
+	userFactors,
 	statementInquiries,
 	statementReceiptShares,
 	statementResults,
@@ -276,7 +277,8 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[operatingCostStatements.approvedBy, 'clear'],
 			[passwordResets.userId, 'delete'],
 			[rentChanges.createdBy, 'clear'],
-			[sessions.userId, 'delete']
+			[sessions.userId, 'delete'],
+			[userFactors.userId, 'delete']
 		]
 	],
 	[viewingSlots, [[applicants.viewingSlotId, 'clear']]]
