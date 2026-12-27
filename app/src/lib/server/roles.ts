@@ -6,8 +6,9 @@ import { actionName } from './billing';
 // in one place, so no form action has to check the role and new pages are covered at once. The
 // API caps their keys to reading, see authenticateApiKey.
 
-/** Pages that only hold a form to create or edit something, e.g. /objekte/neu. */
-const formPage = /\/(neu|bearbeiten)$|^\/betriebskosten\/abrechnungen\/[^/]+\/heizkosten$/;
+/** Pages that only hold a form to create, edit or import something, e.g. /objekte/neu. */
+const formPage =
+	/\/(neu|bearbeiten|importieren)$|^\/betriebskosten\/abrechnungen\/[^/]+\/heizkosten$/;
 
 const VIEWER_MESSAGE = 'Du hast Lesezugriff auf dieses Konto und kannst nichts ändern.';
 

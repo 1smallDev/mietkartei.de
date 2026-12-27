@@ -28,6 +28,9 @@
 		show: (source: SourceLine) => void;
 	} = $props();
 	const ignored = $derived(row.kind === 'ignore');
+	const activeExistingId = $derived(
+		matches.some((match) => match.id === row.existingId) ? row.existingId : ''
+	);
 	const money = (input: string) => parseAmount(input, page.data.amountInput ?? 'comma');
 	const expected = $derived.by(() => {
 		const total = money(row.associationTotal);
@@ -116,8 +119,9 @@
 			>
 				<select
 					name="{index}.existingId"
-					bind:value={row.existingId}
-					onchange={() => {
+					value={activeExistingId}
+					onchange={(event) => {
+						row.existingId = event.currentTarget.value;
 						if (row.existingId) row.createItem = false;
 					}}
 				>
@@ -127,7 +131,7 @@
 					{/each}
 				</select>
 			</Field>
-			{#if !row.existingId}
+			{#if !activeExistingId}
 				<label class="inline">
 					<input
 						type="checkbox"
@@ -142,14 +146,21 @@
 			{/if}
 		{:else}
 			<label class="inline">
-				<input type="checkbox" name="{index}.createItem" bind:checked={row.createItem} />
+				<input
+					type="checkbox"
+					name="{index}.createItem"
+					bind:checked={row.createItem}
+					onchange={() => {
+						if (row.createItem) row.existingId = '';
+					}}
+				/>
 				Beleg anlegen
 			</label>
 		{/if}
 		{#if duplicate}<p class="error">
 				Mögliche Dublette · „{duplicate}“ ist bereits erfasst oder ausgewählt.
 			</p>{/if}
-		{#if row.createItem && !row.existingId}
+		{#if row.createItem && !activeExistingId}
 			<div class="form">
 				{@render categorySelect()}
 				<Field label="Umlageschlüssel für die Mieter">
