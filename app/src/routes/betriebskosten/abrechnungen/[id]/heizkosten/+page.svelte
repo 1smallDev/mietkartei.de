@@ -83,7 +83,13 @@
 	}
 
 	// svelte-ignore state_referenced_locally
-	let systems = $state<HeatingSystem[]>(data.systems.length ? data.systems : [newSystem(true)]);
+	let systems = $state<HeatingSystem[]>(
+		data.systems.length
+			? data.systems
+			: data.carriedSystems.length
+				? data.carriedSystems
+				: [newSystem(true)]
+	);
 	const raw = $derived(JSON.stringify(systems));
 	const assigned = $derived(
 		new Set(systems.flatMap((system) => system.bills.map((bill) => bill.itemId)))
@@ -105,6 +111,13 @@
 <div class="toolbar"><a href={data.back}>← Zur Abrechnung</a></div>
 <h2>Heizkosten · {data.propertyName}</h2>
 <p class="muted">{formatDate(input.period.start)} – {formatDate(input.period.end)}</p>
+{#if !data.systems.length && data.carriedSystems.length && data.carriedFrom}
+	<p class="muted">
+		Anlagen-Einstellungen aus dem Vorjahr ({formatDate(data.carriedFrom.start)} – {formatDate(
+			data.carriedFrom.end
+		)}) übernommen. Ordne die neuen Belege zu und prüfe Zählerstände und Vorräte.
+	</p>
+{/if}
 <p>
 	Ordne die Belege jeder Anlage einmal zu. Die übrigen Belege behalten ihre bisherigen Schlüssel.
 </p>

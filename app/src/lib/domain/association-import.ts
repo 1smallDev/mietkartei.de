@@ -190,6 +190,7 @@ function statementScope(lines: SourceLine[]) {
 	for (const { text } of lines) {
 		if (text.length > 2000) continue;
 		const trimmed = text.trim();
+		const firstAmount = text.search(money);
 		const isHeatingText = /heiz|warmwasser|messdienst|verbrauch/i.test(text);
 		// Heating providers also print "Abrechnungszeitraum" or "Einzelabrechnung Heizkosten".
 		// Only a non-heating WEG header starts a new section and resets annex tracking.
@@ -202,7 +203,7 @@ function statementScope(lines: SourceLine[]) {
 			inHeatingAnnex = false;
 			inAnnex = false;
 		} else {
-			if (heatingHeading.test(trimmed)) inHeatingAnnex = true;
+			if (firstAmount < 0 && heatingHeading.test(trimmed)) inHeatingAnnex = true;
 			if (/entwicklung der.*rücklage|§\s*35\s*a|haushaltsnahe dienstleistungen/i.test(text))
 				inAnnex = true;
 		}
@@ -212,7 +213,6 @@ function statementScope(lines: SourceLine[]) {
 			// On cost lines "WE 1 / 10" is a weight. Keep explicit unit numbers
 			// anywhere on the line, but do not read amounts, weights or quantifiers as unit labels.
 			const [label, qualifier, number] = match;
-			const firstAmount = text.search(money);
 			const end = match.index + label.length;
 			const before = text.slice(0, match.index);
 			const after = text.slice(end);
@@ -284,7 +284,7 @@ function statementScope(lines: SourceLine[]) {
 }
 
 const heatingHeading =
-	/^(?:anlage\s*[:–-]?\s*)?(?:heiz(?:kosten)?abrechnung|warmwasser(?:kosten)?abrechnung|verbrauchsabrechnung|messdienst)\b/i;
+	/^(?:anlage\s*[:–-]?\s*)?(?:(?:einzel|jahres|nebenkosten|kosten)?abrechnung\s+(?:für\s+)?(?:heiz(?:ungs?)?(?:[- ]+und\s+warmwasser)?(?:kosten)?|warmwasser(?:kosten)?)|(?:heiz(?:[- ]+und\s+warmwasser)?(?:kosten)?|warmwasser(?:kosten)?|verbrauchs|wärme(?:dienst)?)abrechnung|messdienst)\b/i;
 const periodPattern =
 	/\b(\d{1,2}\.\d{1,2}\.\d{2,4})\s*(?:bis|[-–—])\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\b/i;
 const yearPattern =
@@ -319,14 +319,31 @@ function matchLabor(suggestions: Suggestion[]) {
 function checkHeatingBreakdown(rows: Suggestion[], start: number) {
 	const heating = (row: Suggestion) => row.kind === 'allocableCosts' && isHeating(row.betrkvItem);
 	const details = rows.slice(start).filter(heating);
-	if (details.length < 2) return;
+	if (!details.length) return;
+	const earlier = rows.slice(0, start).filter(heating);
+	const prior = new Set(earlier.map((row) => row.amount));
+	if (!prior.size) return;
+	const earlierTotal = earlier.reduce((sum, row) => sum + row.amount, 0);
+	if (earlier.length > 1 && earlierTotal) prior.add(earlierTotal);
+	const hint =
+		'Die Aufschlüsselung des Messdienstes entspricht einer früheren Position. Prüfe, ob sie dort schon enthalten ist.';
+	const omit = (list: Suggestion[]) => {
+		for (const row of list) {
+			row.kind = 'ignore';
+			row.hint = hint;
+		}
+	};
 	const total = details.reduce((sum, row) => sum + row.amount, 0);
-	if (!total || !rows.slice(0, start).some((row) => heating(row) && row.amount === total)) return;
-	for (const row of details) {
-		row.kind = 'ignore';
-		row.hint =
-			'Die Aufschlüsselung des Messdienstes entspricht einer früheren Position. Prüfe, ob sie dort schon enthalten ist.';
+	if (total && prior.has(total)) {
+		omit(details);
+		return;
 	}
+	const exact = details.filter((row) => prior.has(row.amount));
+	if (!exact.length) return;
+	omit(exact);
+	const rest = details.filter((row) => !prior.has(row.amount));
+	const restTotal = rest.reduce((sum, row) => sum + row.amount, 0);
+	if (rest.length && restTotal && prior.has(restTotal)) omit(rest);
 }
 
 export function suggestAssociation(lines: SourceLine[]) {
