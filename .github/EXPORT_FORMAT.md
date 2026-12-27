@@ -621,6 +621,21 @@ Aufgabe with an optional due date. Deadlines derived from the data are computed,
 | `reportedByTenant`  | boolean                                                     |          | A Schadensmeldung the tenant sent through the Mieterportal.                                                                                                                            |
 | `createdAt`         | timestamp (ISO 8601)                                        |          |                                                                                                                                                                                        |
 
+### `deadline_reminders`
+
+Only user changes to an occurrence. Its source and legal date stay authoritative.
+
+| Field        | Type    | Required | Description                 |
+| ------------ | ------- | -------- | --------------------------- |
+| `id`         | text    |          |                             |
+| `accountId`  | text    | yes      | References `accounts.id`.   |
+| `propertyId` | text    | yes      | References `properties.id`. |
+| `leaseId`    | text    |          | References `leases.id`.     |
+| `occurrence` | text    | yes      |                             |
+| `remindOn`   | text    |          |                             |
+| `note`       | text    |          |                             |
+| `hidden`     | boolean | yes      |                             |
+
 ### `other_bookings`
 
 Sonstige Buchung: a bank transaction booked neither to a lease nor as an expense, e.g. interest received (capital_income) or money the landlord took out for themselves (private). Amount is signed as on the bank statement: positive = received.
