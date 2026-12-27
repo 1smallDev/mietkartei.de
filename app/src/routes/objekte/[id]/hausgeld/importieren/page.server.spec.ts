@@ -22,6 +22,7 @@ import {
 	properties
 } from '#lib/server/db/schema.ts';
 import { deleteDocument, listDocuments, updateDocumentLinks } from '#lib/server/documents.ts';
+import { createExpense, updateExpense } from '#lib/server/expenses.ts';
 import { exportJson } from '#lib/server/export.ts';
 import {
 	deleteCostItem,
@@ -38,6 +39,7 @@ import {
 	integrityProblems,
 	memoryStorage,
 	outcome,
+	ownerA,
 	routeEvent,
 	seedCostItem,
 	seedUnit,
@@ -487,5 +489,96 @@ describe('WEG PDF import', () => {
 			statementId: statement.id,
 			documentId: statement.documentId
 		});
+	});
+
+	it('keeps WEG original PDFs intact and valid when a linked cost item or expense moves or is deleted', async () => {
+		const other = await seedUnit(db, 'a');
+		expect(await post()).toHaveProperty('redirect');
+		const [statement] = await listAssociationStatements(db, 'a');
+		const [item] = await listCostItems(db, 'a', { propertyId });
+		const docId = statement.documentId!;
+
+		// Link the WEG original PDF to both the cost item and a Hausgeld expense on the same property.
+		const createdExpense = await createExpense(db, contextA, {
+			scope: { kind: 'property', id: propertyId },
+			date: '2025-12-01',
+			amount: 168000,
+			category: 'association_fee',
+			description: 'Hausgeld',
+			serviceProviderId: null
+		});
+		if (!createdExpense.ok) throw new Error(createdExpense.reason);
+		expect(
+			await updateDocumentLinks(db, contextA, docId, {
+				propertyId,
+				costItemId: item.id,
+				expenseId: createdExpense.id
+			})
+		).toEqual({ ok: true });
+
+		// Moving the cost item to another property keeps the WEG original PDF at the old property and drops costItemId.
+		expect(
+			await updateCostItem(db, contextA, item.id, {
+				...item,
+				propertyId: other.propertyId,
+				billingCircleId: null
+			})
+		).toEqual({ ok: true });
+		expect(await listDocuments(db, 'a')).toMatchObject([
+			{ id: docId, propertyId, costItemId: null, expenseId: createdExpense.id }
+		]);
+		expect(await integrityProblems(db)).toEqual([]);
+
+		// Moving the expense to another property must not move the WEG original PDF away from its statement.
+		expect(
+			await updateExpense(db, contextA, createdExpense.id, {
+				scope: { kind: 'property', id: other.propertyId },
+				date: '2025-12-01',
+				amount: 168000,
+				category: 'association_fee',
+				description: 'Hausgeld',
+				serviceProviderId: null
+			})
+		).toBe('updated');
+		expect(await listDocuments(db, 'a')).toMatchObject([{ id: docId, propertyId }]);
+		expect(await integrityProblems(db)).toEqual([]);
+
+		// Re-link the WEG original PDF solely to a new cost item on propertyId, then delete that cost item:
+		// the WEG original PDF must survive instead of being deleted with ownReceipts.
+		const options = await associationImportOptions(db, 'a', propertyId);
+		const cat = options.categories.find((c) => c.betrkvItem === 9)!;
+		const secondItemId = await seedCostItem(db, 'a', propertyId, {
+			categoryId: cat.id,
+			description: 'Hausreinigung 2',
+			amount: 10000,
+			periodStart: '2025-01-01',
+			periodEnd: '2025-12-31'
+		});
+		expect(
+			await updateDocumentLinks(db, contextA, docId, {
+				propertyId,
+				costItemId: secondItemId,
+				expenseId: null
+			})
+		).toEqual({ ok: true });
+		expect(await deleteCostItem(db, contextA, secondItemId)).toBe('deleted');
+		expect(await listDocuments(db, 'a')).toMatchObject([
+			{ id: docId, propertyId, costItemId: null }
+		]);
+		expect((await listAssociationStatements(db, 'a'))[0].documentId).toBe(docId);
+		expect(await integrityProblems(db)).toEqual([]);
+	});
+
+	it('refuses viewers on both load and submit', async () => {
+		const property = (await getProperty(db, 'a', propertyId))!;
+		const viewer = { ...ownerA, role: 'viewer' as const, id: 'viewer-a' };
+		expect(
+			await outcome(() => load(routeEvent(db, { parent: { property }, user: viewer })))
+		).toMatchObject({ error: 403 });
+		expect(
+			await outcome(() =>
+				actions.default(routeEvent(db, { params: { id: propertyId }, form, user: viewer }))
+			)
+		).toMatchObject({ error: 403 });
 	});
 });
