@@ -33,3 +33,21 @@ it('counts only disbursed principal and withholds an incomplete projection', () 
 		repaid: null
 	});
 });
+
+it('keeps a fully repaid loan at zero after fixation alongside active loans', () => {
+	const repaid = {
+		...loan,
+		principal: 1200000,
+		annualRate: 0,
+		payment: 100000,
+		disbursementDate: '2023-02-01',
+		fixedUntilDate: '2024-02-01'
+	};
+	expect(balanceAt(repaid, '2024-02-01')).toBe(0);
+	expect(balanceAt(repaid, '2024-02-29')).toBe(0);
+	expect(loanTotals([repaid, loan], '2024-02-29')).toEqual({
+		principal: 11200000,
+		remaining: 9965000,
+		repaid: 1235000
+	});
+});

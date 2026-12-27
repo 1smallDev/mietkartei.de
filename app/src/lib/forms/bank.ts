@@ -29,11 +29,14 @@ export function parseBankAccount(form: FormData): ParseResult<BankAccountInput> 
 	return parser.result(() => ({ name, iban: iban!, bic, holder, ledgerNumber }));
 }
 
-/** The Kontonummer in der Buchhaltung of an existing bank account; empty clears it. */
-export function parseLedgerNumber(form: FormData): ParseResult<{ ledgerNumber: string | null }> {
-	const parser = new FormParser<{ ledgerNumber: string | null }>(form);
+export type BankDetails = { ledgerNumber: string | null; holder?: string };
+
+/** The IBAN stays fixed. Older forms may only send the account number. */
+export function parseBankDetails(form: FormData): ParseResult<BankDetails> {
+	const parser = new FormParser<BankDetails>(form);
 	const ledgerNumber = parser.optionalText('ledgerNumber', 20);
-	return parser.result(() => ({ ledgerNumber }));
+	const holder = form.has('holder') ? parser.text('holder', { max: 200 }) : undefined;
+	return parser.result(() => ({ ledgerNumber, holder }));
 }
 
 /** The columns the user maps for a file without a preset; raw column names, '' = none. */

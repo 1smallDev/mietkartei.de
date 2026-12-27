@@ -121,17 +121,17 @@ The secret link of a user's calendar subscription (iCal) with the account's dead
 
 ### `bank_accounts`
 
-| Field          | Type                 | Required | Description                                                                               |
-| -------------- | -------------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `id`           | text                 |          |                                                                                           |
-| `accountId`    | text                 | yes      | References `accounts.id`.                                                                 |
-| `name`         | text                 | yes      |                                                                                           |
-| `iban`         | text                 | yes      |                                                                                           |
-| `bic`          | text                 |          |                                                                                           |
-| `holder`       | text                 | yes      |                                                                                           |
-| `fromProfile`  | boolean              |          | Legacy recipients may never import statements. Do not flag bank data as stale until used. |
-| `ledgerNumber` | text                 |          | The account number of the bank account in the landlord's bookkeeping, e.g. „1200“.        |
-| `createdAt`    | timestamp (ISO 8601) |          |                                                                                           |
+| Field          | Type                 | Required | Description                                                                                  |
+| -------------- | -------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `id`           | text                 |          |                                                                                              |
+| `accountId`    | text                 | yes      | References `accounts.id`.                                                                    |
+| `name`         | text                 | yes      |                                                                                              |
+| `iban`         | text                 | yes      |                                                                                              |
+| `bic`          | text                 |          |                                                                                              |
+| `holder`       | text                 | yes      |                                                                                              |
+| `fromProfile`  | boolean              |          | Recipients from the sender, property or lease profile need no bank imports until first used. |
+| `ledgerNumber` | text                 |          | The account number of the bank account in the landlord's bookkeeping, e.g. „1200“.           |
+| `createdAt`    | timestamp (ISO 8601) |          |                                                                                              |
 
 ### `properties`
 

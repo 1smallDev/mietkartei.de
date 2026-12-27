@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import Alert from '#lib/components/Alert.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import PasswordField from '#lib/components/PasswordField.svelte';
@@ -7,6 +7,20 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	// A second response must not replace the only copy of the recovery codes.
+	let activating = $state(false);
+	const activate: SubmitFunction = ({ cancel }) => {
+		if (activating) return cancel();
+		activating = true;
+		return async ({ update }) => {
+			try {
+				await update();
+			} finally {
+				activating = false;
+			}
+		};
+	};
 
 	function setupCode(secret: string) {
 		return qrPath(
@@ -90,7 +104,7 @@
 		<summary>Schlüssel von Hand eingeben</summary>
 		<code>{form.setup.secret}</code>
 	</details>
-	<form method="POST" action="?/enable" class="card" use:enhance>
+	<form method="POST" action="?/enable" class="card" use:enhance={activate}>
 		<input type="hidden" name="proof" value={form.setup.proof} />
 		<label
 			>Sechsstelliger Code<input
@@ -103,7 +117,7 @@
 			/></label
 		>
 		<div class="form-actions">
-			<button type="submit">Zweiten Faktor aktivieren</button>
+			<button type="submit" disabled={activating}>Zweiten Faktor aktivieren</button>
 			<a href="/einstellungen/sicherheit" data-sveltekit-reload>Abbrechen</a>
 		</div>
 	</form>

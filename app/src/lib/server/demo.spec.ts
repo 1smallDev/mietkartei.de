@@ -389,6 +389,7 @@ describe('createDemoData', () => {
 			.from(paymentReminders)
 			.where(eq(paymentReminders.accountId, 'a'));
 		expect(reminders.map((row) => row.level).sort()).toEqual([1, 2]);
+		expect(reminders.every((row) => row.paymentIban === 'DE63100500006600099110')).toBe(true);
 		// The Mahnung carries a line the landlord added on its sheet.
 		expect(reminders.find((row) => row.level === 2)?.letterText).toContain('in zwei Raten');
 		// Berlin, Potsdam and Munich apply the 15 % Kappungsgrenze.

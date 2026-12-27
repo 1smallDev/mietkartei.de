@@ -12,7 +12,7 @@ INSERT INTO bank_accounts (id, account_id, name, iban, holder, from_profile)
 SELECT lower(hex(randomblob(16))), a.id,
        coalesce(nullif(trim(a.bank_name), ''), 'Mietkonto'),
        upper(replace(a.iban, ' ', '')),
-       coalesce(nullif(trim(a.landlord_name), ''), a.name), 1
+       coalesce(trim(a.landlord_name), ''), 1
 FROM accounts a
 WHERE trim(a.iban) <> '' AND NOT EXISTS (
     SELECT 1 FROM bank_accounts b WHERE b.account_id = a.id
