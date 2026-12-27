@@ -92,6 +92,8 @@ export type Deadline = {
 	href: string;
 	/** A statement keeps its billing period when a draft or correction changes its link. */
 	statementPeriod?: string;
+	/** Links used by earlier calendars for this statement, oldest first. */
+	calendarHrefs?: string[];
 	leaseId?: string;
 	propertyId: string;
 	overdue: boolean;
@@ -391,15 +393,17 @@ export async function listDeadlines(
 						row.periodStart === period.start &&
 						row.periodEnd === period.end
 				);
+				const create = `/betriebskosten?objekt=${propertyId}&von=${period.start}&bis=${period.end}&neu`;
+				const href = draft ? `/betriebskosten/abrechnungen/${draft.id}` : create;
 				push({
 					kind: 'statement',
 					statementPeriod,
+					// 0.18.0 linked to the overview. Later builds linked straight to the form or draft.
+					calendarHrefs: ['/betriebskosten', create, ...(draft ? [href] : [])],
 					date: deadline,
 					title: `Betriebskostenabrechnung ${label}`,
 					detail: `${property?.name ?? 'Objekt'}: die Abrechnung muss den Mietern bis zum ${formatDate(deadline)} zugehen.`,
-					href: draft
-						? `/betriebskosten/abrechnungen/${draft.id}`
-						: `/betriebskosten?objekt=${propertyId}&von=${period.start}&bis=${period.end}&neu`,
+					href,
 					propertyId
 				});
 				continue;
@@ -410,22 +414,19 @@ export async function listDeadlines(
 			const results = approved.flatMap((statement) =>
 				resultRows.filter((row) => row.statementId === statement.id)
 			);
-			const delivered = new Set(results.filter((row) => row.deliveredOn).map((row) => row.leaseId));
-			const pending = new Map<string, string>();
-			for (const result of results) {
-				if (delivered.has(result.leaseId) || pending.has(result.leaseId)) continue;
-				pending.set(result.leaseId, result.statementId);
-			}
-			for (const [leaseId, statementId] of pending) {
+			for (const [leaseId, versions] of Map.groupBy(results, (row) => row.leaseId)) {
+				if (versions.some((row) => row.deliveredOn)) continue;
 				const lease = leaseById.get(leaseId);
 				if (!lease || lease.kind !== 'residential') continue;
+				const links = versions.map((row) => `/betriebskosten/abrechnungen/${row.statementId}`);
 				push({
 					kind: 'statement',
 					statementPeriod,
+					calendarHrefs: links.toReversed(),
 					date: deadline,
 					title: `Betriebskostenabrechnung ${label} zustellen`,
 					detail: `${leaseDetail(lease)}: die Abrechnung muss bis zum ${formatDate(deadline)} zugehen; trag die Zustellung ein.`,
-					href: `/betriebskosten/abrechnungen/${statementId}`,
+					href: links[0],
 					leaseId,
 					propertyId
 				});
