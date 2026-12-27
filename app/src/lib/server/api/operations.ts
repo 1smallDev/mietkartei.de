@@ -753,6 +753,7 @@ export const operations: Operation[] = [
 			return deadlines.map((deadline) => ({
 				...deadline,
 				href: undefined,
+				calendarHrefs: undefined,
 				statementPeriod: undefined,
 				legalBasis: deadlineLegalBasis[deadline.kind]
 			}));

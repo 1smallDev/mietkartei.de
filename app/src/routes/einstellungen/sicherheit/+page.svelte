@@ -39,7 +39,13 @@
 {#if form?.message}<Alert tone="danger"><p>{form.message}</p></Alert>{/if}
 {#if form?.disabled}<Alert tone="success"><p>Der zweite Faktor wurde deaktiviert.</p></Alert>{/if}
 {#if form?.codes}
-	<Alert tone="success"><p>Der zweite Faktor ist aktiv. Andere Sitzungen wurden beendet.</p></Alert>
+	<Alert tone="success"
+		><p>
+			{form.regenerated
+				? 'Neue Wiederherstellungscodes wurden erstellt. Die bisherigen Codes sind ungültig.'
+				: 'Der zweite Faktor ist aktiv. Andere Sitzungen wurden beendet.'}
+		</p></Alert
+	>
 	<h3>Wiederherstellungscodes</h3>
 	<p>
 		Speichere die Codes jetzt getrennt von deinem Telefon. Sie werden nur einmal angezeigt. Jeder
@@ -52,14 +58,60 @@
 	</ul>
 	<a href="/einstellungen/sicherheit" data-sveltekit-reload>Codes gesichert</a>
 {:else if data.enabled}
-	<p>Dein zweiter Faktor ist aktiv. Verwende für jede Anmeldung einen neuen Code.</p>
-	{#if !data.available}
+	<p>
+		Dein zweiter Faktor ist aktiv. Verwende für jede Anmeldung einen neuen Code. Noch {data.recoveryCount}
+		von 10 Wiederherstellungscodes verfügbar.
+	</p>
+	{#if !data.readable}
 		<Alert tone="warning"
 			><p>
-				Der Instanzschlüssel fehlt. Nutze einen Wiederherstellungscode oder wende dich an den
-				Betreiber dieser Instanz.
+				Der Instanzschlüssel fehlt oder wurde geändert. App-Codes funktionieren gerade nicht — nutze
+				einen Wiederherstellungscode oder wende dich an den Betreiber dieser Instanz.
 			</p></Alert
 		>
+	{/if}
+	{#if data.recoveryCount <= 2}
+		<Alert tone="warning"
+			><p>
+				{#if data.recoveryCount === 0}
+					Du hast keine Wiederherstellungscodes mehr. Erstelle jetzt neue Codes, solange du noch
+					Zugriff auf deine Authenticator-App hast.
+				{:else}
+					Du hast nur noch {data.recoveryCount === 1
+						? 'einen Wiederherstellungscode'
+						: `${data.recoveryCount} Wiederherstellungscodes`}. Bei Verlust des Geräts brauchst du
+					zwei Codes (einen zum Anmelden und einen zum Ausschalten). Erstelle rechtzeitig neue
+					Codes.
+				{/if}
+			</p></Alert
+		>
+	{/if}
+	{#if data.readable || data.recoveryCount > 0}
+		<details>
+			<summary>Neue Wiederherstellungscodes erstellen</summary>
+			<p>Deine bisherigen Wiederherstellungscodes werden ungültig.</p>
+			<form method="POST" action="?/regenerate" class="card" use:enhance={activate}>
+				<PasswordField
+					name="password"
+					label="Aktuelles Passwort"
+					autocomplete="current-password"
+					required
+				/>
+				<label
+					>App-Code oder Wiederherstellungscode
+					<input
+						name="code"
+						maxlength="40"
+						autocomplete="one-time-code"
+						spellcheck="false"
+						required
+					/>
+				</label>
+				<div class="form-actions">
+					<button type="submit" disabled={activating}>Neue Codes erstellen</button>
+				</div>
+			</form>
+		</details>
 	{/if}
 	<details>
 		<summary>Zweiten Faktor ausschalten</summary>
@@ -110,8 +162,7 @@
 			>Sechsstelliger Code<input
 				name="code"
 				inputmode="numeric"
-				pattern={'[0-9]{6}'}
-				maxlength="6"
+				maxlength="12"
 				autocomplete="one-time-code"
 				required
 			/></label

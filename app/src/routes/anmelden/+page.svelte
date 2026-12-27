@@ -8,6 +8,13 @@
 
 	let { data, form }: PageProps = $props();
 
+	const showFactor = $derived(
+		Boolean(form?.factor || (data.factor && !form?.expired && !form?.locked))
+	);
+	const restartHref = $derived(
+		`${resolve('/anmelden')}${page.url.search ? `${page.url.search}&neu=1` : '?neu=1'}`
+	);
+
 	/**
 	 * After signing in, the consent page of an app is loaded as a whole document: its answer is a
 	 * redirect to the app, which only that page's own CSP allows (see hooks.server.ts).
@@ -32,13 +39,13 @@
 	{#if page.url.searchParams.get('passwort') === 'neu'}
 		<p role="status">Das Passwort wurde geändert. Melde dich mit deinem neuen Passwort an.</p>
 	{/if}
-	{#if !form?.factor}<p class="auth-lead">Melde dich an, um deinen Bestand zu verwalten.</p>{/if}
+	{#if !showFactor}<p class="auth-lead">Melde dich an, um deinen Bestand zu verwalten.</p>{/if}
 
 	{#if data.prelaunch}<LaunchNotice />{/if}
 
 	<form method="POST" class="card" use:enhance={signIn}>
-		{#if form?.factor}
-			{#if form.wrongCode}<p class="error" role="alert">
+		{#if showFactor}
+			{#if form?.wrongCode}<p class="error" role="alert">
 					Der Code ist ungültig oder schon verwendet. Probiere einen neuen Code.
 				</p>{/if}
 			<label
@@ -57,7 +64,7 @@
 			</p>
 			<div class="form-actions">
 				<button type="submit">Anmeldung bestätigen</button>
-				<a href={resolve('/anmelden') + page.url.search} data-sveltekit-reload>Von vorn beginnen</a>
+				<a href={restartHref} data-sveltekit-reload>Von vorn beginnen</a>
 			</div>
 		{:else}
 			{#if form?.expired}
@@ -84,7 +91,7 @@
 			</div>
 		{/if}
 	</form>
-	{#if data.registration && !form?.factor}
+	{#if data.registration && !showFactor}
 		<p class="muted">Noch kein Konto? <a href={resolve('/registrieren')}>Konto erstellen</a></p>
 	{/if}
 </div>
