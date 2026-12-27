@@ -90,6 +90,8 @@ export type Deadline = {
 	title: string;
 	detail?: string;
 	href: string;
+	/** A statement keeps its billing period when a draft or correction changes its link. */
+	statementPeriod?: string;
 	leaseId?: string;
 	propertyId: string;
 	overdue: boolean;
@@ -106,7 +108,7 @@ export function occurrence(deadline: Omit<Deadline, 'overdue'>) {
 		deadline.propertyId,
 		deadline.leaseId,
 		deadline.originalDate ?? deadline.date,
-		deadline.href,
+		deadline.statementPeriod ?? deadline.href,
 		// Different claim years may fall on the same day. No other key depends on a label.
 		deadline.kind === 'co2_reimbursement' ? deadline.title : null
 	]);
@@ -375,6 +377,7 @@ export async function listDeadlines(
 		for (const period of billingPeriods(statements, ranges, today)) {
 			const deadline = statementDeadline(period.end);
 			const label = periodLabel(period.start, period.end);
+			const statementPeriod = `${period.start}/${period.end}`;
 			const approved = statements.filter(
 				(row) =>
 					row.status === 'approved' &&
@@ -390,6 +393,7 @@ export async function listDeadlines(
 				);
 				push({
 					kind: 'statement',
+					statementPeriod,
 					date: deadline,
 					title: `Betriebskostenabrechnung ${label}`,
 					detail: `${property?.name ?? 'Objekt'}: die Abrechnung muss den Mietern bis zum ${formatDate(deadline)} zugehen.`,
@@ -417,6 +421,7 @@ export async function listDeadlines(
 				if (!lease || lease.kind !== 'residential') continue;
 				push({
 					kind: 'statement',
+					statementPeriod,
 					date: deadline,
 					title: `Betriebskostenabrechnung ${label} zustellen`,
 					detail: `${leaseDetail(lease)}: die Abrechnung muss bis zum ${formatDate(deadline)} zugehen; trag die Zustellung ein.`,
