@@ -137,16 +137,15 @@
 {#if reversedOnDelivery < 0}
 	<Alert tone="success"
 		><p>
-			Das Zugangsdatum wurde berichtigt. Die Nachzahlung von {formatCents(-reversedOnDelivery)} wurde
-			wieder gebucht.
+			Das Zugangsdatum wurde berichtigt. Die Anpassung um {formatCents(-reversedOnDelivery)} wurde zurückgenommen.
 		</p></Alert
 	>
 {:else if reversedOnDelivery > 0}
 	<Alert tone="warning">
 		<p>
-			Die Abrechnung hat den Mieter erst nach Ablauf der Abrechnungsfrist erreicht; die Nachzahlung
-			ist in Höhe von {formatCents(reversedOnDelivery)} ausgeschlossen (§ 556 Abs. 3 BGB) und wurde auf
-			dem Mietkonto storniert.
+			Die Abrechnung ging nach Ablauf der Frist zu. Das Mietkonto wurde um {formatCents(
+				reversedOnDelivery
+			)} zugunsten des Mieters berichtigt (§ 556 Abs. 3 BGB).
 		</p>
 	</Alert>
 {/if}
@@ -352,6 +351,7 @@
 
 {#each result.leases as lease (lease.leaseId)}
 	{@const frozen = leaseResult(lease.leaseId)}
+	{@const effective = (lease.posted ?? lease.balance) - (frozen?.reversedOnDelivery ?? 0)}
 	{@const reliefLines = lease.lines.filter((line) => line.taxRelief)}
 	<section class="lease card" aria-label="Mietvertrag {unitNames(lease)}">
 		<h3>
@@ -465,12 +465,13 @@
 		</details>
 
 		<p class="balance">
-			<strong>{balanceLabel(lease.balance)}</strong>
-			{#if lease.balance !== 0}
-				<strong><Money cents={Math.abs(lease.balance)} /></strong>
+			<strong>{balanceLabel(effective)}</strong>
+			{#if effective !== 0}
+				<strong><Money cents={Math.abs(effective)} /></strong>
 			{/if}
 			<span class="muted small">
-				(Kosten <Money cents={lease.costsTotal} /> − geleistete Vorauszahlungen <Money
+				({#if effective !== lease.balance}Rechnerisch <Money cents={lease.balance} /> aus
+				{/if}Kosten <Money cents={lease.costsTotal} /> − geleistete Vorauszahlungen <Money
 					cents={lease.prepaymentsTotal}
 				/>)
 			</span>
@@ -480,7 +481,12 @@
 					schon als Soll auf dem Mietkonto, gebucht wird nur der Rest.
 				</span>
 			{/if}
-			{#if lease.posted === 0 && lease.balance > 0}
+			{#if frozen && frozen.reversedOnDelivery > 0}
+				<br /><span class="muted small">
+					Um <Money cents={frozen.reversedOnDelivery} /> zugunsten des Mieters berichtigt. Die Abrechnung
+					ging nach dem {formatDate(lease.deadline)} zu (§ 556 Abs. 3 BGB).
+				</span>
+			{:else if lease.posted === 0 && lease.balance > 0}
 				<br /><span class="muted small">
 					Nicht verlangt: Die Abrechnungsfrist war abgelaufen (§ 556 Abs. 3 BGB).
 				</span>
@@ -489,12 +495,6 @@
 					Verlangt: <Money cents={lease.posted} />; nach Ablauf der Abrechnungsfrist (§ 556 Abs. 3
 					BGB) bleibt es beim rechtzeitig abgerechneten Ergebnis und den nicht geleisteten
 					Vorauszahlungen.
-				</span>
-			{/if}
-			{#if frozen && frozen.reversedOnDelivery > 0}
-				<br /><span class="muted small">
-					Storniert: <Money cents={frozen.reversedOnDelivery} />, die Abrechnung hat den Mieter erst
-					nach dem {formatDate(lease.deadline)} erreicht (§ 556 Abs. 3 BGB).
 				</span>
 			{/if}
 		</p>
@@ -566,7 +566,7 @@
 					{/if}
 					{#if frozen.dueDate}
 						<span class="muted small">fällig am {formatDate(frozen.dueDate)}</span>
-					{:else if (lease.posted ?? lease.balance) - frozen.reversedOnDelivery > 0}
+					{:else if effective > 0}
 						<span class="muted small">fällig 30 Tage nach Zustellung</span>
 					{/if}
 				</span>
@@ -598,13 +598,13 @@
 									lease.deadline
 								)}.</span
 							>
-							{#if selected && (restores || (selected > lease.deadline && frozen.reversedOnDelivery === 0 && (lease.posted ?? lease.balance) > lease.unpaidPrepayments))}
+							{#if selected && (restores || (selected > lease.deadline && frozen.reversedOnDelivery === 0 && (statement.correctsId || (lease.posted ?? lease.balance) > lease.unpaidPrepayments)))}
 								{#key selected}
 									<label class="inline">
 										<input type="checkbox" name="confirmDelivery" required />
 										{restores
-											? 'Zugang geprüft. Die stornierte Nachzahlung wird wieder gebucht.'
-											: 'Zugang geprüft. Die Nachzahlung kann ganz oder teilweise entfallen.'}
+											? 'Zugang geprüft. Die Anpassung auf dem Mietkonto wird zurückgenommen.'
+											: 'Zugang geprüft. Eine Nachzahlung kann entfallen oder ein bisheriges Guthaben erhalten bleiben.'}
 									</label>
 								{/key}
 							{/if}

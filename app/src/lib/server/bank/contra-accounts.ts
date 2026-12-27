@@ -18,6 +18,7 @@ import {
 	rentCharges,
 	units
 } from '../db/schema';
+import { statementPostings } from '../../domain/statement-payouts';
 import { loadChargeLeases, rentChargeForMonth } from '../ledger';
 import { assertQuota } from '../quotas';
 
@@ -216,6 +217,9 @@ export async function planPayments(
 		selectInChunks(leaseIds, (group) =>
 			db
 				.select({
+					id: rentCharges.id,
+					referenceId: rentCharges.referenceId,
+					reversesChargeId: rentCharges.reversesChargeId,
 					leaseId: rentCharges.leaseId,
 					period: rentCharges.period,
 					amount: rentCharges.amount
@@ -231,6 +235,9 @@ export async function planPayments(
 				)
 		)
 	]);
+	const balances = statementPostings(statementRows).filter(
+		({ root, successor, amount }) => !root.reversesChargeId && !successor && amount !== 0
+	);
 	const byLease = new Map(contracts.map((contract) => [contract.id, contract]));
 	// A single import can contain several months of the same lease. Preserve input
 	// order and derive each split from the approved terms without writing future charges.
@@ -247,9 +254,9 @@ export async function planPayments(
 				monthly,
 				statementBalances: named
 					? []
-					: statementRows
+					: balances
 							.filter(
-								(row) =>
+								({ root: row }) =>
 									row.leaseId === part.leaseId &&
 									row.period >= since &&
 									row.period <= part.date.slice(0, 7)
@@ -280,6 +287,7 @@ export async function openGuthaben(
 		db
 			.select({
 				id: rentCharges.id,
+				referenceId: rentCharges.referenceId,
 				leaseId: rentCharges.leaseId,
 				amount: rentCharges.amount,
 				reversesChargeId: rentCharges.reversesChargeId
@@ -305,12 +313,8 @@ export async function openGuthaben(
 	]);
 	const paid = refunds.map((row) => `${row.leaseId}:${row.amount}`);
 	const result = new Map<string, number[]>();
-	for (const charge of charges) {
-		if (charge.reversesChargeId !== null) continue;
-		const amount = charges
-			.filter((entry) => entry.reversesChargeId === charge.id)
-			.reduce((sum, entry) => sum + entry.amount, charge.amount);
-		if (amount >= 0) continue;
+	for (const { root: charge, amount, successor } of statementPostings(charges)) {
+		if (charge.reversesChargeId !== null || successor || amount >= 0) continue;
 		const index = paid.indexOf(`${charge.leaseId}:${amount}`);
 		if (index >= 0) {
 			paid.splice(index, 1);

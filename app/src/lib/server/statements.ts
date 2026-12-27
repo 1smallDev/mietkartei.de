@@ -81,8 +81,14 @@ export type StatementRow = typeof operatingCostStatements.$inferSelect;
  * When the claim of an approved statement is due: a Nachzahlung 30 days after the statement
  * reached the tenant (not due before), a Guthaben on the date set on approval.
  */
-function claimDueDate(lease: LeaseStatement, deliveredOn: IsoDate | null): IsoDate | null {
-	if ((lease.posted ?? lease.balance) <= 0) return lease.dueDate;
+function claimDueDate(
+	lease: LeaseStatement,
+	deliveredOn: IsoDate | null,
+	claim: number
+): IsoDate | null {
+	if (claim === 0) return null;
+	if (claim < 0)
+		return lease.dueDate ?? (lease.approvedOn ? addDays(lease.approvedOn, DUE_DAYS) : null);
 	return deliveredOn ? addDays(deliveredOn, DUE_DAYS) : null;
 }
 
@@ -1058,7 +1064,7 @@ async function viewResult(
 			leaseId: entry.leaseId,
 			balance: entry.balance,
 			deliveredOn: entry.deliveredOn,
-			dueDate: claim === 0 ? null : claimDueDate(frozen, entry.deliveredOn),
+			dueDate: claimDueDate(frozen, entry.deliveredOn, claim),
 			objectionDeadline: entry.deliveredOn ? objectionDeadline(entry.deliveredOn) : null,
 			reversedOnDelivery: 0 - adjustment,
 			active: Boolean(lease) && (lease!.endDate === null || lease!.endDate >= day)
@@ -1094,7 +1100,9 @@ export async function getLeaseResult(
 		);
 	if (!row || row.status !== 'approved') return undefined;
 	const lease = JSON.parse(row.result) as LeaseStatement;
-	return row.claim === (lease.posted ?? lease.balance) ? lease : { ...lease, posted: row.claim };
+	return row.claim === (lease.posted ?? lease.balance)
+		? lease
+		: { ...lease, posted: row.claim, dueDate: claimDueDate(lease, null, row.claim) };
 }
 
 // Life cycle
@@ -1560,9 +1568,7 @@ export async function setDelivered(
 		lease.leaseKind === 'residential' &&
 		date > lease.deadline &&
 		!row.lateApprovalJustified &&
-		posting !== undefined &&
-		posting.amount > 0 &&
-		lease.balance > 0
+		posting !== undefined
 	) {
 		const correctedInTime = corrected.some(
 			(entry) => entry.deliveredOn !== null && entry.deliveredOn <= lease.deadline
@@ -1573,17 +1579,21 @@ export async function setDelivered(
 		excess = Math.max(0, posting.amount - claimedInTime);
 	}
 	const reversed = excess - previousExcess;
+	const protectedCredit = posting && posting.amount < Math.max(excess, previousExcess);
 	if (reversed !== 0 && !confirmed) {
 		return {
 			ok: false,
-			message: `Bitte bestätige das Zugangsdatum. Dadurch werden ${formatCents(Math.abs(reversed))} ${reversed > 0 ? 'storniert' : 'erneut fällig'}.`
+			message: protectedCredit
+				? `Bitte bestätige das Zugangsdatum. Das Mietkonto ändert sich um ${formatCents(Math.abs(reversed))}.`
+				: `Bitte bestätige das Zugangsdatum. Dadurch werden ${formatCents(Math.abs(reversed))} ${reversed > 0 ? 'storniert' : 'erneut fällig'}.`
 		};
 	}
 	// Keep a single due date for the claim and its delivery adjustments. Reversals
 	// of a predecessor on a correction keep that predecessor's original due date.
-	const claimDue = addDays(date, DUE_DAYS);
+	const creditDue = lease.dueDate ?? addDays(lease.approvedOn ?? date, DUE_DAYS);
+	const claimDue = posting && posting.amount < excess ? creditDue : addDays(date, DUE_DAYS);
 	const statements: Statement[] = [];
-	if (posting && posting.amount > 0) {
+	if (posting && (posting.amount > 0 || excess || previousExcess)) {
 		statements.push(
 			db
 				.update(rentCharges)
@@ -1613,8 +1623,9 @@ export async function setDelivered(
 				amount: -reversed,
 				referenceId: statementId,
 				reversesChargeId: tip.id,
-				note:
-					reversed < 0
+				note: protectedCredit
+					? `Zugang der Betriebskostenabrechnung ${label} am ${formatDate(date)}. ${reversed > 0 ? 'Das rechtzeitig abgerechnete Guthaben bleibt erhalten (§ 556 Abs. 3 BGB).' : 'Das Ergebnis der Korrektur gilt wieder.'}`
+					: reversed < 0
 						? `Berichtigung des Zugangs der Betriebskostenabrechnung ${label} auf den ${formatDate(date)}. Die Nachzahlung gilt wieder.`
 						: `Storno: Betriebskostenabrechnung ${label} erst am ${formatDate(date)} zugestellt, nach Ablauf der Abrechnungsfrist am ${formatDate(lease.deadline)}. ` +
 							(posting.amount === excess
@@ -1639,11 +1650,13 @@ export async function setDelivered(
 				(row.deliveredOn && row.deliveredOn !== date
 					? ` (berichtigt von ${formatDate(row.deliveredOn)})`
 					: '') +
-				(reversed < 0
-					? `, Nachzahlung ${formatCents(-reversed)} wiederhergestellt`
-					: reversed > 0
-						? `; Nachzahlung ${formatCents(reversed)} nach Ablauf der Abrechnungsfrist storniert`
-						: '')
+				(protectedCredit && reversed !== 0
+					? `, Guthaben um ${formatCents(Math.abs(reversed))} berichtigt`
+					: reversed < 0
+						? `, Nachzahlung ${formatCents(-reversed)} wiederhergestellt`
+						: reversed > 0
+							? `; Nachzahlung ${formatCents(reversed)} nach Ablauf der Abrechnungsfrist storniert`
+							: '')
 		)
 	]);
 	return { ok: true, reversed };

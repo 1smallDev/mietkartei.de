@@ -25,6 +25,25 @@ describe('reconcileStatementCredits', () => {
 		);
 	});
 
+	it('matches a protected credit after late delivery and ignores all superseded amounts', () => {
+		const debit = { ...credit, id: 'first', amount: 3776 };
+		const late = { ...credit, id: 'late', amount: -14343, reversesChargeId: debit.id };
+		const paid = { ...payout, amount: -10567 };
+		const settled = reconcileStatementCredits([debit, late], [paid]);
+		expect(settled.charges).toEqual([]);
+		expect(settled.payments).toEqual([]);
+		expect(settled.payouts.get(debit)).toBe(paid);
+		expect(settled.payouts.get(late)).toBe(paid);
+		const restore = { ...credit, id: 'again', amount: 14343, reversesChargeId: late.id };
+		const next = {
+			...credit,
+			id: 'next',
+			referenceId: 'successor',
+			amount: -3776,
+			reversesChargeId: debit.id
+		};
+		expect(reconcileStatementCredits([next, late, restore, debit], []).charges).toEqual([]);
+	});
 	it('matches the exact amount from approval through the due date, across years', () => {
 		for (const date of ['2026-12-03', '2026-12-19', '2027-01-02']) {
 			const payment = { ...payout, date };

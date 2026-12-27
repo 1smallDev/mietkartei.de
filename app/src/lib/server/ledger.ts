@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
 	dayOf,
@@ -811,10 +811,9 @@ export type LeaseBalance = {
 	openSinceDate: IsoDate | null;
 	/**
 	 * The newest charge due by `asOf` (no credit, no refund): its due date, amount and whether it
-	 * is a month's rent. Since payments settle the oldest charges first, a Rückstand of at least
-	 * its amount means it is not paid at all. Null when nothing was due yet.
+	 * is a month's rent, with the amount still open on that date. Null when nothing was due yet.
 	 */
-	lastDue: { date: IsoDate; amount: number; rent: boolean } | null;
+	lastDue: { date: IsoDate; amount: number; rent: boolean; open: number } | null;
 };
 
 type BalanceCharge = Pick<
@@ -834,9 +833,10 @@ function lastDueCharge(charges: readonly BalanceCharge[], asOf: IsoDate): LeaseB
 	for (const charge of charges) {
 		if (charge.amount <= 0 || !charge.dueDate || charge.dueDate > asOf) continue;
 		if (!last || charge.dueDate > last.date) {
-			last = { date: charge.dueDate, amount: charge.amount, rent: charge.kind === 'rent' };
+			last = { open: 0, date: charge.dueDate, amount: charge.amount, rent: charge.kind === 'rent' };
 		} else if (charge.dueDate === last.date) {
 			last = {
+				open: 0,
 				date: last.date,
 				amount: last.amount + charge.amount,
 				rent: last.rent && charge.kind === 'rent'
@@ -880,7 +880,13 @@ export function ledgerOpenItems(
 		}
 	}
 	const items = openItems(due, received - total, asOf);
-	return { items, lastPaymentDate, lastDue: lastDueCharge(remaining.charges, asOf) };
+	const lastDue = lastDueCharge(remaining.charges, asOf);
+	if (lastDue)
+		lastDue.open = items.reduce(
+			(sum, item) => sum + (item.dueDate === lastDue.date ? item.open : 0),
+			0
+		);
+	return { items, lastPaymentDate, lastDue };
 }
 
 /**
@@ -1018,7 +1024,8 @@ export async function lastPayment(
 	const [row] = await db
 		.select({
 			date: payments.date,
-			amount: payments.amount,
+			// The parts of one transfer share a bank id. Manual payments stay separate.
+			amount: sql<number>`sum(${payments.amount}) over (partition by coalesce(${payments.bankTransactionId}, ${payments.id}))`,
 			note: payments.note,
 			source: payments.source
 		})

@@ -145,7 +145,9 @@ describe('starting the demo', () => {
 
 	it('starts only for a visitor the bot check confirms, when it is on', async () => {
 		Object.assign(env, { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' });
-		const verify = vi.fn(async (_url: string) => Response.json({ success: false }));
+		const verify = vi.fn<(url: string) => Promise<Response>>(async () =>
+			Response.json({ success: false })
+		);
 		vi.stubGlobal('fetch', verify);
 		const start = () =>
 			outcome(() =>

@@ -67,7 +67,7 @@ export const actions: Actions = {
 			))
 		) {
 			return fail(400, {
-				form: 'rentYear',
+				form: 'rentYear' as const,
 				message: 'Bitte lade die Steuerübersicht neu und prüfe die Zahlung.'
 			});
 		}

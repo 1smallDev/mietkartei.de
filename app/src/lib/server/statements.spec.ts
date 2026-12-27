@@ -1261,6 +1261,8 @@ describe('approving a correction after the deadline', () => {
 		const id = await draft(db, propertyId);
 		await approveStatement(db, contextA, id, { lateApprovalJustified: false, note: null });
 		await setDelivered(db, contextA, id, leaseIds.ogA, '2026-06-15');
+		await setDelivered(db, contextA, id, leaseIds.eg, '2026-06-15');
+		await setDelivered(db, contextA, id, leaseIds.dg, '2026-06-15');
 
 		// The Grundsteuer correction (OG A +168,77 €) is approved on 15.12.2026, before the deadline,
 		// but reaches OG A only on 05.01.2027: the 62,78 € above the first version are reversed.
@@ -1310,6 +1312,33 @@ describe('approving a correction after the deadline', () => {
 			)
 		).toMatchObject({ reversedOnDelivery: 6278 });
 
+		// The same cap protects a timely credit, even when the new result changes sign.
+		for (const [leaseId, balance, credit] of [
+			[leaseIds.dg, -13891, -20213],
+			[leaseIds.eg, 3776, -10567]
+		] as const) {
+			const delivered = (date: string, confirmed = false) =>
+				setDelivered(db, contextA, correction.id, leaseId, date, confirmed);
+			expect(await delivered('2027-01-05')).toMatchObject({ ok: false });
+			expect(await delivered('2027-01-05', true)).toEqual({ ok: true, reversed: balance - credit });
+			const letter = (await getLeaseResult(db, 'a', correction.id, leaseId))!;
+			expect(letter).toMatchObject({ balance, posted: credit, dueDate: '2027-01-14' });
+			expect(JSON.stringify(statementLetter(letter))).toContain('bis zum 14.01.2027');
+			expect(
+				(await getStatement(db, 'a', correction.id))!.leaseResults.find(
+					(row) => row.leaseId === leaseId
+				)
+			).toMatchObject({ dueDate: '2027-01-14' });
+			const rows = await chargesOf(db, leaseId);
+			expect(rows.reduce((sum, row) => sum + row.amount, 0)).toBe(credit);
+			expect(
+				rows.filter((row) => row.referenceId === correction.id && row.dueDate === '2027-01-14')
+			).toHaveLength(2);
+			expect(await delivered('2026-12-30', true)).toEqual({ ok: true, reversed: credit - balance });
+			expect((await chargesOf(db, leaseId)).reduce((sum, row) => sum + row.amount, 0)).toBe(
+				balance
+			);
+		}
 		// A further correction takes back only what is left of that posting and posts no more.
 		const second = await createCorrection(db, contextA, correction.id);
 		if (!second.ok) throw new Error(second.message);
