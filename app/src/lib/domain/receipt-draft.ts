@@ -182,3 +182,76 @@ export function suggestedCategory(text: string) {
 	const matches = categories.filter(([, pattern]) => pattern.test(text));
 	return matches.length === 1 ? matches[0][0] : undefined;
 }
+
+export type CategoryOption = {
+	id: string;
+	allocationKeyId: string | null;
+	billingCircleId: string | null;
+	allocable: boolean;
+};
+
+export type KeyOption = { id: string; propertyId: string | null };
+export type CircleOption = { id: string; propertyId: string };
+
+function keyApplies(keys: KeyOption[], keyId: string | null | undefined, propertyId: string) {
+	if (!keyId) return false;
+	return keys.some((k) => k.id === keyId && (!k.propertyId || k.propertyId === propertyId));
+}
+
+function circleApplies(
+	circles: CircleOption[],
+	circleId: string | null | undefined,
+	propertyId: string
+) {
+	if (!circleId) return false;
+	return circles.some((c) => c.id === circleId && c.propertyId === propertyId);
+}
+
+/** Applies a category's defaults filtered to the currently selected property (like getCategoryForProperty). */
+export function applyCategorySelection(
+	fields: Fields,
+	categoryId: string,
+	options: { categories: CategoryOption[]; keys: KeyOption[]; circles: CircleOption[] }
+): Fields {
+	const next: Fields = { ...fields, categoryId };
+	const category = options.categories.find((c) => c.id === categoryId);
+	if (!category) return next;
+	if (keyApplies(options.keys, category.allocationKeyId, next.propertyId)) {
+		next.allocationKeyId = category.allocationKeyId!;
+	} else if (!keyApplies(options.keys, next.allocationKeyId, next.propertyId)) {
+		next.allocationKeyId = '';
+	}
+	next.billingCircleId = circleApplies(options.circles, category.billingCircleId, next.propertyId)
+		? category.billingCircleId!
+		: '';
+	next.allocable = category.allocable;
+	return next;
+}
+
+/** Updates propertyId, clears defaults bound to another property, and fills matching category defaults. */
+export function applyPropertySelection(
+	fields: Fields,
+	propertyId: string,
+	options: { categories: CategoryOption[]; keys: KeyOption[]; circles: CircleOption[] }
+): Fields {
+	const next: Fields = { ...fields, propertyId };
+	if (!keyApplies(options.keys, next.allocationKeyId, propertyId)) {
+		next.allocationKeyId = '';
+	}
+	if (!circleApplies(options.circles, next.billingCircleId, propertyId)) {
+		next.billingCircleId = '';
+	}
+	const category = options.categories.find((c) => c.id === next.categoryId);
+	if (category) {
+		if (!next.allocationKeyId && keyApplies(options.keys, category.allocationKeyId, propertyId)) {
+			next.allocationKeyId = category.allocationKeyId!;
+		}
+		if (
+			!next.billingCircleId &&
+			circleApplies(options.circles, category.billingCircleId, propertyId)
+		) {
+			next.billingCircleId = category.billingCircleId!;
+		}
+	}
+	return next;
+}
