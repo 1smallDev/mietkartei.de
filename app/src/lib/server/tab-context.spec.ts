@@ -9,6 +9,7 @@ import {
 	bankAccounts,
 	billingCircles,
 	co2CostSplits,
+	coOwners,
 	contraAccounts,
 	depositSettlements,
 	depositTransactions,
@@ -17,6 +18,7 @@ import {
 	insurancePolicies,
 	letterTemplates,
 	meters,
+	propertyShares,
 	units
 } from './db/schema';
 import { usesBookkeeping } from './tab-context';
@@ -36,7 +38,8 @@ it('keeps the context of each property separate, including historical records', 
 		multipleUnits: false,
 		hasCircles: false,
 		hasCostItems: false,
-		hasAssociationStatements: false
+		hasAssociationStatements: false,
+		hasShares: false
 	};
 	expect(await load(propertyId)).toMatchObject(empty);
 	await db.insert(documents).values({
@@ -69,6 +72,14 @@ it('keeps the context of each property separate, including historical records', 
 		feesDue: 54000
 	});
 	await seedCostItem(db, 'a', propertyId);
+	const [owner] = await db.insert(coOwners).values({ accountId: 'a', name: 'Anna' }).returning();
+	await db.insert(propertyShares).values({
+		...scope,
+		coOwnerId: owner.id,
+		fromYear: 2025,
+		basisPoints: 10_000,
+		position: 0
+	});
 	expect(await load(propertyId)).toMatchObject({
 		property: { id: propertyId },
 		hasCorrespondence: true,
@@ -78,7 +89,8 @@ it('keeps the context of each property separate, including historical records', 
 		multipleUnits: false,
 		hasCircles: true,
 		hasCostItems: true,
-		hasAssociationStatements: true
+		hasAssociationStatements: true,
+		hasShares: true
 	});
 	await db.insert(units).values({ ...scope, name: 'DG', kind: 'apartment' });
 	expect(await load(propertyId)).toMatchObject({ multipleUnits: true });

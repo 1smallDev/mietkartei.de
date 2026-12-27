@@ -806,6 +806,15 @@ describe('write operations', () => {
 		await expect(
 			write('assign_bank_transaction', { id: 'other', leaseId: ids.leaseId })
 		).rejects.toMatchObject({ status: 404 });
+		const unassignable = {
+			...transaction(80000, 'Erika Mustermann', 'Miete Januar 2020'),
+			bookingDate: '2019-12-30'
+		};
+		await db.insert(bankTransactions).values(unassignable);
+		await expect(
+			write('assign_bank_transaction', { id: unassignable.id, leaseId: ids.leaseId })
+		).rejects.toMatchObject({ status: 400 });
+		await db.delete(bankTransactions).where(eq(bankTransactions.id, unassignable.id));
 		const nothing = transaction(0, 'Bank', 'Abschluss');
 		await db.insert(bankTransactions).values(nothing);
 		await expect(

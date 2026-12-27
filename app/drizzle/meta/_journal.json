@@ -652,6 +652,41 @@
       "when": 1798321090683,
       "tag": "0092_tax_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "6",
+      "when": 1798321726450,
+      "tag": "0093_property_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "6",
+      "when": 1798322935857,
+      "tag": "0094_association_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "6",
+      "when": 1798323350168,
+      "tag": "0095_statement_heating",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "6",
+      "when": 1798323770758,
+      "tag": "0096_receipt_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "6",
+      "when": 1798376685609,
+      "tag": "0097_payment_periods",
+      "breakpoints": true
     }
   ]
 }
