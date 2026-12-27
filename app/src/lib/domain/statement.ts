@@ -338,6 +338,8 @@ export type SplitMethod = 'readings' | 'degree_days' | 'days';
 
 export type CostLine = {
 	itemId: string;
+	/** Original cost item when a separately distributed amount shares its receipt. */
+	receiptId?: string;
 	description: string;
 	supplier: string | null;
 	categoryName: string;
@@ -1599,7 +1601,25 @@ export function computeStatement(
 
 	let systems: HeatingResult;
 	try {
-		systems = prepareHeating(input, readHeating(input.heating ?? null));
+		const plants = readHeating(input.heating ?? null);
+		systems = prepareHeating(input, plants);
+		// The editor prefills the lots, but a draft can also be approved without opening it.
+		const missingStock = input.previous?.fuelStocks?.filter(
+			(stock) =>
+				!plants.some(
+					(plant) =>
+						plant.source === stock.source &&
+						plant.circleId === stock.circleId &&
+						plant.opening.length
+				)
+		);
+		if (missingStock?.length) {
+			warn(ctx, {
+				code: 'heating_setup',
+				blocking: false,
+				message: `Für ${missingStock.map((stock) => `„${stock.name}“`).join(', ')} gab es am Ende der letzten Abrechnung noch Brennstoff. Prüfe unter „Heizkosten“ den Anfangsbestand. Der Restbestand ist in diesem Entwurf bisher nicht berücksichtigt.`
+			});
+		}
 	} catch (error) {
 		if (!(error instanceof HeatingError)) throw error;
 		warn(ctx, { code: 'heating_setup', blocking: true, message: error.message });
@@ -2074,6 +2094,7 @@ export function computeStatement(
 			}
 			accumulator.lines.push({
 				itemId: item.id,
+				...(summary.receiptId && { receiptId: summary.receiptId }),
 				description: item.description,
 				supplier: item.supplier,
 				categoryName: category.name,

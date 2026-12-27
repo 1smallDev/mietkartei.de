@@ -472,7 +472,10 @@ test('answers unknown statements with 404 and refuses a property of another acco
 	expect(await created.text()).toContain('Dieses Objekt gibt es nicht.');
 });
 
-test('splits a combined bill in the draft and prints the frozen calculation', async ({ page }) => {
+async function combinedDraft(
+	page: Page,
+	bill: { fuel: 'district_heating' | 'other'; fuelKwh: number; amount: number }
+) {
 	const suffix = crypto.randomUUID().slice(0, 8);
 	const year = Number(berlinToday().slice(0, 4)) - 1;
 	const start = `${year}-01-01`;
@@ -502,12 +505,10 @@ test('splits a combined bill in the draft and prints the frozen calculation', as
 			propertyId,
 			categoryId,
 			allocationKeyId,
-			description: 'Wärmelieferung',
-			amount: 150000,
+			description: bill.fuel === 'other' ? 'Wärmepumpenstrom' : 'Wärmelieferung',
 			periodStart: start,
 			periodEnd: end,
-			fuel: 'district_heating',
-			fuelKwh: 15000
+			...bill
 		}
 	]);
 	const { ids } = await seedRows(page.request, 'meters', [
@@ -527,6 +528,52 @@ test('splits a combined bill in the draft and prints the frozen calculation', as
 		page.getByText(/blockiert die Freigabe.*enthält Heizung und Warmwasser/)
 	).toBeVisible();
 	await page.getByRole('link', { name: 'Heizkosten aufteilen' }).click();
+	return { id, leaseId };
+}
+
+test('keeps thermal output and electricity separate when changing a heat pump method', async ({
+	page
+}) => {
+	await combinedDraft(page, { fuel: 'other', amount: 100000, fuelKwh: 3000 });
+	const method = page.getByLabel('Wärme für Warmwasser bestimmen');
+	const thermal = page.getByLabel('Abgegebene Wärme (kWh)');
+	const electricity = page.getByLabel('Stromverbrauch der Wärmepumpe');
+	const submit = page.getByRole('button', { name: 'In den Entwurf übernehmen' });
+	await page.getByLabel('Wärmeerzeugung').selectOption('pump');
+	await thermal.fill('10000');
+	await page.getByLabel('Wärme für Warmwasser (kWh)').fill('2500');
+	await submit.click();
+	await page.getByRole('link', { name: 'Heizkosten bearbeiten' }).click();
+	await method.selectOption('volume');
+	await expect(electricity).toHaveValue('');
+	await page.getByLabel('Gemessenes Warmwasservolumen').fill('20');
+	await page.getByLabel('Mittlere Warmwassertemperatur').fill('60');
+	await page
+		.getByLabel('Begründung für die Abrechnung')
+		.fill('Messung nur mit aufwendigem Umbau möglich.');
+	await electricity.fill('3200');
+	await method.selectOption('area');
+	await expect(electricity).toHaveValue('3200');
+	await method.selectOption('meter');
+	await expect(thermal).toHaveValue('');
+	await expect(submit).toBeDisabled();
+	await method.selectOption('volume');
+	await expect(page.getByRole('region', { name: 'Vorschau' })).toContainText(
+		'750 von 3.000 kWh Strom'
+	);
+	await submit.click();
+	await approve(page);
+	await expect(page.getByRole('region', { name: 'Heizkosten' })).toContainText(
+		'Heizung 750,00 € · Warmwasser 250,00 €'
+	);
+});
+
+test('splits a combined bill in the draft and prints the frozen calculation', async ({ page }) => {
+	const { id, leaseId } = await combinedDraft(page, {
+		fuel: 'district_heating',
+		amount: 150000,
+		fuelKwh: 15000
+	});
 	const submit = page.getByRole('button', { name: 'In den Entwurf übernehmen' });
 	await page.getByLabel('Wärme für Warmwasser (kWh)').fill('16000');
 	await expect(submit).toBeDisabled();
@@ -624,4 +671,13 @@ test('values an oil tank and removes the boiler consumption from shared electric
 			.getByRole('table', { name: 'Belege' })
 			.getByRole('link', { name: 'Betriebsstrom · Stromrechnung' })
 	).toHaveAttribute('href', `/betriebskosten/belege/${electricity}`);
+	await approve(page);
+	await createDraft(page, propertyId, `${year + 1}-01-01`, `${year + 1}-12-31`);
+	await page.getByRole('link', { name: 'Heizkosten aufteilen' }).click();
+	await expect(page.getByLabel('Menge (l)', { exact: true })).toHaveValue('300');
+	await expect(page.getByLabel('Wert (€)', { exact: true })).toHaveValue('360,00');
+	await page.getByLabel('Wärmeerzeugung').selectOption('pellets');
+	await expect(page.getByLabel('Menge (kg)', { exact: true })).toHaveCount(0);
+	await page.getByLabel('Wärmeerzeugung').selectOption('oil');
+	await expect(page.getByLabel('Menge (l)', { exact: true })).toHaveValue('300');
 });

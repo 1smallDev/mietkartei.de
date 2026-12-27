@@ -785,11 +785,11 @@ async function computeDraft(
 	return input && computeStatement({ ...input, heating: row.heating }, options);
 }
 
-function carryHeating(raw: string | undefined, input: HeatingInput): HeatingSystem[] {
-	if (!raw) return [];
+function carryHeating(previous: StatementInput['previous'], input: HeatingInput): HeatingSystem[] {
+	if (!previous?.heating) return [];
 	let prior: HeatingSystem[];
 	try {
-		prior = readHeating(raw);
+		prior = readHeating(previous.heating);
 	} catch {
 		return [];
 	}
@@ -805,6 +805,12 @@ function carryHeating(raw: string | undefined, input: HeatingInput): HeatingSyst
 		const circleId = system.circleId && circleIds.has(system.circleId) ? system.circleId : '';
 		if (seenCircles.has(circleId)) continue;
 		seenCircles.add(circleId);
+		// Only consecutive periods have fuelStocks. A deleted circle must never
+		// transfer its tank to the whole property.
+		const stock = previous.fuelStocks?.find(
+			(lot) =>
+				lot.circleId === circleId && circleId === system.circleId && lot.source === system.source
+		);
 		carried.push({
 			name: system.name,
 			circleId,
@@ -819,7 +825,7 @@ function carryHeating(raw: string | undefined, input: HeatingInput): HeatingSyst
 			heatKey: heatKeyIds.has(system.heatKey) ? system.heatKey : '',
 			waterKey: waterKeyIds.has(system.waterKey) ? system.waterKey : '',
 			heatingValue: system.heatingValue,
-			opening: [],
+			opening: stock?.closing.map((lot) => ({ ...lot })) ?? [],
 			closing: '',
 			bills: []
 		});
@@ -854,7 +860,7 @@ export async function heatingDraft(db: Database, accountId: string, id: string) 
 		// A malformed restored configuration must remain replaceable.
 		systems = [];
 	}
-	const carriedSystems = systems.length ? [] : carryHeating(data.previous?.heating, input);
+	const carriedSystems = systems.length ? [] : carryHeating(data.previous, input);
 	const carriedFrom =
 		carriedSystems.length && data.previous
 			? { start: data.previous.start, end: data.previous.end }
