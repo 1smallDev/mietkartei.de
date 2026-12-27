@@ -217,7 +217,7 @@ function statementScope(lines: SourceLine[]) {
 				/\b(?:saldo|zwischensaldo|nachzahlung|nachschuss|guthaben|abrechnungsspitze)\b/i.test(
 					trimmed
 				);
-			if (headingOrBalance && heatingHeading.test(trimmed)) inHeatingAnnex = true;
+			if (headingOrBalance && isHeatingHeading(trimmed)) inHeatingAnnex = true;
 			if (/entwicklung der.*rücklage|§\s*35\s*a|haushaltsnahe dienstleistungen/i.test(text))
 				inAnnex = true;
 		}
@@ -298,8 +298,15 @@ function statementScope(lines: SourceLine[]) {
 	return { unit: units.values().next().value, problem, warnings, period };
 }
 
+const anlagePrefix = /^anlage(?:[ \t]+[\da-z]+)?(?:[ \t]*[:–-][ \t]*|[ \t]+)/i;
+const providerPrefix =
+	/^(?:techem|ista|minol|brunata|kalorimeta|kalo|metrona|noventic|bfw|ecolab)(?:[ \t]*[:–-][ \t]*|[ \t]+)/i;
 const heatingHeading =
-	/^(?:(?:anlage(?:\s+[\da-z]+)?\s*[:–-]?|(?:techem|ista|minol|brunata|kalorimeta|kalo|metrona|noventic|bfw|ecolab)\b(?:\s*[:–-])?)\s+)*(?:(?:einzel|jahres|nebenkosten|kosten)?abrechnung\s+(?:(?:für|der)\s+)?(?:heiz(?:ungs?|kosten)?(?:[- ]+und\s+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|fernwärme(?:kosten)?|wärme(?:kosten)?)|(?:heiz(?:ungs?|kosten)?(?:[- ]+und\s+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|verbrauchs|fernwärme(?:kosten)?|wärme(?:kosten|dienst)?|messdienst)abrechnung|messdienst)\b/i;
+	/^(?:(?:einzel|jahres|nebenkosten|kosten)?abrechnung[ \t]+(?:(?:für|der)[ \t]+)?(?:heiz(?:ungs?|kosten)?(?:[- ]+und[ \t]+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|fernwärme(?:kosten)?|wärme(?:kosten)?)|(?:heiz(?:ungs?|kosten)?(?:[- ]+und[ \t]+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|verbrauchs|fernwärme(?:kosten)?|wärme(?:kosten|dienst)?|messdienst)abrechnung|messdienst)\b/i;
+
+function isHeatingHeading(text: string) {
+	return heatingHeading.test(text.trim().replace(anlagePrefix, '').replace(providerPrefix, ''));
+}
 const periodPattern =
 	/\b(\d{1,2}\.\d{1,2}\.\d{2,4})\s*(?:bis|[-–—])\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\b/i;
 const yearPattern =
@@ -391,7 +398,7 @@ export function suggestAssociation(lines: SourceLine[]) {
 		const line = readLine(source, columnsPage === source.page);
 		if (!line) {
 			const header = source.text.trim().toLowerCase();
-			const isHeatingHeader = heatingHeading.test(header);
+			const isHeatingHeader = isHeatingHeading(header);
 			if (isHeatingHeader) heatingStart ??= suggestions.length;
 			if (/§\s*35\s*a|haushaltsnahe dienstleistungen|entwicklung der.*rücklage/.test(header))
 				section = 'annex';
@@ -406,7 +413,7 @@ export function suggestAssociation(lines: SourceLine[]) {
 			continue;
 		}
 		if (
-			heatingHeading.test(source.text.trim()) &&
+			isHeatingHeading(source.text) &&
 			line.kind !== 'allocableCosts' &&
 			line.kind !== 'nonAllocableCosts'
 		) {
