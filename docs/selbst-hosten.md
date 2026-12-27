@@ -132,6 +132,14 @@ Die Anwendung läuft dann unter <http://localhost:5173>.
 
 Jedes [Release](https://github.com/OliverHennhoefer/mietkartei.de/releases) enthält zusätzlich ein Quellarchiv mit Prüfsumme (`SHA256SUMS`) und einer signierten Herkunftsangabe. Die prüfst du wie beim Image mit `gh attestation verify mietkartei-0.2.0.tar.gz --owner OliverHennhoefer`.
 
+## Zwei-Faktor-Authentifizierung
+
+Damit jede Person ihren eigenen Zugang mit einer Authenticator-App schützen kann, erzeuge einmalig einen zufälligen Schlüssel mit `openssl rand -base64 48`. Hinterlege ihn als `TOTP_KEY_SECRET` in der Umgebung des Docker-Containers oder als verschlüsseltes Worker-Secret in Cloudflare. Verwende mindestens 32 Zeichen und betreibe die Anmeldung über HTTPS. Ohne den Schlüssel bleibt die bisherige Anmeldung bestehen.
+
+Sichere diesen Wert **getrennt von der Datenbank** und verwende bei Updates und nach dem Wiederherstellen der Datenbank denselben Wert. Er ist weder im SQLite-Snapshot noch im D1-Wiederherstellungspunkt enthalten. Ein anderer Wert macht vorhandene App-Schlüssel unlesbar. Ein Kontoexport enthält keine Anmeldedaten.
+
+Unter **Einstellungen → Sicherheit** gibst du dein Passwort ein, scannst den QR-Code und bestätigst mit einem sechsstelligen Code. Bewahre die zehn Wiederherstellungscodes getrennt vom Handy auf. Du siehst sie nur einmal. Jeder funktioniert einmal, auch ohne E-Mail-Versand. Beim Verlust des Geräts verwendest du einen Code zur Anmeldung und einen weiteren zum Ausschalten. Danach kannst du ein neues Gerät einrichten. Ein neues Passwort allein ersetzt den zweiten Faktor nicht.
+
 ## Bankabruf
 
 Damit mietkartei die Umsätze selbst bei deiner Bank abholt, legst du kostenlos eine eigene Anwendung bei [Enable Banking](https://enablebanking.com/cp/applications) an. Als Weiterleitungsadresse trägst du die Adresse deiner Installation mit `/bank/abruf` am Ende ein, etwa `https://mietkartei.example.de/bank/abruf` oder `https://mietkartei.dein-name.workers.dev/bank/abruf`. Mit Docker setzt du außerdem `ORIGIN` auf dieselbe Adresse. Ohne Vertrag läuft die Anwendung im eingeschränkten Modus und ruft nur Konten ab, die du im Control Panel von Enable Banking verknüpft hast. Das ist kostenlos und reicht für die eigenen Konten. Die Anwendungs-Id und den heruntergeladenen privaten Schlüssel übergibst du als `ENABLE_BANKING_APP_ID` und `ENABLE_BANKING_PRIVATE_KEY`. Haben auf deiner Installation mehrere Personen ein eigenes Konto, bekommen alle den Bankabruf. Mit `BANK_SYNC_EMAILS` beschränkst du ihn auf die Konten, deren Vermieter sich mit einer der genannten E-Mail-Adressen anmeldet.

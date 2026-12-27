@@ -258,6 +258,12 @@ export const variables = defineEnvVars({
 			"Another origin for the API of ASSISTANT_PROVIDER, e.g. a company's proxy; the screenshots point it at a fake.",
 		schema: (value) => value || ''
 	},
+	TOTP_KEY_SECRET: {
+		description:
+			'Stable random secret for authenticator keys. Preserve it separately from the database. ' +
+			'Without it new setup is unavailable and existing users need a recovery code.',
+		schema: (value) => value || ''
+	},
 	ASSISTANT_KEY_SECRET: {
 		description:
 			'Secret that encrypts the API keys accounts store for the chat assistant under Zugänge. ' +

@@ -2293,6 +2293,24 @@ export const users = sqliteTable('users', {
 });
 
 /**
+ * A confirmed authenticator belongs to the login, not its memberships. Never in account exports.
+ * Only one short-lived sign-in challenge is valid per login. Its cookie holds the random token.
+ */
+export const userFactors = sqliteTable('user_factors', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'no action' }),
+	ciphertext: text('ciphertext').notNull(),
+	recoveryHashes: text('recovery_hashes', { mode: 'json' }).$type<string[]>().notNull(),
+	lastStep: integer('last_step').notNull(),
+	challengeHash: text('challenge_hash').unique(),
+	challengeExpires: integer('challenge_expires', { mode: 'timestamp_ms' }),
+	attempts: integer('attempts').notNull().default(0),
+	windowStart: integer('window_start').notNull().default(0),
+	createdAt: createdAt()
+});
+
+/**
  * That a user works in an account, and as what. Owners manage invitations and bank accounts;
  * managers edit everything else; viewers only read (the hook refuses their writes). Today every
  * user has exactly one membership; the table lets one login reach several accounts later.

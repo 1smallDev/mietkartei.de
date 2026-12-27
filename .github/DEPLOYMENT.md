@@ -116,6 +116,12 @@ The demo's **Demo starten** button takes the same check, with its own widget and
 3. Store its secret key for the demo Worker: run `npx wrangler secret put TURNSTILE_SECRET_KEY --env demo` in `app/`, or add it under **Workers & Pages → mietkartei-demo → Settings → Variables and Secrets** as type **Secret**.
 4. After the next deploy, open `https://demo.mietkartei.de/demo` in a private window and check that the widget appears and the demo starts.
 
+### Optional two-factor authentication
+
+Provision a separate stable `TOTP_KEY_SECRET` on the production Worker to offer enrollment. Generate it once with `openssl rand -base64 48` and set it with `npx wrangler secret put TOTP_KEY_SECRET` from `app/`. Store a protected copy outside the database. Keep it across deploys and restores. Test and demo must never share the production secret.
+
+Migration 0100 adds an empty table per instance. It changes no current login. Take the normal pre-deployment D1 restore point and keep the previous Worker version. Account exports exclude authentication material. Losing the secret leaves existing factors enforced and requires recovery codes. After any database rollback, review sessions and recovery codes consumed since the restored point. A rollback to a version predating 0100 cannot enforce second factors, so take sign-in offline before such a rollback if anyone has enrolled.
+
 ### Mails (Resend)
 
 The app sends password reset links, invitations and the confirmation of a new email address through [Resend](https://resend.com). `MAIL_TRANSPORT=resend` and the sender `MAIL_FROM=noreply@mietkartei.de` are plain `vars` in `app/wrangler.jsonc`; the API key is a Worker secret. The Worker refuses `MAIL_TRANSPORT=console`, which would write the links into its logs. Until the key is set, inviting someone or changing an email address fails with an error page, and reset links are not sent: the reset form answers as always, because its answer must not tell which addresses have an account, and the Worker log names the failure.

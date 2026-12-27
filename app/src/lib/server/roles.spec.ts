@@ -21,6 +21,9 @@ describe('refusesViewer', () => {
 		expect(refusesViewer('POST', '/einstellungen/profil', 'landlord')).toBe(true);
 		expect(refusesViewer('POST', '/einstellungen/profil', 'password')).toBe(false);
 		expect(refusesViewer('POST', '/einstellungen/profil', 'profile')).toBe(false);
+		for (const action of ['setup', 'enable', 'disable']) {
+			expect(refusesViewer('POST', '/einstellungen/sicherheit', action)).toBe(false);
+		}
 		expect(refusesViewer('POST', '/einstellungen/kalender', 'create')).toBe(false);
 		expect(refusesViewer('POST', '/einstellungen/ki-assistenten', 'create')).toBe(false);
 		expect(refusesViewer('POST', '/abmelden')).toBe(false);
