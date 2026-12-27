@@ -17,6 +17,17 @@ import type { Storage } from '#lib/server/storage/index.ts';
 import { stale, type Result } from './accept.server';
 import { suggest } from './suggest.server';
 
+const supportedMediaTypes = ['application/pdf', 'image/jpeg', 'image/webp', 'image/png'] as const;
+
+function detectMediaType(declared: string, bytes: Uint8Array): string | undefined {
+	const verified = storedMimeType(declared, bytes);
+	if ((supportedMediaTypes as readonly string[]).includes(verified)) return verified;
+	for (const candidate of supportedMediaTypes) {
+		if (storedMimeType(candidate, bytes) === candidate) return candidate;
+	}
+	return undefined;
+}
+
 export async function intake(
 	db: Database,
 	ctx: AuditContext,
@@ -63,8 +74,9 @@ export async function intake(
 	const conflict = await duplicate();
 	if (conflict) return conflict;
 
-	const mimeType = existing?.contentType ?? file?.type ?? '';
-	const xml = /\.xml$/i.test(name) || ['text/xml', 'application/xml'].includes(mimeType);
+	const declaredMime = existing?.contentType ?? file?.type ?? '';
+	const xml = /\.xml$/i.test(name) || ['text/xml', 'application/xml'].includes(declaredMime);
+	let detectedMime: string | undefined;
 	let facts = readSuggestion(input.suggestion);
 	if (xml) {
 		try {
@@ -72,12 +84,11 @@ export async function intake(
 		} catch {
 			return { error: 'Die XML-Datei lässt sich nicht als UBL- oder CII-Rechnung lesen.' };
 		}
-	} else if (
-		!['application/pdf', 'image/jpeg', 'image/webp', 'image/png'].includes(
-			storedMimeType(mimeType, bytes)
-		)
-	) {
-		return { error: 'Bitte verwende PDF, JPG, PNG, WebP oder Rechnungs-XML.' };
+	} else {
+		detectedMime = detectMediaType(declaredMime, bytes);
+		if (!detectedMime) {
+			return { error: 'Bitte verwende PDF, JPG, PNG, WebP oder Rechnungs-XML.' };
+		}
 	}
 
 	const draft = await suggest(db, accountId, facts);
@@ -87,7 +98,13 @@ export async function intake(
 		if (documentId) {
 			const rows = await db
 				.update(documents)
-				.set({ contentHash: hash, receiptDraft })
+				.set({
+					contentHash: hash,
+					receiptDraft,
+					...(detectedMime && existing?.contentType !== detectedMime
+						? { mimeType: detectedMime }
+						: {})
+				})
 				.where(
 					and(
 						eq(documents.accountId, accountId),
@@ -107,7 +124,7 @@ export async function intake(
 				{
 					name,
 					bytes,
-					mimeType: xml ? 'application/xml' : mimeType,
+					mimeType: xml ? 'application/xml' : detectedMime!,
 					contentHash: hash,
 					receiptDraft
 				},
