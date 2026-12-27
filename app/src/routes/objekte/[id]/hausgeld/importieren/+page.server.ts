@@ -8,13 +8,16 @@ import {
 import { MAX_DOCUMENT_BYTES } from '#lib/server/documents.ts';
 import { ensureDefaults } from '#lib/server/operating-costs.ts';
 import { getProperty } from '#lib/server/properties.ts';
-import { auditContext, requireAccount } from '#lib/server/session.ts';
+import { auditContext, requireUser } from '#lib/server/session.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const missing = 'Diese Eigentumswohnung gibt es nicht.';
+const readOnly = 'Du hast Lesezugriff auf dieses Konto und kannst nichts ändern.';
 
 export const load: PageServerLoad = async ({ locals, parent }) => {
-	const accountId = requireAccount(locals);
+	const user = requireUser(locals);
+	if (user.role === 'viewer') error(403, readOnly);
+	const { accountId } = user;
 	const { property } = await parent();
 	if (property.kind !== 'condominium') error(404, missing);
 	await ensureDefaults(locals.db, accountId);
@@ -31,6 +34,8 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
 
 export const actions: Actions = {
 	default: async ({ request, locals, params }) => {
+		const user = requireUser(locals);
+		if (user.role === 'viewer') error(403, readOnly);
 		const context = auditContext(locals);
 		const property = await getProperty(locals.db, context.accountId, params.id);
 		if (property?.kind !== 'condominium') error(404, missing);
