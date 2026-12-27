@@ -3576,7 +3576,11 @@ export async function createDemoData(
 		chunk(rows, rowsPerStatement(table)).map((group) => db.insert(table).values(group));
 	try {
 		await runBatch(db, [
-			...insert(properties, propertyRows),
+			...insert(bankAccounts, [bankAccount, reserveAccount]),
+			...insert(
+				properties,
+				propertyRows.map((row) => ({ ...row, rentBankAccountId: bankAccount.id }))
+			),
 			...insert(contraAccounts, contraRows),
 			...insert(units, unitRows),
 			...insert(tenants, tenantRows),
@@ -3590,7 +3594,6 @@ export async function createDemoData(
 			...insert(depositSettlements, settlementRows),
 			...insert(depositTransactions, depositRows),
 			...insert(handoverProtocols, handoverRows),
-			...insert(bankAccounts, [bankAccount, reserveAccount]),
 			...insert(bankImports, importRows),
 			...insert(bankTransactions, transactionRows),
 			...insert(payments, paymentRows),

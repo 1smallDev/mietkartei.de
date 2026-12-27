@@ -56,7 +56,7 @@ export const accounts = sqliteTable(
 		street: text('street'),
 		postalCode: text('postal_code'),
 		city: text('city'),
-		/** Where tenants transfer a Nachzahlung to; printed on the statement. */
+		/** Legacy sender fields retained for older installations and letters issued before 0099. */
 		iban: text('iban'),
 		bankName: text('bank_name'),
 		/** Beraternummer and Mandantennummer for the DATEV Buchungsstapel, both optional. */
@@ -142,6 +142,10 @@ export const properties = sqliteTable(
 	{
 		id: id(),
 		accountId: accountId(),
+		/** A lease can override its property's rent account. */
+		rentBankAccountId: text('rent_bank_account_id').references(() => bankAccounts.id, {
+			onDelete: 'no action'
+		}),
 		name: text('name').notNull(),
 		street: text('street').notNull(),
 		postalCode: text('postal_code').notNull(),
@@ -183,7 +187,10 @@ export const properties = sqliteTable(
 		archivedAt: text('archived_at'),
 		createdAt: createdAt()
 	},
-	(table) => [index('properties_account_id_idx').on(table.accountId)]
+	(table) => [
+		index('properties_rent_bank_account_id_idx').on(table.rentBankAccountId),
+		index('properties_account_id_idx').on(table.accountId)
+	]
 );
 
 /** Einheit: an apartment, commercial unit or parking space within a property. */
@@ -277,6 +284,10 @@ export const leases = sqliteTable(
 	{
 		id: id(),
 		accountId: accountId(),
+		/** A lease can override its property's rent account. */
+		rentBankAccountId: text('rent_bank_account_id').references(() => bankAccounts.id, {
+			onDelete: 'no action'
+		}),
 		unitId: text('unit_id')
 			.notNull()
 			.references(() => units.id, { onDelete: 'no action' }),
@@ -326,6 +337,7 @@ export const leases = sqliteTable(
 		createdAt: createdAt()
 	},
 	(table) => [
+		index('leases_rent_bank_account_id_idx').on(table.rentBankAccountId),
 		index('leases_account_id_idx').on(table.accountId),
 		index('leases_unit_id_idx').on(table.unitId),
 		index('leases_main_tenant_id_idx').on(table.mainTenantId)
@@ -534,6 +546,8 @@ export const depositSettlements = sqliteTable(
 		remaining: integer('remaining').notNull(),
 		/** Rows of the letter's table: item and amount. */
 		items: text('items', { mode: 'json' }).notNull().$type<string[][]>(),
+		paymentIban: text('payment_iban'),
+		paymentHolder: text('payment_holder'),
 		letterText: text('letter_text').notNull(),
 		createdAt: createdAt()
 	},
@@ -783,6 +797,8 @@ export const paymentReminders = sqliteTable(
 		amount: integer('amount').notNull(),
 		/** Rows of the open items table: due date, posting, open amount. */
 		items: text('items', { mode: 'json' }).notNull().$type<string[][]>(),
+		paymentIban: text('payment_iban'),
+		paymentHolder: text('payment_holder'),
 		letterText: text('letter_text').notNull(),
 		createdAt: createdAt()
 	},
@@ -803,6 +819,8 @@ export const bankAccounts = sqliteTable(
 		iban: text('iban').notNull(),
 		bic: text('bic'),
 		holder: text('holder').notNull(),
+		/** Recipients from the sender, property or lease profile need no bank imports until first used. */
+		fromProfile: bool('from_profile', false),
 		/** The account number of the bank account in the landlord's bookkeeping, e.g. „1200“. */
 		ledgerNumber: text('ledger_number'),
 		createdAt: createdAt()

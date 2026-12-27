@@ -384,7 +384,12 @@ function exceededQuotas(tables: ExportTables): string[] {
 	const restored = new Set(restoredTables.map(getTableName));
 	return Object.values(QUOTAS)
 		.filter(({ table }) => restored.has(getTableName(table)))
-		.filter(({ table, max }) => (tables[getTableName(table)] ?? []).length > max)
+		.filter(({ table, max }) => {
+			const rows = tables[getTableName(table)] ?? [];
+			// A full account may have gained its one legacy recipient during migration 0099.
+			const legacy = table === schema.bankAccounts && rows.some((row) => row.fromProfile === true);
+			return rows.length > max + (legacy ? 1 : 0);
+		})
 		.map(({ label }) => label);
 }
 

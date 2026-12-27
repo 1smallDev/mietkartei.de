@@ -244,6 +244,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 				continue;
 			}
 			const latest = bankAccount.lastBookingDate;
+			if (bankAccount.fromProfile && !latest && !bankAccount.lastImportAt) continue;
 			if (latest && daysBetween(latest, date) <= STATEMENT_DAYS) continue;
 			reminders.push({
 				id: `bank_import:${bankAccount.id}`,
