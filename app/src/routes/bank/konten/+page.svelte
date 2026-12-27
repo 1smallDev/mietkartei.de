@@ -144,7 +144,13 @@
 													>
 												{/if}
 												<div class="sync-actions">
-													<form method="POST" action="?/sync" use:enhance>
+													<form
+														method="POST"
+														action="?/sync"
+														use:enhance={() =>
+															({ update }) =>
+																update({ refreshAll: true })}
+													>
 														<input type="hidden" name="id" value={account.id} />
 														<button type="submit" class="secondary small">Jetzt abrufen</button>
 													</form>
