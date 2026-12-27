@@ -1,18 +1,27 @@
 # mietkartei für Android
 
-Der Android-Client bietet einen Startbildschirm für die gehostete Mietkartei, die öffentliche Demo und eine selbst gehostete Instanz mit gültigem HTTPS-Zertifikat. Die App öffnet die gewählte Seite als Custom Tab, sofern der Browser ihn unterstützt. Anmeldung, Sitzungen, Dateiimporte und Downloads verarbeitet der Browser. Die Mietverwaltung, ihre Daten und Berechnungen laufen auf der gewählten Instanz. Zur Nutzung ist eine Netzwerkverbindung zur Instanz erforderlich.
+Die Android-App liefert Mietkartei als lokale Anwendung aus. Die SvelteKit-Oberfläche, die Serverfunktionen und die SQLite-Migrationen stammen aus dem Projekt im Ordner `app/`. Android startet den Server im App-Prozessverbund auf der Loopback-Schnittstelle und zeigt die Oberfläche im eigenen App-Fenster. Der lokale Server benötigt einen nur der App bekannten Zugriffsschlüssel. Datenbank, Dokumente, Sitzungen und Sicherungen bleiben im privaten App-Speicher.
 
-- **Mietkartei öffnen** startet standardmäßig die gehostete Anwendung unter `https://app.mietkartei.de`.
-- **Demo öffnen** öffnet den öffentlichen Beispielbestand.
-- **Instanz wechseln** speichert eine eigene HTTPS-Adresse lokal. **Standard verwenden** stellt die gehostete Adresse wieder her.
+## Verwendung
 
-## Android-Build
+- Beim ersten Start legst du ein lokales Konto an. Die E-Mail-Adresse dient als Anmeldename auf diesem Gerät. Die App sendet dafür keine E-Mail.
+- Objekte, Einheiten, Mietverträge, Mieter, Mietkonten, Bank-CSV, Betriebskosten, Auswertungen und Dokumente verwenden die Funktionen der selbst gehosteten Mietkartei. Dateiauswahl und Speichern verwenden den Android-Dateidialog.
+- Ein vorhandener Bestand kann über die Import- und Sicherungsfunktionen unter **Einstellungen** übernommen werden. Unter **Export** kannst du eine Sicherung außerhalb der App speichern.
+- Automatische lokale Wartung und Sicherungen laufen, solange der App-Server aktiv ist. E-Mail-Versand, Online-Bankabruf, öffentlich erreichbare Mieterportale und ähnliche Dienste benötigen eine entsprechend eingerichtete Serverumgebung. Die Android-App ist lokal und benötigt für die genannten Verwaltungsfunktionen keine gehostete Mietkartei-Instanz.
 
-Voraussetzungen sind JDK 17 oder 21, Android SDK Platform 35 und Build Tools 35.0.0. Die App unterstützt Android 9 oder neuer und verwendet keine ABI-spezifischen Bibliotheken.
+## Build
+
+Voraussetzungen sind Node.js 24, npm, Python 3.11 oder neuer, `curl`, `dpkg-deb`, `patchelf`, JDK 17 oder 21 und Android SDK 35. Die APK enthält Laufzeiten für ARM64 und x86_64. Die Mindestversion ist Android 9. Ein aktueller Android System WebView wird benötigt.
 
 ```sh
+npm --prefix app ci
+python3 android/scripts/prepare.py
 cd android
 ./gradlew :app:lintRelease :app:assembleRelease
 ```
 
-Der Gradle-Build erzeugt `app/build/outputs/apk/release/app-release-unsigned.apk`. Für die Installation muss die APK mit `zipalign` ausgerichtet und mit `apksigner` signiert werden. Für Updates derselben App muss der gleiche, getrennt vom Repository aufbewahrte Signaturschlüssel verwendet werden. Die Android-Ergänzung steht wie das Ausgangsprojekt unter AGPL-3.0.
+Der Gradle-Build erzeugt `app/build/outputs/apk/release/app-release-unsigned.apk`. Für die Installation muss die Datei mit den SDK-Werkzeugen `zipalign` und `apksigner` ausgerichtet und signiert werden. Android akzeptiert ein Update über die vorherige APK nur bei gleicher Paketkennung und gleichem Signaturschlüssel.
+
+Die gepackte Serveranwendung ist lokal mit `node android/scripts/smoke.mjs` testbar. Der Test verwendet Playwright und eine temporäre SQLite-Datenbank. Ein vorhandener Chromium kann über `CHROMIUM_EXECUTABLE` gewählt werden.
+
+Die Android-Portierung steht wie das Ausgangsprojekt unter AGPL-3.0. Die Quellen der mitgelieferten Laufzeit sind in [RUNTIME-NOTICES.md](RUNTIME-NOTICES.md) vermerkt.

@@ -6,7 +6,5 @@
     </style>
     <color name="surface">#141C18</color>
     <color name="heading">#E3F3EB</color>
-    <color name="body">#BCCFC4</color>
     <color name="action">#9AD4BE</color>
-    <color name="on_action">#152B21</color>
 </resources>

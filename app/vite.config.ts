@@ -3,6 +3,7 @@ import cloudflare from '@sveltejs/adapter-cloudflare';
 import node from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import type { Adapter } from '@sveltejs/kit';
+import { fileURLToPath } from 'node:url';
 import { copyFileSync, readFileSync, renameSync, rmSync } from 'node:fs';
 
 // The version shown at the bottom of the sidebar; set in package.json for each release.
@@ -34,6 +35,7 @@ function withScheduledJobs(adapter: Adapter): Adapter {
 
 // The same code builds for self-hosting (Node, one SQLite file) and for Cloudflare Workers (D1).
 const target = process.env.DEPLOY_TARGET || 'node';
+const android = target === 'node' && process.env.MIETKARTEI_ANDROID === '1';
 // The tests of the limits per account need them on, as on the hosted variant;
 // quotas.self-hosted.spec.ts checks an instance without. Set here, since the variables of
 // $app/env/private are read before test.env applies. Same for UPDATE_CHECK_URL, so no test hits
@@ -47,6 +49,16 @@ if (target !== 'node' && target !== 'cloudflare') {
 }
 
 export default defineConfig({
+	resolve: {
+		alias: android
+			? [
+					{
+						find: /^better-sqlite3$/,
+						replacement: fileURLToPath(new URL('src/lib/server/db/android-sqlite.ts', import.meta.url))
+					}
+				]
+			: []
+	},
 	plugins: [
 		{
 			// PDF.js imports these scan decoders by their exact filenames inside the worker.

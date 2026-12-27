@@ -1,204 +1,269 @@
 package de.mietkartei.client;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
-import android.graphics.Typeface;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.net.URI;
-import java.net.URISyntaxException;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.CompletableFuture;
 
 public final class MainActivity extends Activity {
-    private static final String DEFAULT_SERVER = "https://app.mietkartei.de";
-    private static final String DEMO = "https://demo.mietkartei.de";
-    private static final String SERVER_KEY = "server";
-    private static final String EDITING_KEY = "editing";
-    private static final String DRAFT_KEY = "draft";
-    private SharedPreferences preferences;
-    private TextView serverLabel;
-    private EditText serverInput;
+    private static final int SELECT_UPLOAD = 1;
+    private static final int SAVE_DOWNLOAD = 2;
+    private FrameLayout root;
+    private LinearLayout status;
+    private ProgressBar progress;
+    private TextView message;
+    private Button retry;
+    private WebView web;
+    private LocalRuntime.Connection connection;
+    private ValueCallback<Uri[]> fileSelection;
+    private Download pendingDownload;
+
+    private record Download(String url, String cookie) {}
 
     @Override
-    public void onCreate(Bundle savedState) {
-        super.onCreate(savedState);
-        preferences = getSharedPreferences("connection", MODE_PRIVATE);
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        makeScreen();
+        start(state == null ? null : state.getBundle("browser"));
+    }
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(getColor(R.color.surface));
-        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+    private void makeScreen() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.surface));
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                var bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            } else {
+                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            }
             return insets;
         });
-        FrameLayout frame = new FrameLayout(this);
-        scroll.addView(frame);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(24), dp(28), dp(24), dp(28));
-        FrameLayout.LayoutParams contentLayout = new FrameLayout.LayoutParams(
-                Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)),
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        frame.addView(content, contentLayout);
+        status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.VERTICAL);
+        status.setGravity(Gravity.CENTER);
+        status.setBackgroundColor(getColor(R.color.surface));
+        status.setPadding(24, 24, 24, 24);
 
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_app);
-        content.addView(icon, dp(56), dp(56));
-        TextView heading = text(34, R.color.heading);
-        heading.setText(R.string.app_name);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setAccessibilityHeading(true);
-        addRow(content, heading, 12);
-        TextView intro = text(17, R.color.body);
-        intro.setText(R.string.intro);
-        addRow(content, intro, 8);
+        progress = new ProgressBar(this);
+        status.addView(progress);
+        message = new TextView(this);
+        message.setTextColor(getColor(R.color.heading));
+        message.setTextSize(17);
+        message.setGravity(Gravity.CENTER);
+        status.addView(message);
+        retry = new Button(this);
+        retry.setText(R.string.retry);
+        retry.setOnClickListener(view -> start(null));
+        status.addView(retry);
 
-        Button open = button(R.string.open_service, true);
-        open.setOnClickListener(view -> openSite(server()));
-        addRow(content, open, 28);
-        serverLabel = text(14, R.color.body);
-        serverLabel.setText(server());
-        addRow(content, serverLabel, 4);
-        Button demo = button(R.string.demo, false);
-        demo.setOnClickListener(view -> openSite(DEMO));
-        addRow(content, demo, 16);
-        Button settings = button(R.string.settings, false);
-        settings.setOnClickListener(view -> editServer(server()));
-        addRow(content, settings, 0);
-        setContentView(scroll);
+        root.addView(status, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+    }
 
-        if (savedState != null && savedState.getBoolean(EDITING_KEY)) {
-            editServer(savedState.getString(DRAFT_KEY, server()));
+    private void start(Bundle browserState) {
+        message.setText(R.string.starting);
+        progress.setVisibility(View.VISIBLE);
+        retry.setVisibility(View.GONE);
+        status.setVisibility(View.VISIBLE);
+        LocalRuntime.connect(this).whenComplete((local, error) -> runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing()) return;
+            if (error != null) {
+                showError();
+                return;
+            }
+            connection = local;
+            CookieManager.getInstance().setCookie(local.origin(), local.cookie()
+                    + "; Path=/; HttpOnly; SameSite=Strict", saved -> {
+                if (isDestroyed() || isFinishing()) return;
+                if (Boolean.TRUE.equals(saved)) openWeb(browserState);
+                else showError();
+            });
+        }));
+    }
+
+    // The local Svelte interface needs JavaScript. External navigations never load in this WebView.
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private void openWeb(Bundle browserState) {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+        }
+        web = new WebView(this);
+        web.setBackgroundColor(Color.WHITE);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (isLocal(url)) return !connection.process().isAlive();
+                if (request.isForMainFrame() && request.hasGesture() && "https".equals(url.getScheme())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, url));
+                    } catch (ActivityNotFoundException exception) {
+                        Toast.makeText(MainActivity.this, R.string.no_browser, Toast.LENGTH_SHORT).show();
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (view == web && isLocal(Uri.parse(url)) && connection.process().isAlive()
+                        && retry.getVisibility() != View.VISIBLE) status.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (view == web && request.isForMainFrame()) showError();
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (fileSelection != null) fileSelection.onReceiveValue(null);
+                fileSelection = callback;
+                try {
+                    startActivityForResult(params.createIntent(), SELECT_UPLOAD);
+                } catch (ActivityNotFoundException exception) {
+                    fileSelection.onReceiveValue(null);
+                    fileSelection = null;
+                }
+                return true;
+            }
+        });
+        web.setDownloadListener((url, agent, disposition, mime, size) -> {
+            if (isLocal(Uri.parse(url))) chooseDownload(url, disposition, mime);
+        });
+        root.addView(web, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (browserState == null || web.restoreState(browserState) == null) {
+            web.loadUrl(connection.origin());
+        }
+    }
+
+    private boolean isLocal(Uri uri) {
+        return connection != null && connection.origin().equals(uri.getScheme() + "://" + uri.getAuthority());
+    }
+
+    private void showError() {
+        message.setText(R.string.start_error);
+        progress.setVisibility(View.GONE);
+        retry.setVisibility(View.VISIBLE);
+        status.setVisibility(View.VISIBLE);
+        if (web != null) web.setVisibility(View.GONE);
+    }
+
+    private void chooseDownload(String url, String disposition, String mime) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime)
+                .putExtra(Intent.EXTRA_TITLE, URLUtil.guessFileName(url, disposition, mime));
+        pendingDownload = new Download(url, CookieManager.getInstance().getCookie(url));
+        try {
+            startActivityForResult(intent, SAVE_DOWNLOAD);
+        } catch (ActivityNotFoundException exception) {
+            pendingDownload = null;
+            Toast.makeText(this, R.string.download_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SELECT_UPLOAD && fileSelection != null) {
+            fileSelection.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileSelection = null;
+        } else if (requestCode == SAVE_DOWNLOAD) {
+            Download download = pendingDownload;
+            pendingDownload = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && download != null) {
+                Uri target = data.getData();
+                CompletableFuture.runAsync(() -> saveDownload(download, target));
+            }
+        }
+    }
+
+    private void saveDownload(Download download, Uri target) {
+        HttpURLConnection request = null;
+        try {
+            request = (HttpURLConnection) new URL(download.url()).openConnection();
+            request.setInstanceFollowRedirects(false);
+            request.setConnectTimeout(5000);
+            request.setReadTimeout(30000);
+            if (download.cookie() != null) request.setRequestProperty("Cookie", download.cookie());
+            if (request.getResponseCode() != 200) throw new IOException("Download failed");
+            try (var source = request.getInputStream();
+                 var destination = getContentResolver().openOutputStream(target)) {
+                if (destination == null) throw new IOException("Could not open document");
+                byte[] buffer = new byte[32768];
+                int count;
+                while ((count = source.read(buffer)) != -1) destination.write(buffer, 0, count);
+            }
+            runOnUiThread(() -> Toast.makeText(this, R.string.download_saved, Toast.LENGTH_SHORT).show());
+        } catch (IOException exception) {
+            runOnUiThread(() -> Toast.makeText(this, R.string.download_error, Toast.LENGTH_LONG).show());
+        } finally {
+            if (request != null) request.disconnect();
         }
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        if (serverInput != null) {
-            state.putBoolean(EDITING_KEY, true);
-            state.putString(DRAFT_KEY, serverInput.getText().toString());
+        if (web != null) {
+            Bundle browser = new Bundle();
+            web.saveState(browser);
+            state.putBundle("browser", browser);
         }
     }
 
-    private String server() {
-        return preferences.getString(SERVER_KEY, DEFAULT_SERVER);
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
 
-    private void editServer(String address) {
-        EditText input = new EditText(this);
-        serverInput = input;
-        input.setSingleLine();
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint(R.string.server_address);
-        input.setContentDescription(getString(R.string.server_address));
-        input.setText(address);
-        input.setSelection(input.length());
-        FrameLayout field = new FrameLayout(this);
-        field.setPadding(dp(24), 0, dp(24), 0);
-        field.addView(input, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.settings)
-                .setView(field)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.reset, (ignored, which) -> setServer(DEFAULT_SERVER))
-                .setPositiveButton(R.string.save, null)
-                .create();
-        dialog.setOnDismissListener(ignored -> serverInput = null);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            String validated = validateServer(input.getText().toString());
-            if (validated == null) {
-                input.setError(getString(R.string.invalid_address));
-                return;
-            }
-            setServer(validated);
-            dialog.dismiss();
-        });
-    }
-
-    private void setServer(String address) {
-        preferences.edit().putString(SERVER_KEY, address).apply();
-        serverLabel.setText(address);
-    }
-
-    static String validateServer(String address) {
-        try {
-            URI uri = new URI(address.trim());
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                    || uri.getRawUserInfo() != null || uri.getRawAuthority().endsWith(":")
-                    || uri.getRawQuery() != null
-                    || uri.getRawFragment() != null || uri.getPort() > 65535
-                    || uri.getPort() == 0) {
-                return null;
-            }
-            return "https" + uri.toASCIIString().substring(uri.getScheme().length());
-        } catch (URISyntaxException exception) {
-            return null;
+    @Override
+    protected void onDestroy() {
+        if (fileSelection != null) fileSelection.onReceiveValue(null);
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
         }
-    }
-
-    private void openSite(String address) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(address));
-        intent.addCategory(Intent.CATEGORY_BROWSABLE);
-        // Supported browsers open a Custom Tab. Other browsers can handle the same HTTPS intent.
-        Bundle extras = new Bundle();
-        extras.putBinder("android.support.customtabs.extra.SESSION", null);
-        intent.putExtras(extras);
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException exception) {
-            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private TextView text(int size, int color) {
-        TextView view = new TextView(this);
-        view.setTextSize(size);
-        view.setTextColor(getColor(color));
-        return view;
-    }
-
-    private Button button(int label, boolean primary) {
-        Button button = new Button(this, null, primary
-                ? android.R.attr.buttonStyle : android.R.attr.borderlessButtonStyle);
-        button.setText(label);
-        button.setTextSize(16);
-        button.setAllCaps(false);
-        button.setMinHeight(dp(52));
-        button.setTextColor(getColor(primary ? R.color.on_action : R.color.action));
-        if (primary) {
-            button.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.action)));
-        }
-        return button;
-    }
-
-    private void addRow(LinearLayout parent, View child, int topMargin) {
-        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        layout.topMargin = dp(topMargin);
-        parent.addView(child, layout);
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        super.onDestroy();
     }
 }

@@ -8,7 +8,5 @@
     </style>
     <color name="surface">#F7F9F6</color>
     <color name="heading">#17251E</color>
-    <color name="body">#44574E</color>
     <color name="action">#205747</color>
-    <color name="on_action">#FFFFFF</color>
 </resources>
