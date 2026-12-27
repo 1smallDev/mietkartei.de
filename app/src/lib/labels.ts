@@ -357,6 +357,7 @@ export const auditEntityLabels: Record<string, string> = {
 	association_statement: 'Hausgeldabrechnung',
 	tax_year: 'Steuerjahr',
 	tax_self_use: 'Eigennutzung',
+	co_owner: 'Eigentümerprofil',
 	calendar_feed: 'Kalender-Link',
 	notification_channel: 'Benachrichtigung',
 	meter_reading: 'Zählerstand',

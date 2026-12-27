@@ -27,11 +27,10 @@
 	);
 	type Statement = PageProps['data']['groups'][number]['statements'][number];
 	// The last three years stay in view; older statements fold away under the table.
-	const recentFrom = $derived(`${Number(data.defaults.periodEnd.slice(0, 4)) - 2}-01-01`);
 	const recent = (statements: Statement[]) =>
-		statements.filter((statement) => statement.periodEnd >= recentFrom);
+		statements.filter((statement) => statement.periodEnd >= data.recentFrom);
 	const older = (statements: Statement[]) =>
-		statements.filter((statement) => statement.periodEnd < recentFrom);
+		statements.filter((statement) => statement.periodEnd < data.recentFrom);
 	// The version matters only once a statement was corrected.
 	const corrected = (statements: Statement[]) =>
 		statements.some((statement) => statement.version > 1);
@@ -68,8 +67,10 @@
 					{deadline.overdue ? 'war fällig bis' : 'fällig bis'}
 					{formatDate(deadline.date)}
 					·
-					<a href="?objekt={deadline.propertyId}&neu" data-sveltekit-reset="false"
-						>Entwurf erstellen</a
+					<a href={deadline.href} data-sveltekit-reset="false"
+						>{deadline.href.startsWith('/betriebskosten/abrechnungen/')
+							? 'Entwurf öffnen'
+							: 'Entwurf erstellen'}</a
 					>
 				</li>
 			{/each}
@@ -138,7 +139,7 @@
 {/snippet}
 
 {#if creating}
-	{#if withCostItems.length === 0 || (linked && !linked.hasCostItems)}
+	{#if withCostItems.length === 0 || (data.defaults.propertyId !== undefined && !linked?.hasCostItems)}
 		<FormDialog title="Neue Abrechnung" close="/betriebskosten">
 			<p class="form-wide">
 				Eine Abrechnung braucht Belege eines Objekts. Erfasse zuerst die Kosten des Jahres.
@@ -146,7 +147,7 @@
 			<p class="form-wide">
 				<CreateButton
 					href={linked
-						? `/betriebskosten/belege/neu?property=${linked.id}&year=${data.defaults.periodStart.slice(0, 4)}`
+						? `/betriebskosten/belege/neu?property=${linked.id}&from=${data.defaults.periodStart}&to=${data.defaults.periodEnd}`
 						: '/betriebskosten/belege/neu'}
 					label="Beleg erfassen"
 				/>

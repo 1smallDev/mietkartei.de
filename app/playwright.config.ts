@@ -33,6 +33,8 @@ const commands = {
 		'rm -rf .e2e',
 		'node scripts/map-fixture.js .e2e/map.pmtiles',
 		'npm run build:cloudflare',
+		// Wrangler validates module source maps during deployment, even when dev starts fine.
+		'wrangler deploy --dry-run --config .svelte-kit/cloudflare/worker/wrangler.json',
 		'wrangler d1 migrations apply DB --local --persist-to .e2e/wrangler',
 		'wrangler r2 object put mietkartei-map/map/fixture.pmtiles --file .e2e/map.pmtiles --local --persist-to .e2e/wrangler',
 		'wrangler r2 object put mietkartei-map/map/manifest.json --file .e2e/map.pmtiles.manifest.json --local --persist-to .e2e/wrangler',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConfirmButton from '#lib/components/ConfirmButton.svelte';
 	import CreateButton from '#lib/components/CreateButton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -36,6 +37,9 @@
 		text="Lege zuerst ein Objekt an und dann seine Einheiten; Mietverträge kommen danach."
 	>
 		<CreateButton href="/objekte/neu" label="Erstes Objekt anlegen" />
+		{#if data.role !== 'viewer'}
+			<a class="button secondary" href="/objekte/uebernehmen">Bestand aus Dokumenten übernehmen</a>
+		{/if}
 		<a class="button secondary" href="/einstellungen/datenuebernahme"
 			>Daten aus einer anderen Software importieren</a
 		>
@@ -136,6 +140,29 @@
 			</ul>
 		</details>
 	{/if}
+{/if}
+
+{#if data.unusedProfiles.length}
+	<details class="archive">
+		<summary>Eigentümerprofile ohne Objekt ({data.unusedProfiles.length})</summary>
+		<p>
+			Diese Profile sind in keinem Jahr einem Objekt zugeordnet. Du kannst sie wiederverwenden oder
+			mit ihren Bank- und Steuerdaten löschen.
+		</p>
+		{#each data.unusedProfiles as profile (profile.id)}
+			<div class="form-actions">
+				{profile.name}
+				<ConfirmButton
+					action="?/deleteProfile"
+					label="Profil löschen"
+					message="Profil „{profile.name}“ mit allen Bank- und Steuerdaten unwiderruflich löschen?"
+					small
+				>
+					<input type="hidden" name="id" value={profile.id} />
+				</ConfirmButton>
+			</div>
+		{/each}
+	</details>
 {/if}
 
 <style>

@@ -106,6 +106,13 @@ export function integrityChecks(): IntegrityCheck[] {
 				or exists (select 1 from other_bookings where bank_transaction_id = t.id)
 			)`
 	});
+	checks.push({
+		problem: 'property shares that do not form a complete ownership distribution',
+		query: sql`select count(*) as value from (
+			select property_id, from_year from property_shares group by property_id, from_year
+			having min(basis_points) <= 0 or sum(basis_points) <> 10000
+		)`
+	});
 	// The log keeps who made a change after the user is gone, so every entry of a user names them.
 	checks.push({
 		problem: 'log entries of a user do not keep the user’s name',
@@ -210,6 +217,32 @@ const sameProperty: [string, string][] = [
 		'documents name a cost item of another property',
 		`select count(*) as value from documents d join cost_items i on i.id = d.cost_item_id
 		where d.property_id is not null and d.property_id <> i.property_id`
+	],
+	[
+		'association statements link a document of another property',
+		`select count(*) as value from association_statements s join documents d on d.id = s.document_id
+		where d.property_id is null or d.property_id <> s.property_id`
+	],
+	[
+		'association statement lines link a cost item of another property',
+		`select count(*) as value from association_statement_lines l
+		join association_statements s on s.id = l.statement_id
+		join cost_items i on i.id = l.cost_item_id
+		where s.property_id <> i.property_id`
+	],
+	[
+		'receipt drafts are linked to another record',
+		`select count(*) as value from documents
+		where receipt_draft is not null and (
+			property_id is not null or unit_id is not null or lease_id is not null
+			or tenant_id is not null or cost_item_id is not null or expense_id is not null
+			or task_id is not null or handover_id is not null or equipment_id is not null
+		)`
+	],
+	[
+		'documents keep an invoice key without a cost item',
+		`select count(*) as value from documents
+		where invoice_key is not null and cost_item_id is null`
 	],
 	[
 		'statement results name a lease without a unit in the statement’s property',

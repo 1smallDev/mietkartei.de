@@ -500,6 +500,8 @@ Zahlung: money received for a lease. Positive = received, negative = refunded. O
 | Field               | Type                        | Required | Description                                                                                                                                           |
 | ------------------- | --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                | text                        |          |                                                                                                                                                       |
+| `rentPeriod`        | text                        |          | The month expressly designated for a rent payment. Null leaves it to FIFO.                                                                            |
+| `taxRentYear`       | integer                     |          | Optional confirmed tax year of an early recurring January rent (§ 11 EStG).                                                                           |
 | `accountId`         | text                        | yes      | References `accounts.id`.                                                                                                                             |
 | `leaseId`           | text                        | yes      | References `leases.id`.                                                                                                                               |
 | `date`              | text                        | yes      |                                                                                                                                                       |
@@ -854,6 +856,7 @@ Betriebskostenabrechnung for a property and period. Drafts are recomputed on eve
 | `version`               | integer              |          |                                                                                                                         |
 | `status`                | `draft`, `approved`  |          |                                                                                                                         |
 | `correctsId`            | text                 |          | The approved version this one corrects; approved versions are never deleted. References `operating_cost_statements.id`. |
+| `heating`               | text                 |          | JSON of heating systems, cost item references and meter or stock inputs.                                                |
 | `result`                | text                 |          | JSON of the computed StatementResult (property level), frozen on approval; null for a draft.                            |
 | `lateApprovalJustified` | boolean              |          | Approval after the 12-month deadline with "Verspätung nicht zu vertreten" (§ 556 Abs. 3).                               |
 | `approvedAt`            | timestamp (ISO 8601) |          |                                                                                                                         |
@@ -922,6 +925,10 @@ An uploaded file, stored via the storage adapter under `<accountId>/<id>`.
 | `equipmentId`      | text                 |          | The equipment a maintenance contract belongs to. References `equipment.id`.                    |
 | `uploadedBy`       | text                 |          | References `users.id`.                                                                         |
 | `sharedWithTenant` | boolean              |          | Shown to the tenants of its lease in the Mieterportal.                                         |
+| `contentHash`      | text                 |          | SHA-256 of an invoice uploaded via the receipt inbox, for duplicate detection.                 |
+| `receiptDraft`     | text                 |          | JSON draft while an invoice waits in the receipt inbox for review.                             |
+| `invoiceNumber`    | text                 |          | Supplier invoice number recorded when accepting a receipt draft.                               |
+| `invoiceKey`       | text                 |          | Normalized [supplier, invoiceNumber] key while linked to a cost item.                          |
 | `createdAt`        | timestamp (ISO 8601) |          |                                                                                                |
 
 ### `tenant_meter_reports`
@@ -978,6 +985,7 @@ Hausgeldabrechnung of an Eigentumswohnung for one Wirtschaftsjahr, as the Verwal
 | --------------------- | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                  | text                 |          |                                                                                                                                                                            |
 | `accountId`           | text                 | yes      | References `accounts.id`.                                                                                                                                                  |
+| `documentId`          | text                 |          | Original PDF of an import, filed once on the property. References `documents.id`.                                                                                          |
 | `propertyId`          | text                 | yes      | References `properties.id`.                                                                                                                                                |
 | `periodStart`         | text                 | yes      |                                                                                                                                                                            |
 | `periodEnd`           | text                 | yes      |                                                                                                                                                                            |
@@ -992,6 +1000,22 @@ Hausgeldabrechnung of an Eigentumswohnung for one Wirtschaftsjahr, as the Verwal
 | `statedBalance`       | integer              |          | The Abrechnungsspitze the Verwalter printed; positive = Nachzahlung, negative = Guthaben.                                                                                  |
 | `note`                | text                 |          |                                                                                                                                                                            |
 | `createdAt`           | timestamp (ISO 8601) |          |                                                                                                                                                                            |
+
+### `association_statement_lines`
+
+The figures confirmed at import. Later edits of the statement or a Beleg leave this record intact.
+
+| Field         | Type                                                                                                                                                                         | Required | Description                                                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------- |
+| `id`          | text                                                                                                                                                                         |          |                                                                                             |
+| `accountId`   | text                                                                                                                                                                         | yes      | References `accounts.id`.                                                                   |
+| `statementId` | text                                                                                                                                                                         | yes      | References `association_statements.id`.                                                     |
+| `costItemId`  | text                                                                                                                                                                         |          | The Beleg created or matched during import, while still linked. References `cost_items.id`. |
+| `position`    | integer                                                                                                                                                                      | yes      | Zero-based order of the accepted lines.                                                     |
+| `page`        | integer                                                                                                                                                                      |          | One-based page of the original PDF, null for a line added by hand.                          |
+| `description` | text                                                                                                                                                                         | yes      |                                                                                             |
+| `kind`        | `allocableCosts`, `nonAllocableCosts`, `reserveContribution`, `reserveWithdrawal`, `feesDue`, `statedBalance`, `checkAllocable`, `checkNonAllocable`, `checkTotal`, `ignore` | yes      |                                                                                             |
+| `amount`      | integer                                                                                                                                                                      | yes      | The unit's share in cents. A negative statedBalance is a Guthaben.                          |
 
 ### `tax_self_use`
 
@@ -1019,6 +1043,36 @@ What the tax overview of a property needs per calendar year beyond the bookings.
 | `loanInterest` | integer              |          | Schuldzinsen of the year in cents; null = not entered.                         |
 | `rentalShare`  | number               |          | Override for shared costs, in percent. Null uses area and days of private use. |
 | `createdAt`    | timestamp (ISO 8601) |          |                                                                                |
+
+### `co_owners`
+
+An owner of real estate. This profile confers no access to the account.
+
+| Field                | Type                 | Required | Description               |
+| -------------------- | -------------------- | -------- | ------------------------- |
+| `id`                 | text                 |          |                           |
+| `accountId`          | text                 | yes      | References `accounts.id`. |
+| `name`               | text                 | yes      |                           |
+| `iban`               | text                 |          |                           |
+| `taxNumber`          | text                 |          |                           |
+| `datevAdvisorNumber` | text                 |          |                           |
+| `datevClientNumber`  | text                 |          |                           |
+| `createdAt`          | timestamp (ISO 8601) |          |                           |
+
+### `property_shares`
+
+The shares of a property from one calendar year until the next change, independent of WEG shares.
+
+| Field         | Type                 | Required | Description                                                                |
+| ------------- | -------------------- | -------- | -------------------------------------------------------------------------- |
+| `id`          | text                 |          |                                                                            |
+| `accountId`   | text                 | yes      | References `accounts.id`.                                                  |
+| `propertyId`  | text                 | yes      | References `properties.id`.                                                |
+| `coOwnerId`   | text                 | yes      | References `co_owners.id`.                                                 |
+| `fromYear`    | integer              | yes      |                                                                            |
+| `basisPoints` | integer              | yes      | Hundredths of a percent. A property's shares at each change sum to 10,000. |
+| `position`    | integer              | yes      | Stable order for distributing leftover cents.                              |
+| `createdAt`   | timestamp (ISO 8601) |          |                                                                            |
 
 ### `appointments`
 
