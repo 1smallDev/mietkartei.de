@@ -319,16 +319,18 @@
 		onclick={(event) => settingsLink(event, '/einstellungen/profil', false)}
 		><Icon name="settings" />Einstellungen</a
 	>
-	<a
-		href="https://docs.mietkartei.de/"
-		target="_blank"
-		rel="noreferrer"
-		aria-label="Hilfe und Dokumentation (neuer Tab)"
-		onclick={() => (accountOpen = false)}><Icon name="help" />Hilfe</a
-	>
-	<form method="POST" action={resolve('/abmelden')}>
-		<button type="submit"><Icon name="logout" />Abmelden</button>
-	</form>
+	{#if !__ANDROID_LOCAL__}
+		<a
+			href="https://docs.mietkartei.de/"
+			target="_blank"
+			rel="noreferrer"
+			aria-label="Hilfe und Dokumentation (neuer Tab)"
+			onclick={() => (accountOpen = false)}><Icon name="help" />Hilfe</a
+		>
+		<form method="POST" action={resolve('/abmelden')}>
+			<button type="submit"><Icon name="logout" />Abmelden</button>
+		</form>
+	{/if}
 {/snippet}
 
 <div class="app-shell" class:authenticated={!!data.email}>
@@ -391,10 +393,10 @@
 						>
 							<span class="avatar" aria-hidden="true">{initials}</span>
 							<span class="account-user">
-								<span class="sr-only">Konto:</span>
+								<span class="sr-only">{__ANDROID_LOCAL__ ? 'Bestand:' : 'Konto:'}</span>
 								<span class="account-name" title={data.name ?? undefined}
-									>{data.name ?? 'Dein Konto'}</span
-								><span class="account-email" title={data.email}>{data.email}</span>
+									>{__ANDROID_LOCAL__ ? 'Lokaler Bestand' : (data.name ?? 'Dein Konto')}</span
+								><span class="account-email" title={__ANDROID_LOCAL__ ? undefined : data.email}>{__ANDROID_LOCAL__ ? 'Auf diesem Gerät' : data.email}</span>
 							</span>
 							<span class="account-switch"><Icon name="chevrons" size={14} /></span>
 						</button>

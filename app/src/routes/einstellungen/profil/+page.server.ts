@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { ORIGIN } from '$app/env/private';
 import {
 	parseLandlord,
@@ -39,6 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	profile: async ({ request, locals, url }) => {
+		if (__ANDROID_LOCAL__) error(404, 'Nicht gefunden');
 		const user = requireUser(locals);
 		const result = parseProfile(await request.formData(), user.email);
 		if (!result.ok) {
@@ -94,6 +95,7 @@ export const actions: Actions = {
 	},
 
 	password: async (event) => {
+		if (__ANDROID_LOCAL__) error(404, 'Nicht gefunden');
 		const { request, locals } = event;
 		requireUser(locals);
 		const result = parsePasswordChange(await request.formData());

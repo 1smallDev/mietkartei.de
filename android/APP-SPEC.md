@@ -4,7 +4,7 @@ Die AGPL-3.0-Referenz ist der SvelteKit-Quellcode im Repository. Die Portierung 
 
 | Ablauf | Akzeptanzkriterium |
 |---|---|
-| Erster Start und Anmeldung | Die APK startet bei deaktivierter Datenverbindung, ermöglicht ein lokales Konto und weist Anfragen anderer Apps an die Loopback-Instanz ab. |
+| Erster Start und Update | Die APK öffnet bei deaktivierter Datenverbindung direkt den lokalen Bestand und übernimmt vorhandene Android-Daten. Anfragen ohne den Gerätezugriffsschlüssel werden abgewiesen. |
 | Bestand und Mietkonto | Ein Objekt, eine Einheit, ein Mieter und ein Mietvertrag lassen sich anlegen. Berechnete Beträge entsprechen der Webapp und bleiben nach einem Neustart abrufbar. |
 | Betriebskosten, Bank und Dokumente | Die SvelteKit-Seiten verarbeiten bestehende Formulare und lokale Daten. Unterstützte Dateiimporte und -downloads öffnen den Android-Dateidialog. |
 | Sicherung und Updates | Export ist lokal möglich. Das App-Update behält das Datenverzeichnis und wendet die vorhandenen SQLite-Migrationen an. |

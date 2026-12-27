@@ -1,4 +1,4 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import {
 	confirmPasswordError,
 	parseDeleteAccount,
@@ -62,6 +62,7 @@ export const actions: Actions = {
 	},
 	// Managers and viewers end their own access.
 	leave: async (event) => {
+		if (__ANDROID_LOCAL__) error(404, 'Nicht gefunden');
 		const { request, locals } = event;
 		requireUser(locals);
 		const refused = await refusePassword(locals, await request.formData());
@@ -78,6 +79,7 @@ export const actions: Actions = {
 	// word and the password again are the confirmation; errors carry their own keys, because the
 	// deletion form on the same page has a password field too.
 	reset: async ({ request, locals }) => {
+		if (__ANDROID_LOCAL__) error(404, 'Nicht gefunden');
 		requireOwner(locals);
 		const result = parseResetAccount(await request.formData());
 		if (!result.ok) return fail(400, { resetErrors: result.errors });
@@ -102,6 +104,7 @@ export const actions: Actions = {
 		redirect(303, '/');
 	},
 	delete: async (event) => {
+		if (__ANDROID_LOCAL__) error(404, 'Nicht gefunden');
 		const { request, locals } = event;
 		const user = requireOwner(locals);
 		const refused = await refusePassword(locals, await request.formData());

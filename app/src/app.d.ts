@@ -7,6 +7,7 @@ import type { Theme } from '#lib/server/db/schema.ts';
 declare global {
 	/** Set by vite.config.ts from the DEPLOY_TARGET environment variable. */
 	const __DEPLOY_TARGET__: 'node' | 'cloudflare';
+	const __ANDROID_LOCAL__: boolean;
 	/** Set by vite.config.ts from the version in package.json. */
 	const __APP_VERSION__: string;
 

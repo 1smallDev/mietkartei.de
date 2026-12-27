@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { chromium, expect } from '../../app/node_modules/@playwright/test/index.mjs';
 
 const stage = new URL('../app/build/offline/server/', import.meta.url);
+const legacyStage = process.env.MIETKARTEI_LEGACY_STAGE;
 const data = await mkdtemp(join(tmpdir(), 'mietkartei-offline-'));
 const reservation = createServer().listen(0, '127.0.0.1');
 await once(reservation, 'listening');
@@ -20,9 +21,9 @@ const cookie = `mietkartei_device=${token}`;
 let server;
 let browser;
 
-async function start() {
+async function start(serverStage = stage) {
 	server = spawn(process.execPath, ['standalone.mjs'], {
-		cwd: stage,
+		cwd: serverStage,
 		env: { ...process.env, PORT: String(port), MIETKARTEI_DEVICE_TOKEN: token,
 			DATABASE_PATH: join(data, 'mietkartei.db'), DATA_DIR: join(data, 'documents') },
 		stdio: ['pipe', 'ignore', 'inherit']
@@ -47,7 +48,7 @@ async function stop() {
 }
 
 try {
-	await start();
+	await start(legacyStage ?? stage);
 	assert.equal((await fetch(origin + '/objekte')).status, 403);
 	browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
 	const context = await browser.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'block' });
@@ -57,12 +58,22 @@ try {
 		httpOnly: true, sameSite: 'Strict' }]);
 	const page = await context.newPage();
 
-	await page.goto(origin);
-	await expect(page).toHaveURL(/\/registrieren$/);
-	await page.getByLabel('E-Mail-Adresse').fill('offline@example.org');
-	await page.getByLabel('Passwort').fill('Beispielpasswort-für-lokalen-Test');
-	await page.getByRole('button', { name: 'Konto anlegen' }).click();
+	if (legacyStage) {
+		await page.goto(origin);
+		await expect(page).toHaveURL(/\/registrieren$/);
+		await page.getByLabel('E-Mail-Adresse').fill('offline@example.org');
+		await page.getByLabel('Passwort').fill('Beispielpasswort-für-lokalen-Test');
+		await page.getByRole('button', { name: 'Konto anlegen' }).click();
+	} else {
+		const initial = await Promise.all([
+			context.request.get(origin + '/objekte'),
+			context.request.get(origin + '/mieter')
+		]);
+		for (const result of initial) assert.equal(result.status(), 200);
+		await page.goto(origin + '/anmelden');
+	}
 	await expect(page).toHaveURL(/\/aufgaben$/);
+	await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
 
 	await page.goto(origin + '/objekte/neu');
 	await page.getByLabel('Bezeichnung').fill('Offline-Testhaus');
@@ -121,6 +132,7 @@ try {
 	assert.equal((await backup.body()).subarray(0, 4).toString('hex'), '504b0304');
 
 	await stop();
+	await context.clearCookies({ name: 'session' });
 	await start();
 	await page.goto(property);
 	await expect(page.getByRole('list', { name: 'Einheiten' })).toContainText('Wohnung EG');
@@ -129,7 +141,7 @@ try {
 	if (process.env.MIETKARTEI_SMOKE_SCREENSHOT) {
 		await page.screenshot({ path: process.env.MIETKARTEI_SMOKE_SCREENSHOT });
 	}
-	console.log('Local access guard, registration, property, unit, tenant, lease, rent, draft statement, backup and restart verified.');
+	console.log('Local access guard, passwordless startup, property, unit, tenant, lease, rent, draft statement, backup and restart verified.');
 } finally {
 	await browser?.close();
 	await stop();

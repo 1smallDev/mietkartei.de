@@ -15,6 +15,18 @@ process.env.ORIGIN = origin;
 process.env.BODY_SIZE_LIMIT = '12M';
 process.env.GEOCODER_URL = 'off';
 process.env.UPDATE_CHECK_URL = 'off';
+process.env.FEEDBACK_URL = 'off';
+
+const localProof = randomBytes(32).toString('hex');
+globalThis.__mietkartei_local_proof = localProof;
+
+// Connected services are disabled in the Android process, including redirects.
+const localFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = async (input, options) => {
+	const url = new URL(input instanceof Request ? input.url : input);
+	if (url.origin !== origin) throw new TypeError('External requests are disabled on Android');
+	return localFetch(input, { ...options, redirect: 'error' });
+};
 
 const { handler } = await import('./build/handler.js');
 const server = createServer((request, response) => {
@@ -29,6 +41,7 @@ const server = createServer((request, response) => {
 		response.writeHead(204, { 'Cache-Control': 'no-store' }).end();
 		return;
 	}
+	request.headers['x-mietkartei-local'] = localProof;
 	handler(request, response, () => response.writeHead(404).end());
 });
 

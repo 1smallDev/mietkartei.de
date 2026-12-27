@@ -3,7 +3,7 @@
     <string name="starting">Mietkartei wird gestartet …</string>
     <string name="start_error">Die lokale Mietkartei konnte nicht gestartet werden.</string>
     <string name="retry">Erneut versuchen</string>
-    <string name="no_browser">Auf diesem Gerät ist kein Browser verfügbar.</string>
+    <string name="local_only">Externe Links sind in der lokalen App deaktiviert.</string>
     <string name="download_saved">Datei gespeichert.</string>
     <string name="download_error">Die Datei konnte nicht gespeichert werden.</string>
 </resources>

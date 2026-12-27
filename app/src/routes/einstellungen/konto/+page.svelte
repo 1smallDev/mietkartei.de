@@ -28,7 +28,7 @@
 	</form>
 {/snippet}
 
-<PageHeader title="Konto" />
+<PageHeader title={__ANDROID_LOCAL__ ? 'Lokaler Bestand' : 'Konto'} />
 
 {#if data.hosted}
 	<p class="muted">
@@ -46,8 +46,7 @@
 			Probier mietkartei mit einem Beispielbestand aus: ein Mehrfamilienhaus und zwei
 			Eigentumswohnungen, elf Mietverträge, acht Jahre Mietzahlungen, Bankkonten mit offenen
 			Umsätzen, die Betriebskostenabrechnungen der Vorjahre und Aufgaben. Das geht nur, solange dein
-			Konto noch kein Objekt hat. Wenn du fertig bist, setzt du das Konto unten auf
-			Werkseinstellungen zurück und fängst neu an.
+			Bestand noch kein Objekt hat.
 		</p>
 		{#if form?.demoFailed}
 			<Alert tone="danger"><p>{form.demoFailed}</p></Alert>
@@ -62,7 +61,7 @@
 	<Alert tone="danger"><p>{form.failed}</p></Alert>
 {/if}
 
-{#if data.isOwner}
+{#if data.isOwner && !__ANDROID_LOCAL__}
 	<section class="card danger-zone reset" aria-labelledby="zuruecksetzen">
 		<h2 id="zuruecksetzen">Auf Werkseinstellungen zurücksetzen</h2>
 		<p>
@@ -105,33 +104,35 @@
 	</section>
 {/if}
 
-<section class="card danger-zone" aria-labelledby="konto-loeschen">
-	<h2 id="konto-loeschen">Konto löschen</h2>
-	{#if data.isOwner}
-		<p>
-			Das löscht dein Konto mit allen Objekten, Mietern, Mietverträgen, Zahlungen, Abrechnungen und
-			Dokumenten endgültig, auch alle weiteren Zugänge. Lade vorher den
-			<a href="/einstellungen/export">Export</a> herunter.
-		</p>
-		{#if data.subscriptionRuns}
-			<p>Dein Abo wird dabei sofort gekündigt; danach bucht Stripe nichts mehr ab.</p>
+	{#if !__ANDROID_LOCAL__}
+	<section class="card danger-zone" aria-labelledby="konto-loeschen">
+		<h2 id="konto-loeschen">Konto löschen</h2>
+		{#if data.isOwner}
+			<p>
+				Das löscht dein Konto mit allen Objekten, Mietern, Mietverträgen, Zahlungen, Abrechnungen und
+				Dokumenten endgültig, auch alle weiteren Zugänge. Lade vorher den
+				<a href="/einstellungen/export">Export</a> herunter.
+			</p>
+			{#if data.subscriptionRuns}
+				<p>Dein Abo wird dabei sofort gekündigt; danach bucht Stripe nichts mehr ab.</p>
+			{/if}
+			{@render passwordForm('delete', 'Konto endgültig löschen')}
+		{:else}
+			<p class="muted">Nur der Vermieter kann das Konto löschen.</p>
 		{/if}
-		{@render passwordForm('delete', 'Konto endgültig löschen')}
-	{:else}
-		<p class="muted">Nur der Vermieter kann das Konto löschen.</p>
-	{/if}
-</section>
-
-{#if !data.isOwner}
-	<section class="card danger-zone leave" aria-labelledby="konto-verlassen">
-		<h2 id="konto-verlassen">Konto verlassen</h2>
-		<p>
-			Das beendet deinen Zugang zu diesem Konto. Die Daten des Kontos bleiben, du kannst dich aber
-			nicht mehr anmelden, bis der Vermieter dich wieder einlädt.
-		</p>
-		{@render passwordForm('leave', 'Konto verlassen')}
 	</section>
-{/if}
+
+	{#if !data.isOwner}
+		<section class="card danger-zone leave" aria-labelledby="konto-verlassen">
+			<h2 id="konto-verlassen">Konto verlassen</h2>
+			<p>
+				Das beendet deinen Zugang zu diesem Konto. Die Daten des Kontos bleiben, du kannst dich aber
+				nicht mehr anmelden, bis der Vermieter dich wieder einlädt.
+			</p>
+			{@render passwordForm('leave', 'Konto verlassen')}
+		</section>
+	{/if}
+	{/if}
 
 <style>
 	.demo {

@@ -135,11 +135,36 @@ function markAmountInput(request: Request, style: AmountInput): void {
 	};
 }
 
+const localSignInPaths = new Set([
+	'/anmelden', '/abmelden', '/registrieren', '/passwort-vergessen', '/demo'
+]);
+const localSignInPrefixes = [
+	'/registrieren/', '/passwort-zuruecksetzen/', '/einladung/', '/e-mail-bestaetigen/'
+];
+const localSettingsRedirects = new Set([
+	'/einstellungen/sicherheit', '/einstellungen/zugaenge', '/einstellungen/ki-assistenten',
+	'/einstellungen/paperless', '/einstellungen/updates', '/abo'
+]);
+
 export const handle: Handle = async ({ event, resolve }) => {
 	if (isCrossSiteForm(event.request, event.url)) {
 		return new Response(`Cross-site ${event.request.method} form submissions are forbidden`, {
 			status: 403
 		});
+	}
+	if (__ANDROID_LOCAL__) {
+		const proof = (globalThis as Record<string, unknown>).__mietkartei_local_proof;
+		if (typeof proof !== 'string' || event.request.headers.get('x-mietkartei-local') !== proof) {
+			error(403, 'Lokaler Zugriff erforderlich');
+		}
+		const path = event.url.pathname;
+		if (localSignInPaths.has(path) || localSignInPrefixes.some((prefix) => path.startsWith(prefix))) {
+			redirect(303, '/');
+		}
+		if (localSettingsRedirects.has(path)) redirect(303, '/einstellungen/profil');
+		if (isApiPath(path) || path.startsWith('/oauth/') || path === '/api/feedback' || path === '/api/webhooks/stripe') {
+			error(404, 'Nicht gefunden');
+		}
 	}
 	event.locals.db = await getDatabase();
 	event.locals.user = undefined;
@@ -154,15 +179,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return response;
 	}
 
-	const token = getSessionToken(event);
-	if (token) {
-		const session = await validateSession(event.locals.db, token);
-		if (session) {
-			event.locals.user = session.user;
-			event.locals.theme = session.theme;
-			if (session.expiresAt) setSessionCookie(event, token, session.expiresAt);
-		} else {
-			deleteSessionCookie(event);
+	if (__ANDROID_LOCAL__) {
+		const { localOwner } = await import('#lib/server/local-owner.ts');
+		const owner = await localOwner(event.locals.db);
+		event.locals.user = owner.user;
+		event.locals.theme = owner.theme;
+	} else {
+		const token = getSessionToken(event);
+		if (token) {
+			const session = await validateSession(event.locals.db, token);
+			if (session) {
+				event.locals.user = session.user;
+				event.locals.theme = session.theme;
+				if (session.expiresAt) setSessionCookie(event, token, session.expiresAt);
+			} else {
+				deleteSessionCookie(event);
+			}
 		}
 	}
 

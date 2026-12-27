@@ -107,8 +107,8 @@ export default defineConfig({
 					// Cloudflare Turnstile, the bot check of registration and the demo, loads its script
 					// from there and shows its challenge in a frame from there. The app's own PDFs
 					// show in a frame of the preview dialog.
-					'script-src': ['self', 'https://challenges.cloudflare.com'],
-					'frame-src': ['self', 'https://challenges.cloudflare.com'],
+					'script-src': android ? ['self'] : ['self', 'https://challenges.cloudflare.com'],
+					'frame-src': android ? ['self'] : ['self', 'https://challenges.cloudflare.com'],
 					'style-src': ['self'],
 					// SvelteKit's route announcer for screen readers is hidden with a style attribute.
 					// Style attributes cannot run scripts; <style> elements still need the nonce.
@@ -121,12 +121,9 @@ export default defineConfig({
 					// The subscription page's forms answer with a redirect to Stripe Checkout or the
 					// Customer Portal, and the Bankabruf's with one to Enable Banking, which a browser
 					// without JavaScript follows as part of the post.
-					'form-action': [
-						'self',
-						'https://checkout.stripe.com',
-						'https://billing.stripe.com',
-						'https://*.enablebanking.com'
-					],
+					'form-action': android
+					? ['self']
+					: ['self', 'https://checkout.stripe.com', 'https://billing.stripe.com', 'https://*.enablebanking.com'],
 					'frame-ancestors': ['none']
 				}
 			}
@@ -135,6 +132,7 @@ export default defineConfig({
 	define: {
 		// Replaced at build time, so the bundle for one target never contains the other's driver.
 		__DEPLOY_TARGET__: JSON.stringify(target),
+		__ANDROID_LOCAL__: JSON.stringify(android),
 		__APP_VERSION__: JSON.stringify(version)
 	},
 	server: {

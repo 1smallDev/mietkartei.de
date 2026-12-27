@@ -17,6 +17,15 @@ export type SettingsSection = {
 	selfHostedOnly?: boolean;
 };
 
+const onlineOnly = new Set([
+	'/einstellungen/sicherheit',
+	'/einstellungen/zugaenge',
+	'/einstellungen/ki-assistenten',
+	'/einstellungen/updates',
+	'/einstellungen/paperless',
+	'/abo'
+]);
+
 const sections: SettingsSection[] = [
 	{ href: '/einstellungen/profil', label: 'Profil', icon: 'user' },
 	{ href: '/einstellungen/sicherheit', label: 'Sicherheit', icon: 'key' },
@@ -60,6 +69,7 @@ export function settingsSections(
 ) {
 	return sections.filter(
 		(section) =>
+			(!__ANDROID_LOCAL__ || !onlineOnly.has(section.href)) &&
 			(role === 'owner' || !section.ownerOnly) &&
 			(role !== 'viewer' || !section.writesOnly) &&
 			(billingEnabled || !section.billingOnly) &&

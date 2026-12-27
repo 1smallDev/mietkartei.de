@@ -15,6 +15,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -25,6 +26,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -39,7 +41,7 @@ public final class MainActivity extends Activity {
     private TextView message;
     private Button retry;
     private WebView web;
-    private LocalRuntime.Connection connection;
+    private volatile LocalRuntime.Connection connection;
     private ValueCallback<Uri[]> fileSelection;
     private Download pendingDownload;
 
@@ -129,14 +131,21 @@ public final class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (isLocal(url)) return !connection.process().isAlive();
-                if (request.isForMainFrame() && request.hasGesture() && "https".equals(url.getScheme())) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, url));
-                    } catch (ActivityNotFoundException exception) {
-                        Toast.makeText(MainActivity.this, R.string.no_browser, Toast.LENGTH_SHORT).show();
-                    }
+                if (request.isForMainFrame() && request.hasGesture()) {
+                    Toast.makeText(MainActivity.this, R.string.local_only, Toast.LENGTH_SHORT).show();
                 }
                 return true;
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                String scheme = url.getScheme();
+                if (("http".equals(scheme) || "https".equals(scheme)) && !isLocal(url)) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden",
+                            java.util.Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+                }
+                return null;
             }
 
             @Override
