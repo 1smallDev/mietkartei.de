@@ -133,7 +133,10 @@ test('fills a repeating task from a template and brings it back when done', asyn
 	await page.goto('/aufgaben');
 	await page.getByRole('link', { name: 'Aufgabe anlegen' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
-	await dialog.getByRole('link', { name: 'Heizung warten lassen' }).click();
+	const template = dialog.getByRole('link', { name: 'Heizung warten lassen' });
+	await expect(template).toBeHidden();
+	await dialog.getByText('Vorlage verwenden').click();
+	await template.click();
 	await expect(page).toHaveURL(/\?neu&vorlage=heizungswartung$/);
 	// The template fills the form, and the dialog stays open.
 	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
@@ -160,6 +163,7 @@ test('names the created task when the dialog was opened by a link from elsewhere
 	await page.goto('/aufgaben?neu');
 	await page.waitForLoadState('networkidle');
 	const dialog = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
+	await dialog.getByText('Vorlage verwenden').click();
 	await dialog.getByRole('link', { name: 'Heizung warten lassen' }).click();
 	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
 	await dialog.getByLabel('Aufgabe', { exact: true }).fill(title);

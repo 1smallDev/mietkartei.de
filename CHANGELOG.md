@@ -13,6 +13,7 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 ### Neu
 
 - Unter **Bank → DATEV** und in der **Steuerübersicht** können Kontoinhaber ein **Steuerberaterpaket** für alle Objekte prüfen und als ZIP herunterladen. Es bündelt die Anlagen V, das Belegjournal, Originaldateien und den DATEV-Buchungsstapel mit Beleglinks. Offene Punkte führen zur jeweiligen Buchung oder zum Beleg. Bei Korrekturen enthält das Paket ein Stornoprotokoll.
+- Beim **Anlegen einer Aufgabe** findest du die Vorlagen für wiederkehrende Pflichten in einer aufklappbaren Liste unter **Vorlage verwenden** ([#551](https://github.com/OliverHennhoefer/mietkartei.de/issues/551)).
 - Unter **Objekte → Steuer** kannst du Eigennutzung je Einheit eintragen. mietkartei berechnet den Vermietungsanteil gemeinsamer Kosten nach Fläche und Tagen. Für einzelne Ausgaben kannst du einen eigenen Anteil angeben. Größere Erhaltungsaufwendungen lassen sich nach § 82b EStDV über zwei bis fünf Jahre verteilen. Steuerübersicht, PDF, CSV und `get_tax_overview` zeigen Jahresbeträge und Restbeträge.
 
 ## [0.18.0] - 2026-12-26
