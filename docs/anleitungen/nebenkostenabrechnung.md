@@ -83,7 +83,7 @@ Ein Entwurf rechnet bei jedem Öffnen neu. Fehlt ein Beleg, trägst du ihn nach 
 
 ### Heizkosten einer eigenen Anlage aufteilen
 
-Im Entwurf öffnest du **Heizkosten aufteilen**. Wähle die Anlage und ordne ihr die vorhandenen Heizkostenbelege zu. Bei einer gemeinsamen Gasrechnung für Heizung und Warmwasser sind es drei Schritte.
+Im Entwurf öffnest du **Heizkosten aufteilen**. Wähle die Anlage und ordne ihr die vorhandenen Heizkostenbelege zu; ab dem zweiten Jahr übernimmt mietkartei die Anlagen-Einstellungen (Energieträger, Verfahren, Schlüssel und ggf. Endbestände) automatisch aus der letzten freigegebenen Abrechnung. Bei einer gemeinsamen Gasrechnung für Heizung und Warmwasser sind es drei Schritte.
 
 1. Wähle **Brennstoff oder Wärme** für die Gasrechnung. Stehen die Kilowattstunden schon im Beleg, kannst du den Gesamtverbrauch leer lassen. Bei einer Wärmepumpe mit gemessenem Warmwasser-Wärmezähler brauchst du die insgesamt abgegebene Wärmemenge in kWh; bei einer Ersatzberechnung (× 0,30) zählt dagegen der Stromverbrauch der Wärmepumpe.
 2. Wähle den Wärmezähler für die Warmwasserbereitung am Haus oder gib seine gemessene Wärmemenge ein. Die Warmwasserzähler der Wohnungen messen dagegen, wie viele Kubikmeter jede Wohnung verbraucht hat.

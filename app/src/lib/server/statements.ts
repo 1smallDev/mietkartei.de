@@ -4,10 +4,12 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import {
 	HeatingError,
 	heatingItems,
+	heatingKeys,
 	systemMeters,
 	prepareHeating,
 	readHeating,
-	type HeatingInput
+	type HeatingInput,
+	type HeatingSystem
 } from '../domain/heating';
 import { currentParties } from '../domain/lease-parties';
 import type { BatchItem } from 'drizzle-orm/batch';
@@ -474,7 +476,8 @@ async function previousPeriod(
 		.select({
 			periodStart: operatingCostStatements.periodStart,
 			periodEnd: operatingCostStatements.periodEnd,
-			result: operatingCostStatements.result
+			result: operatingCostStatements.result,
+			heating: operatingCostStatements.heating
 		})
 		.from(operatingCostStatements)
 		.where(
@@ -502,6 +505,7 @@ async function previousPeriod(
 			: undefined;
 	return {
 		...(fuelStocks?.length && { fuelStocks }),
+		...(row.heating && { heating: row.heating }),
 		start: row.periodStart,
 		end: row.periodEnd,
 		categories: [...totals].map(([name, total]) => ({ name, total }))
@@ -781,6 +785,48 @@ async function computeDraft(
 	return input && computeStatement({ ...input, heating: row.heating }, options);
 }
 
+function carryHeating(raw: string | undefined, input: HeatingInput): HeatingSystem[] {
+	if (!raw) return [];
+	let prior: HeatingSystem[];
+	try {
+		prior = readHeating(raw);
+	} catch {
+		return [];
+	}
+	const circleIds = new Set(input.circles.map((circle) => circle.id));
+	const heatKeyIds = new Set(heatingKeys(input.keys, 'heat').map((key) => key.id));
+	const waterKeyIds = new Set(heatingKeys(input.keys, 'hot_water').map((key) => key.id));
+	const heatMeterIds = new Set(
+		input.meters.filter((meter) => meter.kind === 'heat').map((meter) => meter.id)
+	);
+	const seenCircles = new Set<string>();
+	const carried: HeatingSystem[] = [];
+	for (const system of prior) {
+		const circleId = system.circleId && circleIds.has(system.circleId) ? system.circleId : '';
+		if (seenCircles.has(circleId)) continue;
+		seenCircles.add(circleId);
+		carried.push({
+			name: system.name,
+			circleId,
+			source: system.source,
+			method: system.method,
+			meterId: system.meterId && heatMeterIds.has(system.meterId) ? system.meterId : '',
+			waterKwh: '',
+			totalKwh: '',
+			volume: '',
+			temperature: system.temperature,
+			reason: system.reason,
+			heatKey: heatKeyIds.has(system.heatKey) ? system.heatKey : '',
+			waterKey: waterKeyIds.has(system.waterKey) ? system.waterKey : '',
+			heatingValue: system.heatingValue,
+			opening: [],
+			closing: '',
+			bills: []
+		});
+	}
+	return carried;
+}
+
 /** Only the information the editor needs. In particular no tenant or rent account details. */
 export async function heatingDraft(db: Database, accountId: string, id: string) {
 	const row = await statementRow(db, accountId, id);
@@ -808,9 +854,16 @@ export async function heatingDraft(db: Database, accountId: string, id: string) 
 		// A malformed restored configuration must remain replaceable.
 		systems = [];
 	}
+	const carriedSystems = systems.length ? [] : carryHeating(data.previous?.heating, input);
+	const carriedFrom =
+		carriedSystems.length && data.previous
+			? { start: data.previous.start, end: data.previous.end }
+			: null;
 	return {
 		input,
 		systems,
+		carriedSystems,
+		carriedFrom,
 		previous: row.heating,
 		stocks: data.previous?.fuelStocks ?? [],
 		propertyName: data.property.name
