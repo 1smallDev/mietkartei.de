@@ -71,7 +71,7 @@ export const actions: Actions = {
 				}
 			});
 		}
-		return { created: result.data.name };
+		return { created: created.id };
 	},
 
 	/** The Kontonummer in der Buchhaltung, the only field that changes after creation. */

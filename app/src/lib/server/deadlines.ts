@@ -382,12 +382,20 @@ export async function listDeadlines(
 					row.periodEnd === period.end
 			);
 			if (approved.length === 0) {
+				const draft = statements.find(
+					(row) =>
+						row.status === 'draft' &&
+						row.periodStart === period.start &&
+						row.periodEnd === period.end
+				);
 				push({
 					kind: 'statement',
 					date: deadline,
 					title: `Betriebskostenabrechnung ${label}`,
 					detail: `${property?.name ?? 'Objekt'}: die Abrechnung muss den Mietern bis zum ${formatDate(deadline)} zugehen.`,
-					href: '/betriebskosten',
+					href: draft
+						? `/betriebskosten/abrechnungen/${draft.id}`
+						: `/betriebskosten?objekt=${propertyId}&von=${period.start}&bis=${period.end}&neu`,
 					propertyId
 				});
 				continue;

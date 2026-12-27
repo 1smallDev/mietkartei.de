@@ -126,7 +126,7 @@ export const actions: Actions = {
 		if (decision !== 'accept') return fail(400, { error: 'Bitte wähle eine Aktion.' });
 		return result(
 			await accept(locals.db, ctx, id, revision, fields, {
-				confirm: form.has('confirm'),
+				confirmation: String(form.get('confirm') ?? ''),
 				payments: form.getAll('payment').map(String)
 			})
 		);

@@ -716,6 +716,10 @@ export const payments = sqliteTable(
 	'payments',
 	{
 		id: id(),
+		/** The month expressly designated for a rent payment. Null leaves it to FIFO. */
+		rentPeriod: text('rent_period'),
+		/** Optional confirmed tax year of an early recurring January rent (§ 11 EStG). */
+		taxRentYear: integer('tax_rent_year'),
 		accountId: accountId(),
 		leaseId: text('lease_id')
 			.notNull()

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7498631a-a6ea-41e2-8d10-04cdb49ed880",
+  "id": "26d30dae-2ed2-4ac0-86e2-8c1162eaf15f",
   "prevId": "ca435988-2fcd-44fb-a65c-d290e4046859",
   "tables": {
     "accounts": {
@@ -4089,135 +4089,6 @@
           "tableTo": "insurance_policies",
           "columnsFrom": [
             "insurance_policy_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "deadline_reminders": {
-      "name": "deadline_reminders",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "property_id": {
-          "name": "property_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "lease_id": {
-          "name": "lease_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "occurrence": {
-          "name": "occurrence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "remind_on": {
-          "name": "remind_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "hidden": {
-          "name": "hidden",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "deadline_reminders_occurrence_unique": {
-          "name": "deadline_reminders_occurrence_unique",
-          "columns": [
-            "account_id",
-            "occurrence"
-          ],
-          "isUnique": true
-        },
-        "deadline_reminders_property_idx": {
-          "name": "deadline_reminders_property_idx",
-          "columns": [
-            "property_id"
-          ],
-          "isUnique": false
-        },
-        "deadline_reminders_lease_idx": {
-          "name": "deadline_reminders_lease_idx",
-          "columns": [
-            "lease_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "deadline_reminders_account_id_accounts_id_fk": {
-          "name": "deadline_reminders_account_id_accounts_id_fk",
-          "tableFrom": "deadline_reminders",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "deadline_reminders_property_id_properties_id_fk": {
-          "name": "deadline_reminders_property_id_properties_id_fk",
-          "tableFrom": "deadline_reminders",
-          "tableTo": "properties",
-          "columnsFrom": [
-            "property_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "deadline_reminders_lease_id_leases_id_fk": {
-          "name": "deadline_reminders_lease_id_leases_id_fk",
-          "tableFrom": "deadline_reminders",
-          "tableTo": "leases",
-          "columnsFrom": [
-            "lease_id"
           ],
           "columnsTo": [
             "id"
@@ -8653,6 +8524,20 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true,
+          "autoincrement": false
+        },
+        "rent_period": {
+          "name": "rent_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tax_rent_year": {
+          "name": "tax_rent_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "account_id": {

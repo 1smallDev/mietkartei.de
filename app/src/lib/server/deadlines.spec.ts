@@ -76,7 +76,7 @@ describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
 			['2026-12-31', 'Betriebskostenabrechnung 2025', false]
 		]);
 		expect((await list('statement'))[0]).toMatchObject({
-			href: '/betriebskosten',
+			href: `/betriebskosten?objekt=${propertyId}&von=2024-01-01&bis=2024-12-31&neu`,
 			propertyId,
 			detail: 'Haus: die Abrechnung muss den Mietern bis zum 31.12.2025 zugehen.'
 		});
@@ -89,9 +89,16 @@ describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
 				periodEnd: '2024-12-31',
 				status: 'approved'
 			},
-			// A draft does not count.
-			{ accountId: 'a', propertyId, periodStart: '2025-01-01', periodEnd: '2025-12-31' }
+			// A draft keeps its deadline but links directly to the existing draft.
+			{
+				id: 'draft',
+				accountId: 'a',
+				propertyId,
+				periodStart: '2025-01-01',
+				periodEnd: '2025-12-31'
+			}
 		]);
+		expect((await list('statement'))[0].href).toBe('/betriebskosten/abrechnungen/draft');
 		expect((await list('statement')).map(brief)).toEqual([
 			['2026-12-31', 'Betriebskostenabrechnung 2025', false]
 		]);
