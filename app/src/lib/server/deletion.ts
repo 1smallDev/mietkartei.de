@@ -19,6 +19,7 @@ import {
 	leaseTenants,
 	leaseUnits,
 	leases,
+	loans,
 	matchingRules,
 	meterReadings,
 	meters,
@@ -458,6 +459,7 @@ async function checkPropertyDeletion(
 		expenseCount,
 		statementCount,
 		policyCount,
+		loanCount,
 		equipmentCount,
 		associationCount,
 		shareCount,
@@ -489,6 +491,7 @@ async function checkPropertyDeletion(
 			insurancePolicies,
 			and(eq(insurancePolicies.accountId, accountId), ofProperty(insurancePolicies.propertyId))
 		),
+		countRows(db, loans, and(eq(loans.accountId, accountId), ofProperty(loans.propertyId))),
 		countRows(
 			db,
 			equipment,
@@ -530,6 +533,7 @@ async function checkPropertyDeletion(
 					' (Entwürfe)'
 				),
 				...line(policyCount, 'Versicherung', 'Versicherungen'),
+				...line(loanCount, 'Darlehen', 'Darlehen'),
 				...line(equipmentCount, 'Gerät', 'Geräte'),
 				...line(associationCount, 'Hausgeldabrechnung', 'Hausgeldabrechnungen'),
 				...(shareCount ? ['die Eigentumsanteile aller Jahre (die Profile bleiben erhalten)'] : []),

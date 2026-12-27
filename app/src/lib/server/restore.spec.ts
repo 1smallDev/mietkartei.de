@@ -15,6 +15,7 @@ import {
 	documents,
 	expenses,
 	leases,
+	loans,
 	properties,
 	taxSelfUse,
 	taxYears,
@@ -76,6 +77,44 @@ async function seedSource() {
 }
 
 describe('restoreExport', () => {
+	it('round trips the loan terms and refuses unusable plans before replacing rows', async () => {
+		const { propertyId } = await seedUnit(source, 'a');
+		const plan = {
+			propertyId,
+			bank: 'Bank A',
+			principal: 10000000,
+			disbursementDate: '2024-01-31',
+			annualRate: 3,
+			payment: 60000,
+			fixedUntilDate: '2034-01-31',
+			leadMonths: 6
+		};
+		await source.insert(loans).values({ ...plan, accountId: 'a' });
+		const invalid = await collect(source, 'a');
+		Object.assign(invalid.tables.loans[0], {
+			principal: 0,
+			annualRate: -1,
+			payment: -1,
+			fixedUntilDate: '2023-01-01',
+			leadMonths: 40
+		});
+		expect(await restoreExport(target, contextB, invalid)).toMatchObject({
+			ok: false,
+			reason: 'malformed',
+			fields: expect.arrayContaining([
+				'loans.principal',
+				'loans.annualRate',
+				'loans.payment',
+				'loans.fixedUntilDate',
+				'loans.leadMonths'
+			])
+		});
+		expect(await restoreExport(target, contextB, await collect(source, 'a'))).toMatchObject({
+			ok: true
+		});
+		expect(await target.select().from(loans)).toMatchObject([{ ...plan, accountId: 'b' }]);
+	});
+
 	it('preserves receipt drafts and booked invoice keys and refuses malformed receipt metadata', async () => {
 		const { propertyId } = await seedUnit(source, 'a');
 		const supplier = 'Hof GmbH';

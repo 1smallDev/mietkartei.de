@@ -694,6 +694,13 @@
       "when": 1798383560259,
       "tag": "0098_deadline_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "6",
+      "when": 1798383811336,
+      "tag": "0099_property_loans",
+      "breakpoints": true
     }
   ]
 }

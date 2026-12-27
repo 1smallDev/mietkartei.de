@@ -10,6 +10,7 @@ import {
 	today as todayInBerlin,
 	type IsoDate
 } from '../dates';
+import { balanceAt } from '../domain/loans';
 import { trackedFrom } from '../domain/charges';
 import { EXACT_READING_DAYS } from '../domain/consumption';
 import { co2Deadline } from '../domain/co2';
@@ -28,6 +29,7 @@ import {
 	depositTransactions,
 	equipment,
 	insurancePolicies,
+	loans,
 	meterReadings,
 	meters,
 	operatingCostStatements,
@@ -58,6 +60,7 @@ export type DeadlineKind =
 	| 'co2_reimbursement'
 	| 'meter_reading'
 	| 'maintenance_contract'
+	| 'loan_review'
 	| 'insurance_notice'
 	| 'insurance_end';
 
@@ -79,6 +82,7 @@ export const deadlineLegalBasis: Record<DeadlineKind, Citation[]> = {
 	co2_reimbursement: [cite('co2kostaufg-6', 'Abs. 2')],
 	meter_reading: [],
 	maintenance_contract: [],
+	loan_review: [],
 	insurance_notice: [],
 	insurance_end: []
 };
@@ -231,6 +235,7 @@ export async function listDeadlines(
 		readingRows,
 		policyRows,
 		contracts,
+		loanRows,
 		reminders
 	] = await Promise.all([
 		db.select().from(rentChanges).where(eq(rentChanges.accountId, accountId)),
@@ -314,6 +319,11 @@ export async function listDeadlines(
 					isNull(properties.archivedAt)
 				)
 			),
+		db
+			.select({ loan: loans, property: properties.name })
+			.from(loans)
+			.innerJoin(properties, eq(loans.propertyId, properties.id))
+			.where(and(eq(loans.accountId, accountId), isNull(properties.archivedAt))),
 		filter.reminders
 			? db.select().from(deadlineReminders).where(eq(deadlineReminders.accountId, accountId))
 			: []
@@ -743,6 +753,25 @@ export async function listDeadlines(
 				detail: `${policy.insurer} · ${policy.propertyName}: kündbar zum ${formatDate(addDays(next.renewal, -1))}, sonst verlängert sie sich um ein Jahr.`
 			},
 			'info'
+		);
+	}
+
+	for (const { loan, property } of loanRows) {
+		// After fixation only an explicitly postponed reminder can still be pending.
+		const expired = loan.fixedUntilDate < today;
+		if (expired && !byOccurrence.size) continue;
+		if (!balanceAt(loan, loan.fixedUntilDate)) continue;
+		const review = addMonths(loan.fixedUntilDate, -loan.leadMonths);
+		push(
+			{
+				kind: 'loan_review',
+				date: review < loan.disbursementDate ? loan.disbursementDate : review,
+				title: 'Anschlussfinanzierung prüfen',
+				detail: `${property} · ${loan.bank} · Zinsbindung bis ${formatDate(loan.fixedUntilDate)}`,
+				propertyId: loan.propertyId,
+				href: `/objekte/${loan.propertyId}/finanzierung#darlehen-${loan.id}`
+			},
+			expired ? 'postponed' : 'action'
 		);
 	}
 

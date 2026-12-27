@@ -1,6 +1,7 @@
 import { and, count, eq, getTableColumns, getTableName, inArray } from 'drizzle-orm';
 import { getTableConfig, type SQLiteColumn, type SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { isIsoDate, isIsoMonth } from '../dates';
+import { monthlyInterest } from '../domain/loans';
+import { addMonths, isIsoDate, isIsoMonth } from '../dates';
 import { canSpread } from '../domain/tax-allocation';
 import { cappingPercents } from '../domain/comparative-rent';
 import { storedMimeType } from '../domain/documents';
@@ -279,6 +280,31 @@ function malformedFields(tables: ExportTables): string[] {
 				malformed.push(`${name}.${key}`);
 			}
 		}
+	}
+	for (const row of tables.loans ?? []) {
+		if (typeof row.principal !== 'number' || row.principal < 1 || row.principal > 100_000_000_00)
+			malformed.push('loans.principal');
+		if (typeof row.annualRate !== 'number' || row.annualRate < 0 || row.annualRate > 100)
+			malformed.push('loans.annualRate');
+		if (typeof row.leadMonths !== 'number' || row.leadMonths < 1 || row.leadMonths > 36)
+			malformed.push('loans.leadMonths');
+		if (
+			typeof row.payment !== 'number' ||
+			row.payment < 1 ||
+			row.payment > 100_000_000_00 ||
+			(typeof row.principal === 'number' &&
+				typeof row.annualRate === 'number' &&
+				row.payment < monthlyInterest(row.principal, row.annualRate))
+		)
+			malformed.push('loans.payment');
+		if (
+			typeof row.disbursementDate === 'string' &&
+			isIsoDate(row.disbursementDate) &&
+			typeof row.fixedUntilDate === 'string' &&
+			(row.fixedUntilDate <= row.disbursementDate ||
+				row.fixedUntilDate > addMonths(row.disbursementDate, 1200))
+		)
+			malformed.push('loans.fixedUntilDate');
 	}
 	for (const row of tables.tax_self_use ?? []) {
 		if (
