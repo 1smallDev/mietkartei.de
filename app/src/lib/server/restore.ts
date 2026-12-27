@@ -1,6 +1,7 @@
 import { and, count, eq, getTableColumns, getTableName, inArray } from 'drizzle-orm';
 import { getTableConfig, type SQLiteColumn, type SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { isIsoDate, isIsoMonth } from '../dates';
+import { canSpread } from '../domain/tax-allocation';
 import { cappingPercents } from '../domain/comparative-rent';
 import { storedMimeType } from '../domain/documents';
 import { auditEntry, type AuditContext } from './audit';
@@ -207,6 +208,10 @@ function fits(key: string, column: SQLiteColumn, value: unknown): boolean {
 	if (value === null) return !column.notNull;
 	if (column === properties.cappingPercent || column === schema.rentChanges.cappingPercent)
 		return cappingPercents.some((percent) => percent === value);
+	if (key === 'taxRentalShare' || key === 'rentalShare') {
+		return typeof value === 'number' && value >= 0 && value <= 100;
+	}
+	if (key === 'maintenanceYears') return typeof value === 'number' && [2, 3, 4, 5].includes(value);
 	switch (column.columnType) {
 		case 'SQLiteInteger':
 			return Number.isSafeInteger(value);
@@ -256,7 +261,53 @@ function malformedFields(tables: ExportTables): string[] {
 			}
 		}
 	}
-	return malformed;
+	for (const row of tables.tax_self_use ?? []) {
+		if (
+			row.endDate !== null &&
+			row.endDate !== undefined &&
+			typeof row.startDate === 'string' &&
+			typeof row.endDate === 'string' &&
+			row.endDate < row.startDate
+		) {
+			malformed.push('tax_self_use.endDate');
+			break;
+		}
+	}
+	for (const [tableName, dateKey] of [
+		['expenses', 'date'],
+		['association_statements', 'periodStart']
+	] as const) {
+		for (const row of tables[tableName] ?? []) {
+			const paidYear = typeof row[dateKey] === 'string' ? Number(row[dateKey].slice(0, 4)) : NaN;
+			const endYear = row.maintenanceEndYear;
+			const years = row.maintenanceYears;
+			if (endYear !== null && endYear !== undefined) {
+				if (
+					years == null ||
+					typeof years !== 'number' ||
+					typeof endYear !== 'number' ||
+					!Number.isInteger(paidYear) ||
+					endYear < paidYear ||
+					endYear >= paidYear + years - 1
+				) {
+					malformed.push(`${tableName}.maintenanceEndYear`);
+				}
+			}
+			if (years !== null && years !== undefined) {
+				const validSpread =
+					tableName === 'expenses'
+						? typeof row.category === 'string' &&
+							typeof row.amount === 'number' &&
+							canSpread(row.category, row.amount)
+						: typeof row.reserveWithdrawal === 'number' &&
+							canSpread('withdrawal', row.reserveWithdrawal);
+				if (!validSpread || row.taxRentalShare === 0) {
+					malformed.push(`${tableName}.maintenanceYears`);
+				}
+			}
+		}
+	}
+	return [...new Set(malformed)];
 }
 
 /**

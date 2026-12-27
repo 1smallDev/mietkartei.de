@@ -243,6 +243,59 @@ const sameProperty: [string, string][] = [
 		'corrections point at a missing statement',
 		`select count(*) as value from operating_cost_statements s where s.corrects_id is not null
 		and not exists (select 1 from operating_cost_statements o where o.id = s.corrects_id)`
+	],
+	[
+		'private-use periods end before they start',
+		`select count(*) as value from tax_self_use where end_date is not null and end_date < start_date`
+	],
+	[
+		'expenses have an invalid § 82b end year',
+		`select count(*) as value from expenses
+		where maintenance_end_year is not null and (
+			maintenance_years is null
+			or maintenance_end_year < cast(substr(date, 1, 4) as integer)
+			or maintenance_end_year >= cast(substr(date, 1, 4) as integer) + maintenance_years - 1
+		)`
+	],
+	[
+		'expenses spread a non-spreadable or zero-share cost',
+		`select count(*) as value from expenses
+		where maintenance_years is not null and (
+			maintenance_years not in (2, 3, 4, 5)
+			or category not in ('maintenance', 'special_levy')
+			or amount <= 0
+			or tax_rental_share = 0
+		)`
+	],
+	[
+		'expenses have a rental share outside 0..100',
+		`select count(*) as value from expenses where tax_rental_share is not null and (tax_rental_share < 0 or tax_rental_share > 100)`
+	],
+	[
+		'association statements have an invalid § 82b end year',
+		`select count(*) as value from association_statements
+		where maintenance_end_year is not null and (
+			maintenance_years is null
+			or maintenance_end_year < cast(substr(period_start, 1, 4) as integer)
+			or maintenance_end_year >= cast(substr(period_start, 1, 4) as integer) + maintenance_years - 1
+		)`
+	],
+	[
+		'association statements spread a non-positive or zero-share withdrawal',
+		`select count(*) as value from association_statements
+		where maintenance_years is not null and (
+			maintenance_years not in (2, 3, 4, 5)
+			or reserve_withdrawal <= 0
+			or tax_rental_share = 0
+		)`
+	],
+	[
+		'association statements have a rental share outside 0..100',
+		`select count(*) as value from association_statements where tax_rental_share is not null and (tax_rental_share < 0 or tax_rental_share > 100)`
+	],
+	[
+		'tax years have a rental share outside 0..100',
+		`select count(*) as value from tax_years where rental_share is not null and (rental_share < 0 or rental_share > 100)`
 	]
 ];
 
