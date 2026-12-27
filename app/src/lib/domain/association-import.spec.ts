@@ -434,4 +434,57 @@ describe('layouts and scope of an individual WEG PDF', () => {
 		});
 		expect(sumAssociationLines(result.suggestions).allocableCosts).toBe(124000);
 	});
+	it('suppresses Messdienst breakdowns under common German headings, subtotals, rounding diffs, and annex balances', () => {
+		const headings = [
+			'Anlage 1: Einzelabrechnung Heizkosten',
+			'Abrechnung der Heizkosten',
+			'Einzelabrechnung der Heizkosten',
+			'Heizkosten- und Warmwasserabrechnung',
+			'Techem Heizkostenabrechnung',
+			'Fernwärmeabrechnung',
+			'Einzelabrechnung Heizkosten Saldo 140,00 €'
+		];
+		for (const heading of headings) {
+			const result = read(
+				'Wirtschaftsjahr 01.01.2025 - 31.12.2025',
+				'Heizkosten 1.240,00 €',
+				'Soll-Hausgeld 1.100,00 €',
+				'Nachzahlung 140,00 €',
+				heading,
+				'Abrechnungszeitraum 01.07.2024 - 30.06.2025',
+				'Grundkosten Heizung 282,00 €',
+				'Verbrauchskosten Heizung 657,99 €',
+				'Heizkosten 940,00 €',
+				'Warmwasser 300,00 €',
+				'Vorauszahlungen 1.200,00 €',
+				'Guthaben 40,00 €'
+			);
+			expect(result.warnings, heading).toEqual([]);
+			expect(sumAssociationLines(result.suggestions), heading).toMatchObject({
+				allocableCosts: 124000,
+				feesDue: 110000,
+				statedBalance: 14000,
+				blocked: false
+			});
+		}
+	});
+	it('keeps § 35a annexes active across umlagefähig subheadings, ignores percentages, and preserves combined Nachzahlung/Guthaben sign', () => {
+		const result = read(
+			'Hausgeldabrechnung 2025',
+			'Heizung 30,00 % Grundkosten / 70,00 % Verbrauchskosten',
+			'Gartenpflege 200,00 €',
+			'Soll-Hausgeld 123,00 €',
+			'Abrechnungsspitze (Nachzahlung / Guthaben) 77,00 €',
+			'§ 35a EStG Bescheinigung',
+			'Umlagefähige Handwerkerleistungen',
+			'Gartenpflege 150,00 €'
+		);
+		expect(sumAssociationLines(result.suggestions)).toMatchObject({
+			allocableCosts: 20000,
+			feesDue: 12300,
+			statedBalance: 7700,
+			blocked: false,
+			warnings: []
+		});
+	});
 });

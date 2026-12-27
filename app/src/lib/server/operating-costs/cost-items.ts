@@ -3,11 +3,13 @@ import {
 	asc,
 	desc,
 	eq,
+	exists,
 	getTableColumns,
 	gte,
 	inArray,
 	isNull,
 	lte,
+	notExists,
 	or,
 	sql
 } from 'drizzle-orm';
@@ -18,6 +20,7 @@ import { deleteWithDependents } from '../db/dependents';
 import {
 	allocationKeys,
 	associationStatementLines,
+	associationStatements,
 	billingCircles,
 	costCategories,
 	costItemUnitAmounts,
@@ -395,6 +398,27 @@ export async function updateCostItem(
 								eq(statementReceiptShares.costItemId, costItemId)
 							)
 						),
+					// Keep the original PDF of a WEG statement with the old property; only drop the moved item link.
+					db
+						.update(documents)
+						.set({ costItemId: null })
+						.where(
+							and(
+								eq(documents.accountId, accountId),
+								eq(documents.costItemId, costItemId),
+								exists(
+									db
+										.select({ one: sql`1` })
+										.from(associationStatements)
+										.where(
+											and(
+												eq(associationStatements.accountId, accountId),
+												eq(associationStatements.documentId, documents.id)
+											)
+										)
+								)
+							)
+						),
 					db
 						.update(documents)
 						.set({ propertyId: input.propertyId })
@@ -413,7 +437,8 @@ export async function updateCostItem(
 
 /**
  * Deletes the item after its receipt documents; the per-unit amounts go with it. A receipt that is
- * also the receipt of an Ausgabe stays with that expense and only loses the link to the item.
+ * also the receipt of an Ausgabe or the original PDF of a WEG statement stays with that record and
+ * only loses the link to the item.
  */
 export async function deleteCostItem(
 	db: Database,
@@ -425,6 +450,18 @@ export async function deleteCostItem(
 	const { accountId } = context;
 	const existing = await getCostItem(db, accountId, costItemId);
 	if (!existing) return 'missing';
+	const notAssociationOriginal = () =>
+		notExists(
+			db
+				.select({ one: sql`1` })
+				.from(associationStatements)
+				.where(
+					and(
+						eq(associationStatements.accountId, accountId),
+						eq(associationStatements.documentId, documents.id)
+					)
+				)
+		);
 	const ownReceipts = await db
 		.select({ id: documents.id, name: documents.name })
 		.from(documents)
@@ -432,14 +469,16 @@ export async function deleteCostItem(
 			and(
 				eq(documents.accountId, accountId),
 				eq(documents.costItemId, costItemId),
-				isNull(documents.expenseId)
+				isNull(documents.expenseId),
+				notAssociationOriginal()
 			)
 		);
 	const receiptStatements = chunkIds(ownReceipts.map((receipt) => receipt.id)).flatMap((ids) => {
 		const where = and(
 			eq(documents.accountId, accountId),
 			inArray(documents.id, ids),
-			isNull(documents.expenseId)
+			isNull(documents.expenseId),
+			notAssociationOriginal()
 		);
 		return [discardFiles(db, where), ...deleteWithDependents(db, documents, where)];
 	});
