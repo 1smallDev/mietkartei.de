@@ -219,4 +219,47 @@ describe('receipt inbox v1', () => {
 		expect(draft.fields.propertyId).toBe(propertyId);
 		expect(draft.fields.billingCircleId).toBe(circleId);
 	});
+
+	it('detects supported PDF and image types from magic bytes even when File.type is missing or octet-stream', async () => {
+		const pdfA = new TextEncoder().encode('%PDF-1.4\n% empty-type\n');
+		const resEmpty = await intake(
+			db,
+			contextA,
+			{ file: new File([pdfA], 'beleg-a.pdf', { type: '' }) },
+			storage
+		);
+		expect('id' in resEmpty).toBe(true);
+		if (!('id' in resEmpty)) return;
+		expect((await getDocument(db, 'a', resEmpty.id))?.mimeType).toBe('application/pdf');
+
+		const pdfB = new TextEncoder().encode('%PDF-1.4\n% octet-stream\n');
+		const resOctet = await intake(
+			db,
+			contextA,
+			{ file: new File([pdfB], 'beleg-b.pdf', { type: 'application/octet-stream' }) },
+			storage
+		);
+		expect('id' in resOctet).toBe(true);
+		if (!('id' in resOctet)) return;
+		expect((await getDocument(db, 'a', resOctet.id))?.mimeType).toBe('application/pdf');
+
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+		const resPng = await intake(
+			db,
+			contextA,
+			{ file: new File([png], 'foto.png', { type: '' }) },
+			storage
+		);
+		expect('id' in resPng).toBe(true);
+		if (!('id' in resPng)) return;
+		expect((await getDocument(db, 'a', resPng.id))?.mimeType).toBe('image/png');
+
+		const invalid = await intake(
+			db,
+			contextA,
+			{ file: new File([new TextEncoder().encode('plain text')], 'fake.pdf', { type: '' }) },
+			storage
+		);
+		expect('error' in invalid).toBe(true);
+	});
 });

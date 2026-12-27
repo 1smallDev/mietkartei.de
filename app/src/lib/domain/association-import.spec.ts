@@ -385,4 +385,53 @@ describe('layouts and scope of an individual WEG PDF', () => {
 		])
 			expect(read(...lines).suggestions[0].labor).toBeUndefined();
 	});
+	it('omits heating annex breakdowns under Einzelabrechnung Heizkosten without double-counting', () => {
+		const result = read(
+			'Wirtschaftsjahr 01.01.2025 - 31.12.2025',
+			'Heizkosten 1.240,00 €',
+			'Einzelabrechnung Heizkosten',
+			'Grundkosten Heizung 372,00 €',
+			'Verbrauchskosten Heizung 868,00 €'
+		);
+		expect(sumAssociationLines(result.suggestions).allocableCosts).toBe(124000);
+		expect(result.suggestions.slice(1).every((row) => row.kind === 'ignore')).toBe(true);
+	});
+	it('omits a single renamed heating total in an Einzelabrechnung Heizkosten annex', () => {
+		const result = read(
+			'Wirtschaftsjahr 01.01.2025 - 31.12.2025',
+			'Heizkosten 1.240,00 €',
+			'Einzelabrechnung Heizkosten',
+			'Heizungskosten 1.240,00 €'
+		);
+		expect(sumAssociationLines(result.suggestions).allocableCosts).toBe(124000);
+		expect(result.suggestions[1].kind).toBe('ignore');
+	});
+	it('omits both breakdown rows and a renamed subtotal in an Einzelabrechnung Heizkosten annex', () => {
+		const result = read(
+			'Wirtschaftsjahr 01.01.2025 - 31.12.2025',
+			'Heizkosten 1.240,00 €',
+			'Einzelabrechnung Heizkosten',
+			'Grundkosten Heizung 372,00 €',
+			'Verbrauchskosten Heizung 868,00 €',
+			'Heizung und Warmwasser 1.240,00 €'
+		);
+		expect(sumAssociationLines(result.suggestions).allocableCosts).toBe(124000);
+		expect(result.suggestions.slice(1).every((row) => row.kind === 'ignore')).toBe(true);
+	});
+	it('keeps multi-page Einzelabrechnung Heizkosten annexes from triggering a second-year warning', () => {
+		const result = read(
+			'Wirtschaftsjahr 01.01.2025 - 31.12.2025',
+			'Heizkosten 1.240,00 €',
+			'Einzelabrechnung Heizkosten 01.07.2024 - 30.06.2025',
+			'Abrechnungszeitraum 01.07.2024 - 30.06.2025',
+			'Grundkosten Heizung 372,00 €',
+			'Verbrauchskosten Heizung 868,00 €'
+		);
+		expect(result).toMatchObject({
+			period: { periodStart: '2025-01-01', periodEnd: '2025-12-31' },
+			warnings: [],
+			problem: undefined
+		});
+		expect(sumAssociationLines(result.suggestions).allocableCosts).toBe(124000);
+	});
 });

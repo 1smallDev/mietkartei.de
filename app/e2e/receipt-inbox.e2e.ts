@@ -7,7 +7,9 @@ test('uploads an XML invoice into the receipt inbox and accepts it as a cost ite
 	await page.goto('/betriebskosten/belege/eingang');
 	await expect(page.getByRole('heading', { name: 'Belegeingang' })).toBeVisible();
 
-	await page.locator('input[type="file"][multiple]').setInputFiles({
+	const fileInput = page.locator('input[type="file"][multiple]');
+	await expect(fileInput).toBeEnabled();
+	await fileInput.setInputFiles({
 		name: 'garten.xml',
 		mimeType: 'application/xml',
 		buffer: Buffer.from(invoiceFixture('03', 'Gartenbau Test GmbH'))
