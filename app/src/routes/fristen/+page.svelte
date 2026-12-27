@@ -66,8 +66,10 @@
 							>
 								<input type="hidden" name="occurrence" value={deadline.occurrence} />
 								<p class="muted small">
-									Gilt für alle Zugänge, auch im Kalender und in Hinweisen. Der ursprüngliche Termin
-									am {formatDate(deadline.originalDate ?? deadline.date)} bleibt bestehen.
+									Termin und Sichtbarkeit gelten für alle Zugänge, auch im Kalender und in
+									Hinweisen. Die Notiz bleibt hier unter Fristen. Der ursprüngliche Termin am {formatDate(
+										deadline.originalDate ?? deadline.date
+									)} bleibt bestehen.
 								</p>
 								<label
 									>Später erinnern am (optional)
@@ -80,7 +82,8 @@
 								</label>
 								<label
 									>Notiz (optional)
-									<textarea name="note" maxlength="500" rows="2">{deadline.note ?? ''}</textarea>
+									<textarea name="note" maxlength="500" rows="2" defaultValue={deadline.note ?? ''}
+									></textarea>
 								</label>
 								<label
 									><input type="checkbox" name="hidden" defaultChecked={deadline.hidden ?? false} /> Ausblenden</label

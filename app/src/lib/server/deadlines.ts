@@ -15,7 +15,7 @@ import { EXACT_READING_DAYS } from '../domain/consumption';
 import { co2Deadline } from '../domain/co2';
 import { comparativeSchedule, consentDeadline, lawsuitDeadline } from '../domain/comparative-rent';
 import { depositInstalments } from '../domain/deposit';
-import { nextCancellation } from '../domain/insurance';
+import { nextCancellation, noticeDeadline } from '../domain/insurance';
 import { leaseEndDeadlines } from '../domain/lease-end';
 import { objectionDeadline, periodLabel, statementDeadline } from '../domain/statement';
 import { insuranceKindLabels } from '../labels';
@@ -40,7 +40,7 @@ import { leaseLabel, listLeases, type LeaseSummary } from './leases';
 
 // Fristen: deadlines that follow from the data, computed on every request and never stored. Each
 // row links to the page where the matter is handled. Rows that only inform (a date to know,
-// nothing the landlord has to do by then) disappear once the date has passed; rows that name
+// nothing the landlord has to do by then) leave the visible list after their reminder date; rows that name
 // something to do stay and are marked overdue. A lease entered after it began is tracked from its
 // ledger start ("Mietkonto führen ab"): what fell due before that day, such as the deposit
 // instalments of a tenancy from 2015, was handled before the app and is not listed.
@@ -318,15 +318,21 @@ export async function listDeadlines(
 	const leaseById = new Map(allLeases.map((lease) => [lease.id, lease]));
 	const byOccurrence = new Map(reminders.map((row) => [row.occurrence, row]));
 	const deadlines: Deadline[] = [];
-	const push = (deadline: Omit<Deadline, 'overdue'>, actionable = true) => {
+	// A new occurrence can already be due while the previous reminder is still pending.
+	const push = (
+		deadline: Omit<Deadline, 'overdue'>,
+		mode: 'action' | 'info' | 'postponed' = 'action'
+	) => {
 		const reminder = byOccurrence.size ? byOccurrence.get(occurrence(deadline)) : undefined;
 		if (reminder?.hidden && filter.reminders === 'visible') return;
 		const date =
 			reminder?.remindOn && reminder.remindOn > deadline.date ? reminder.remindOn : deadline.date;
-		if (date < today && !actionable) return;
+		if (mode === 'postponed' && (!reminder?.remindOn || date < today)) return;
+		// A hidden opportunity remains editable while its source still applies.
+		if (mode === 'info' && date < today && !reminder?.hidden) return;
 		// Something to do that fell due before the lease's tracking start was done before the app.
-		// Rows to know about stay, as they only show dates ahead.
-		const lease = actionable && deadline.leaseId ? leaseById.get(deadline.leaseId) : undefined;
+		const lease =
+			mode === 'action' && deadline.leaseId ? leaseById.get(deadline.leaseId) : undefined;
 		if (lease && deadline.date < trackedFrom(lease)) return;
 		deadlines.push({
 			...deadline,
@@ -431,7 +437,7 @@ export async function listDeadlines(
 				leaseId: lease.id,
 				propertyId: lease.property.id
 			},
-			false
+			'info'
 		);
 	}
 
@@ -479,7 +485,7 @@ export async function listDeadlines(
 					href: `/vertraege/${lease.id}`,
 					...base
 				},
-				false
+				'info'
 			);
 
 			// Kaution abrechnen: 6 months after the end, until the movements net to zero. A lease
@@ -561,21 +567,22 @@ export async function listDeadlines(
 
 		// The next Staffel step, to know about.
 		if (lease.rentModel === 'graduated' && !ended) {
-			const next = history.find(
-				(change) => change.reason === 'graduated' && change.validFrom > today
-			);
-			if (next) {
+			for (const next of history) {
+				if (next.reason !== 'graduated') continue;
+				const upcoming = next.validFrom > today;
+				if (!upcoming && !byOccurrence.size) continue;
 				push(
 					{
 						kind: 'graduated_step',
 						date: next.validFrom,
-						title: 'Nächste Mietstaffel',
+						title: upcoming ? 'Nächste Mietstaffel' : 'Mietstaffel',
 						detail: `Kaltmiete ${formatCents(next.baseRent)} ab ${formatDate(next.validFrom)} · ${detail}`,
 						href: `/vertraege/${lease.id}/miethoehe`,
 						...base
 					},
-					false
+					upcoming ? 'info' : 'postponed'
 				);
+				if (upcoming) break;
 			}
 		}
 
@@ -607,7 +614,7 @@ export async function listDeadlines(
 						href: `/vertraege/${lease.id}/miethoehe`,
 						...base
 					},
-					false
+					'info'
 				);
 			}
 		}
@@ -630,22 +637,29 @@ export async function listDeadlines(
 						href: `/vertraege/${lease.id}/miethoehe`,
 						...base
 					},
-					false
+					'info'
 				);
 			}
 			for (const demand of demands) {
 				const consentBy = consentDeadline(demand.deliveredOn!);
 				const suing = consentBy < today;
-				push({
-					kind: 'comparative_consent',
-					date: suing ? lawsuitDeadline(demand.deliveredOn!) : consentBy,
-					title: suing ? 'Klagefrist Mieterhöhung' : 'Zustimmung zur Mieterhöhung',
-					detail: suing
-						? `Der Mieter hat der Erhöhung auf ${formatCents(demand.baseRent)} bis zum ${formatDate(consentBy)} nicht zugestimmt; trag die Zustimmung ein, klag auf Zustimmung oder lösche das Verlangen · ${detail}`
-						: `Kaltmiete ${formatCents(demand.baseRent)} ab ${formatDate(demand.validFrom)}; trag die Zustimmung ein, sobald sie vorliegt · ${detail}`,
+				const consent = {
+					kind: 'comparative_consent' as const,
+					date: consentBy,
+					title: 'Zustimmung zur Mieterhöhung',
+					detail: `Kaltmiete ${formatCents(demand.baseRent)} ab ${formatDate(demand.validFrom)}; trag die Zustimmung ein, sobald sie vorliegt · ${detail}`,
 					href: `/vertraege/${lease.id}/miethoehe`,
 					...base
-				});
+				};
+				push(consent, suing ? 'postponed' : 'action');
+				if (suing) {
+					push({
+						...consent,
+						date: lawsuitDeadline(demand.deliveredOn!),
+						title: 'Klagefrist Mieterhöhung',
+						detail: `Der Mieter hat der Erhöhung auf ${formatCents(demand.baseRent)} bis zum ${formatDate(consentBy)} nicht zugestimmt; trag die Zustimmung ein, klag auf Zustimmung oder lösche das Verlangen · ${detail}`
+					});
+				}
 			}
 		}
 
@@ -661,7 +675,7 @@ export async function listDeadlines(
 					href: `/vertraege/${lease.id}/co2`,
 					...base
 				},
-				false
+				'info'
 			);
 		}
 	}
@@ -683,20 +697,38 @@ export async function listDeadlines(
 					detail: `${policy.insurer} · ${policy.propertyName}`,
 					...base
 				},
-				false
+				'info'
 			);
 			continue;
 		}
-		const { renewal, deadline } = nextCancellation(policy.renewalDate, policy.noticeMonths, today);
+		const next = nextCancellation(policy.renewalDate, policy.noticeMonths, today);
+		const notice = {
+			kind: 'insurance_notice' as const,
+			title: `Kündigungsfrist ${label}`,
+			...base
+		};
+		// Recreate earlier notices only from the current policy, never from untrusted saved keys.
+		if (byOccurrence.size) {
+			for (let year = 0; ; year++) {
+				const renewal = addMonths(policy.renewalDate, 12 * year);
+				if (renewal >= next.renewal) break;
+				push(
+					{
+						...notice,
+						date: noticeDeadline(renewal, policy.noticeMonths),
+						detail: `${policy.insurer} · ${policy.propertyName}`
+					},
+					'postponed'
+				);
+			}
+		}
 		push(
 			{
-				kind: 'insurance_notice',
-				date: deadline,
-				title: `Kündigungsfrist ${label}`,
-				detail: `${policy.insurer} · ${policy.propertyName}: kündbar zum ${formatDate(addDays(renewal, -1))}, sonst verlängert sie sich um ein Jahr.`,
-				...base
+				...notice,
+				date: next.deadline,
+				detail: `${policy.insurer} · ${policy.propertyName}: kündbar zum ${formatDate(addDays(next.renewal, -1))}, sonst verlängert sie sich um ein Jahr.`
 			},
-			false
+			'info'
 		);
 	}
 
