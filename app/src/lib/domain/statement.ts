@@ -248,6 +248,8 @@ export type StatementInput = {
 export type PreviousPeriod = {
 	/** Remaining lots of the immediately preceding approved period, in consumption order. */
 	fuelStocks?: Pick<HeatingReport, 'name' | 'source' | 'circleId' | 'closing'>[];
+	/** Saved heating plant configuration of the previous approved statement, for editor carry-over. */
+	heating?: string;
 	start: IsoDate;
 	end: IsoDate;
 	categories: { name: string; total: number }[];
