@@ -680,6 +680,13 @@
       "when": 1798323770758,
       "tag": "0096_receipt_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "6",
+      "when": 1798376685609,
+      "tag": "0097_payment_periods",
+      "breakpoints": true
     }
   ]
 }
