@@ -13,6 +13,8 @@ Statt jede Mietzahlung von Hand einzutragen, importierst du deine Kontoauszüge.
 
 Unter **Bank → Konten** legst du mit **Bankverbindung anlegen** das Konto an, auf dem die Mieten eingehen, mit Name und IBAN. Hast du mehrere Konten, legst du jedes an. Führst du eine Buchhaltung, trägst du dazu die Kontonummer des Bankkontos in deinem Kontenplan ein, etwa 1200. Bei einem bestehenden Konto klickst du auf seinen Namen und ergänzt sie dort.
 
+Auch für den [automatischen Bankabruf](#bankabruf-statt-datei) legst du zuerst das Konto an. Ist der Abruf für dich verfügbar, kannst du danach direkt **Bankabruf einrichten** wählen und die nächsten beiden Schritte überspringen.
+
 ## 2. Kontoauszug herunterladen
 
 Lade im Online-Banking die Umsätze des gewünschten Zeitraums herunter. Am besten eignet sich **camt.053**, ein XML-Format, das jede Bank anbietet. Oft heißt es „Kontoauszug als XML“ oder „camt“. Mehrere Dateien darfst du als ZIP hochladen.
