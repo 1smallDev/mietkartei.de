@@ -1,13 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { count, eq } from 'drizzle-orm';
-import { addMonths, daysBetween, formatDate, today } from '#lib/dates.ts';
+import { daysBetween, formatDate, today } from '#lib/dates.ts';
 import { parseTask, type TaskFormErrors } from '#lib/forms/tasks.ts';
 import { listBankAccounts } from '#lib/server/bank/accounts.ts';
 import { bankSyncOffered, connectionActive, listConnections } from '#lib/server/bank/sync.ts';
 import { serviceProviderOptions } from '#lib/server/service-providers.ts';
 import { countUnmatched } from '#lib/server/bank/transactions.ts';
 import { costCategories } from '#lib/server/db/schema.ts';
+import { deadlineRange } from '#lib/server/deadline-reminders.ts';
 import { listDeadlines } from '#lib/server/deadlines.ts';
+import { countReceiptDrafts } from '#lib/server/documents.ts';
 import { leaseLabel, listLeases, listUnitsWithProperty } from '#lib/server/leases.ts';
 import { lettingLabel, lettingSuggestions, listLettings } from '#lib/server/lettings.ts';
 import { listBalances } from '#lib/server/ledger.ts';
@@ -56,7 +58,7 @@ export type FirstRun = {
 export type Reminder = {
 	/** Unique within the list: the kind and what it is about. */
 	id: string;
-	kind: 'arrears' | 'bank' | 'bank_import' | 'vacancy' | 'letting' | 'portal';
+	kind: 'receipt' | 'arrears' | 'bank' | 'bank_import' | 'vacancy' | 'letting' | 'portal';
 	title: string;
 	detail?: string;
 	/** Cents, for the arrears. */
@@ -89,7 +91,7 @@ function refusal(reason: TaskError): TaskFormErrors {
 	return { link: linkErrors[reason] };
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const accountId = requireAccount(locals);
 	// ?vorlage=<key> fills the create form from a template.
 	const template = taskTemplates.find((entry) => entry.key === url.searchParams.get('vorlage'));
@@ -97,6 +99,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const editId = url.searchParams.get('bearbeiten');
 	const editing = editId ? ((await getTask(locals.db, accountId, editId)) ?? null) : null;
 	const date = today();
+	const { months, to } = deadlineRange(url, cookies, date);
 	const [
 		deadlines,
 		tasks,
@@ -114,7 +117,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lettings,
 		suggestions
 	] = await Promise.all([
-		listDeadlines(locals.db, accountId, { to: addMonths(date, 12) }),
+		listDeadlines(locals.db, accountId, { today: date, to, reminders: 'visible' }),
 		listTasks(locals.db, accountId),
 		listProperties(locals.db, accountId, { archived: true }),
 		listLeases(locals.db, accountId),
@@ -137,9 +140,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lettingSuggestions(locals.db, accountId)
 	]);
 
-	const [meterReports, inquiries] = await Promise.all([
+	const [meterReports, inquiries, draftCount] = await Promise.all([
 		countMeterReports(locals.db, accountId),
-		countOpenInquiries(locals.db, accountId)
+		countOpenInquiries(locals.db, accountId),
+		countReceiptDrafts(locals.db, accountId)
 	]);
 	// Rückstand is what is overdue today, not this month's rent before its due day.
 	const arrears = balances.filter((balance) => balance.overdue > 0);
@@ -165,6 +169,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// checkbox and go away once the matter is handled where they link to. While setting up, the
 	// first-run checklist stands in for them.
 	const reminders: Reminder[] = [];
+	if (draftCount > 0) {
+		reminders.push({
+			id: 'receipt',
+			kind: 'receipt',
+			title: draftCount === 1 ? '1 Beleg prüfen' : `${draftCount} Belege prüfen`,
+			href: '/betriebskosten/belege/eingang'
+		});
+	}
 	// Actual tenant messages need attention even before the landlord sets up a bank account.
 	for (const inquiry of inquiries) {
 		const lease = leases.find((row) => row.id === inquiry.leaseId);
@@ -287,6 +299,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 	return {
 		today: date,
+		months,
 		reminders,
 		firstRun: settingUp ? firstRun : null,
 		template: template

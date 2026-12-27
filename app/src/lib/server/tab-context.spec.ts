@@ -9,14 +9,17 @@ import {
 	bankAccounts,
 	billingCircles,
 	co2CostSplits,
+	coOwners,
 	contraAccounts,
 	depositSettlements,
 	depositTransactions,
 	documents,
 	equipment,
 	insurancePolicies,
+	loans,
 	letterTemplates,
 	meters,
+	propertyShares,
 	units
 } from './db/schema';
 import { usesBookkeeping } from './tab-context';
@@ -33,10 +36,12 @@ it('keeps the context of each property separate, including historical records', 
 		hasMeters: false,
 		hasEquipment: false,
 		hasPolicies: false,
+		hasLoans: false,
 		multipleUnits: false,
 		hasCircles: false,
 		hasCostItems: false,
-		hasAssociationStatements: false
+		hasAssociationStatements: false,
+		hasShares: false
 	};
 	expect(await load(propertyId)).toMatchObject(empty);
 	await db.insert(documents).values({
@@ -52,6 +57,16 @@ it('keeps the context of each property separate, including historical records', 
 	await db.insert(meters).values({ ...scope, kind: 'heat', unit: 'kWh', removedAt: '2025-01-01' });
 	await db.insert(equipment).values({ ...scope, kind: 'heating', name: 'Therme' });
 	await db.insert(billingCircles).values({ ...scope, name: 'Haus A' });
+	await db.insert(loans).values({
+		...scope,
+		bank: 'Hausbank',
+		principal: 10000000,
+		disbursementDate: '2025-01-01',
+		annualRate: 3,
+		payment: 60000,
+		fixedUntilDate: '2035-01-01',
+		leadMonths: 6
+	});
 	await db.insert(insurancePolicies).values({
 		...scope,
 		kind: 'building',
@@ -69,16 +84,26 @@ it('keeps the context of each property separate, including historical records', 
 		feesDue: 54000
 	});
 	await seedCostItem(db, 'a', propertyId);
+	const [owner] = await db.insert(coOwners).values({ accountId: 'a', name: 'Anna' }).returning();
+	await db.insert(propertyShares).values({
+		...scope,
+		coOwnerId: owner.id,
+		fromYear: 2025,
+		basisPoints: 10_000,
+		position: 0
+	});
 	expect(await load(propertyId)).toMatchObject({
 		property: { id: propertyId },
 		hasCorrespondence: true,
 		hasMeters: true,
 		hasEquipment: true,
 		hasPolicies: true,
+		hasLoans: true,
 		multipleUnits: false,
 		hasCircles: true,
 		hasCostItems: true,
-		hasAssociationStatements: true
+		hasAssociationStatements: true,
+		hasShares: true
 	});
 	await db.insert(units).values({ ...scope, name: 'DG', kind: 'apartment' });
 	expect(await load(propertyId)).toMatchObject({ multipleUnits: true });

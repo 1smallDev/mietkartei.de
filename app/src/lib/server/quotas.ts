@@ -19,6 +19,7 @@ import {
 	equipment,
 	expenses,
 	insurancePolicies,
+	loans,
 	lettings,
 	letterTemplates,
 	viewingSlots,
@@ -27,8 +28,11 @@ import {
 	appointmentSlots,
 	appointmentBookings,
 	associationStatements,
+	associationStatementLines,
 	taxSelfUse,
 	taxYears,
+	coOwners,
+	propertyShares,
 	invitations,
 	leasePersons,
 	leases,
@@ -112,6 +116,7 @@ export const QUOTAS = {
 	tasks: { table: tasks, max: 20_000, label: 'Aufgaben' },
 	equipment: { table: equipment, max: 20_000, label: 'Geräte' },
 	serviceProviders: { table: serviceProviders, max: 2_000, label: 'Dienstleister' },
+	loans: { table: loans, max: 2000, label: 'Darlehen' },
 	insurancePolicies: { table: insurancePolicies, max: 2_000, label: 'Versicherungen' },
 	lettings: { table: lettings, max: 2_000, label: 'Neuvermietungen' },
 	/** Deleted with their letting after the retention period. */
@@ -126,9 +131,16 @@ export const QUOTAS = {
 		max: 5_000,
 		label: 'Hausgeldabrechnungen'
 	},
+	associationStatementLines: {
+		table: associationStatementLines,
+		max: 200_000,
+		label: 'Positionen der Hausgeldabrechnungen'
+	},
 	/** One per property and year. */
 	taxYears: { table: taxYears, max: 50_000, label: 'Steuerjahre' },
 	taxSelfUse: { table: taxSelfUse, max: 50_000, label: 'Zeiträume der Eigennutzung' },
+	coOwners: { table: coOwners, max: 2_000, label: 'Eigentümerprofile' },
+	propertyShares: { table: propertyShares, max: 50_000, label: 'Eigentumsanteile' },
 	/** Closed invitations stay until a month after their expiry; this bounds them in between. */
 	invitations: { table: invitations, max: 500, label: 'Einladungen' },
 	/** Requests to change an email address; each user may make five a day. */

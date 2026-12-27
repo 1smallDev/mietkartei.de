@@ -10,6 +10,7 @@ import {
 	appointmentBookings,
 	appointmentSlots,
 	appointments,
+	associationStatementLines,
 	associationStatements,
 	auditLog,
 	bankAccounts,
@@ -25,6 +26,7 @@ import {
 	costItemUnitAmounts,
 	costItems,
 	depositSettlements,
+	deadlineReminders,
 	depositTransactions,
 	dismissedHints,
 	documents,
@@ -33,6 +35,7 @@ import {
 	expenses,
 	handoverProtocols,
 	insurancePolicies,
+	loans,
 	invitations,
 	leasePersons,
 	leaseTenants,
@@ -54,6 +57,7 @@ import {
 	paymentReminders,
 	payments,
 	properties,
+	propertyShares,
 	rentChanges,
 	rentCharges,
 	sessions,
@@ -106,11 +110,13 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 		]
 	],
 	[contraAccounts, [[matchingRules.contraAccountId, 'delete']]],
+	[associationStatements, [[associationStatementLines.statementId, 'delete']]],
 	[
 		costItems,
 		[
 			[costItemUnitAmounts.costItemId, 'delete'],
 			[statementReceiptShares.costItemId, 'delete'],
+			[associationStatementLines.costItemId, 'clear'],
 			[documents.costItemId, 'clear'],
 			[expenses.costItemId, 'clear']
 		]
@@ -119,7 +125,8 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 		documents,
 		[
 			[tenantMeterReports.documentId, 'clear'],
-			[statementReceiptShares.documentId, 'delete']
+			[statementReceiptShares.documentId, 'delete'],
+			[associationStatements.documentId, 'clear']
 		]
 	],
 	[
@@ -156,6 +163,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[payments.leaseId, 'delete'],
 			[rentChanges.leaseId, 'delete'],
 			[rentCharges.leaseId, 'delete'],
+			[deadlineReminders.leaseId, 'delete'],
 			[tasks.leaseId, 'clear'],
 			[tenantMeterReports.leaseId, 'delete'],
 			[tenantPortals.leaseId, 'delete']
@@ -203,11 +211,14 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[equipment.propertyId, 'delete'],
 			[expenses.propertyId, 'clear'],
 			[insurancePolicies.propertyId, 'delete'],
+			[loans.propertyId, 'delete'],
 			[meters.propertyId, 'delete'],
 			[operatingCostStatements.propertyId, 'delete'],
 			[otherBookings.propertyId, 'clear'],
+			[deadlineReminders.propertyId, 'delete'],
 			[tasks.propertyId, 'clear'],
 			[taxYears.propertyId, 'delete'],
+			[propertyShares.propertyId, 'delete'],
 			[units.propertyId, 'delete']
 		]
 	],

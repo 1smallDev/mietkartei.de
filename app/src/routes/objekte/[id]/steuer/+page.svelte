@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDate } from '#lib/dates.ts';
 	import { enhance } from '$app/forms';
 	import Alert from '#lib/components/Alert.svelte';
 	import Field from '#lib/components/Field.svelte';
@@ -7,6 +8,7 @@
 	import Money from '#lib/components/Money.svelte';
 	import PreviewLink from '#lib/components/PreviewLink.svelte';
 	import SortHeader from '#lib/components/SortHeader.svelte';
+	import { percentOf, SHARE_NOTE } from '#lib/domain/ownership.ts';
 	import { FORM_YEAR, type TaxLine } from '#lib/domain/tax.ts';
 	import { formatNumber } from '#lib/format.ts';
 	import type { FieldErrors } from '#lib/forms/fields.ts';
@@ -85,6 +87,35 @@
 	</p>
 </Alert>
 
+{#if form?.form === 'rentYear'}<Alert tone="danger"><p>{form.message}</p></Alert>{/if}
+{#if data.januaryRents.length}
+	<section id="januarmiete" aria-labelledby="rent-review">
+		<h2 id="rent-review">Januarmiete und Zehntagesregel</h2>
+		<p>
+			Prüfe, ob die Zahlung eine regelmäßig wiederkehrende Miete für Januar ist. Zahlung und
+			Fälligkeit müssen zwischen dem 22. Dezember und dem 10. Januar liegen (§ 11 EStG). Die Auswahl
+			gilt für beide Steuerjahre und lässt das Bankdatum unverändert.
+		</p>
+		{#each data.januaryRents as row (row.id)}
+			<form method="POST" action="?/rentYear" use:enhance class="row">
+				<input type="hidden" name="id" value={row.id} />
+				<input type="hidden" name="year" value={data.year} />
+				<input type="hidden" name="january" value={row.january} />
+				<input type="hidden" name="mode" value={row.confirmed ? 'undo' : 'confirm'} />
+				<span
+					>{row.unit} · <Money cents={row.amount} /> am {formatDate(row.date)} · Miete Januar {row.january}{row.due
+						? `, fällig am ${formatDate(row.due)}`
+						: ''} · Steuerjahr {row.confirmed ? row.january : row.january - 1}</span
+				>
+				<button class="secondary small"
+					>{row.confirmed
+						? 'Zuordnung zurücknehmen'
+						: `Als Januarmiete für ${row.january} bestätigen`}</button
+				>
+			</form>
+		{/each}
+	</section>
+{/if}
 <Hints hints={data.hints} blockingLabel="Ergebnis prüfen" />
 
 <dl class="card details" aria-label="Ergebnis {data.year}">
@@ -95,6 +126,48 @@
 	<dt>{tax.result < 0 ? 'Verlust' : 'Überschuss'} (Zeile 85)</dt>
 	<dd><strong><Money cents={tax.result} signed /></strong></dd>
 </dl>
+
+{#if tax.owners?.length}
+	<section aria-labelledby="owners">
+		<h2 id="owners">Aufteilung nach Eigentumsanteilen</h2>
+		<p class="muted">{SHARE_NOTE}</p>
+		<div class="table-wrap">
+			<table class="table">
+				<thead
+					><tr
+						><th>Eigentümer</th><th class="number">Anteil</th><th class="number">Einnahmen</th><th
+							class="number">Werbungskosten</th
+						><th class="number">Ergebnis</th><th>Einzelblatt</th></tr
+					></thead
+				>
+				<tbody>
+					{#each tax.owners as owner (owner.coOwnerId)}
+						<tr>
+							<td>{owner.name}</td>
+							<td class="number">{percentOf(owner.basisPoints)} %</td>
+							<td class="number"><Money cents={owner.incomeTotal} /></td>
+							<td class="number"><Money cents={owner.costsTotal} /></td>
+							<td class="number"><Money cents={owner.result} signed /></td>
+							<td
+								><PreviewLink
+									title="Anteil von {owner.name} {data.year}"
+									ariaLabel="PDF für {owner.name}"
+									href="/objekte/{property.id}/steuer/pdf?jahr={data.year}&anteil={encodeURIComponent(
+										owner.coOwnerId
+									)}">PDF</PreviewLink
+								></td
+							>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<p class="small muted">
+			<a href="/objekte/{property.id}/eigentum{query}">Anteile bearbeiten</a> · Die Einzelblätter enthalten
+			die jeweilige Steuernummer und DATEV-Nummern, sofern hinterlegt.
+		</p>
+	</section>
+{/if}
 
 {#snippet lineTable(title: string, lines: TaxLine[], totalLabel: string, total: number)}
 	<section aria-label={title}>
@@ -315,6 +388,12 @@
 		</div>
 	</form>
 </section>
+
+{#if !tax.owners?.length && data.role === 'owner'}
+	<p class="small">
+		<a href="/objekte/{property.id}/eigentum{query}">Eigentumsanteile ab {data.year} hinterlegen</a>
+	</p>
+{/if}
 
 {#if property.kind === 'condominium'}
 	<p class="muted">
