@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from './db';
-import { accounts, auditLog, payments, rentCharges } from './db/schema';
+import { bankAccounts, auditLog, payments, rentCharges } from './db/schema';
 import {
 	arrearsOn,
 	createSettlement,
@@ -47,7 +47,13 @@ beforeEach(async () => {
 		source: 'manual',
 		note: 'Mieten'
 	});
-	await db.update(accounts).set({ iban: 'DE02120300000000202051' }).where(eq(accounts.id, 'a'));
+	await db.insert(bankAccounts).values({
+		id: 'r',
+		accountId: 'a',
+		iban: 'DE02120300000000202051',
+		name: 'Bank',
+		holder: 'Erika Muster'
+	});
 });
 
 describe('createSettlement', () => {
@@ -86,6 +92,17 @@ describe('createSettlement', () => {
 		expect(audit.map((entry) => entry.summary)).toContainEqual(
 			expect.stringContaining('Kautionsabrechnung vom 15.02.2026 erstellt')
 		);
+	});
+
+	it('does not store a payment recipient when the landlord declines the offset', async () => {
+		expect(
+			await createSettlement(db, contextA, leaseId, { ...input, offsetArrears: false })
+		).toMatchObject({ ok: true });
+		expect(await getSettlement(db, 'a', leaseId)).toMatchObject({
+			remaining: 80000,
+			paymentIban: null,
+			paymentHolder: null
+		});
 	});
 
 	it('adds a GiroCode for arrears the deposit does not cover', async () => {
