@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lte, min, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, min, notExists, sql } from 'drizzle-orm';
 import { formatDate } from '../dates';
 import { canSpread, taxTreatmentOnEdit } from '../domain/tax-allocation';
 import { PORTFOLIO_SCOPE } from '../expense-scope';
@@ -9,7 +9,14 @@ import { auditEntry, type AuditContext } from './audit';
 import type { Database } from './db';
 import { runBatch } from './db/batch';
 import { deleteWithDependents } from './db/dependents';
-import { documents, expenses, properties, serviceProviders, units } from './db/schema';
+import {
+	associationStatements,
+	documents,
+	expenses,
+	properties,
+	serviceProviders,
+	units
+} from './db/schema';
 import { assertQuota } from './quotas';
 
 // Ausgaben: money the landlord paid out, for a unit, a property or the portfolio as a whole.
@@ -209,7 +216,8 @@ export async function updateExpense(
 	await runBatch(db, [
 		db.update(expenses).set(row).where(ofAccount),
 		// Receipts filed where the expense was move along; links set on purpose elsewhere stay, and
-		// so does a receipt that is also a Beleg of the Betriebskosten, which belongs to its property.
+		// so does a receipt that is also a Beleg of the Betriebskosten or the original PDF of a WEG
+		// statement, which belong to their property.
 		db
 			.update(documents)
 			.set({ propertyId: scope.propertyId, unitId: scope.unitId })
@@ -218,6 +226,17 @@ export async function updateExpense(
 					eq(documents.accountId, accountId),
 					eq(documents.expenseId, expenseId),
 					isNull(documents.costItemId),
+					notExists(
+						db
+							.select({ one: sql`1` })
+							.from(associationStatements)
+							.where(
+								and(
+									eq(associationStatements.accountId, accountId),
+									eq(associationStatements.documentId, documents.id)
+								)
+							)
+					),
 					sql`${documents.propertyId} is ${existing.propertyId}`,
 					sql`${documents.unitId} is ${existing.unitId}`
 				)

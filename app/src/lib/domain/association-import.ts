@@ -48,7 +48,7 @@ export type Suggestion = ImportLine & {
 const categories: [RegExp, number][] = [
 	[/grundsteuer/, 1],
 	[/heiz.*warmwasser|warmwasser.*heiz/, 6],
-	[/heiz|fernwärme|brennstoff/, 4],
+	[/heiz|fernwärme|brennstoff|wärmekosten/, 4],
 	[/warmwasser/, 5],
 	[/abwasser|entwässerung|niederschlagswasser|schmutzwasser|kanalgebühr/, 3],
 	[/kaltwasser|frischwasser|wasserversorgung|wasserkosten|^wasser\b/, 2],
@@ -125,7 +125,7 @@ export function classifyAssociationLine(
 // German currency amounts. An integer needs a currency marker, so account numbers, years,
 // weights and page numbers are not mistaken for costs. A trailing minus denotes a credit.
 const money =
-	/(?<![\d.,])([+−-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2}(?!\d)|,[-–]|(?=\s*(?:€|EUR\b))))\s*([-−](?!\s*\d))?\s*(?:€|EUR\b)?/gi;
+	/(?<![\d.,])([+−-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{2}(?!\d)|,[-–]|(?=\s*(?:€|EUR\b))))(?!\s*%)(?:\s*([-−](?!\s*\d)))?(?:\s*(?:€|EUR\b))?/gi;
 const fraction = /(?<![\d.,])(\d[\d.]*(?:,\d+)?)\s*(?:\/|von)\s*(\d[\d.]*(?:,\d+)?)/i;
 const keyName = /\b(?:MEA|Miteigentumsanteile?|Wohnfläche|Einheiten|WE|Personen|qm)\b|m²/i;
 const weight = (value: string) => Number(value.replaceAll('.', '').replace(',', '.'));
@@ -167,7 +167,9 @@ function readLine(source: SourceLine, separateColumns: boolean): Suggestion | un
 		source: { ...source, text, amountRange: { start, end } },
 		description: description.slice(0, 200),
 		amount:
-			classification.kind === 'statedBalance' && /guthaben/i.test(description)
+			classification.kind === 'statedBalance' &&
+			/guthaben/i.test(description) &&
+			!/nachzahlung|nachschuss/i.test(description)
 				? -Math.abs(amount)
 				: amount,
 		associationTotal: amounts.length >= 2 ? amountOf(amounts[0]) : undefined,
@@ -175,6 +177,18 @@ function readLine(source: SourceLine, separateColumns: boolean): Suggestion | un
 		keyShare: ratio ? weight(ratio[1]) : weights ? weight(weights[2]) : undefined,
 		keyTotal: ratio ? weight(ratio[2]) : weights ? weight(weights[1]) : undefined
 	};
+}
+
+const heatingText =
+	/heiz|warmwasser|fernwärme|wärmekosten|wärmedienst|wärmeabrechnung|messdienst|verbrauch/i;
+
+function isAssociationHeading(text: string) {
+	return (
+		!heatingText.test(text) &&
+		/wirtschaftsjahr|hausgeldabrechnung|weg[- ]?abrechnung|^\s*(?:jahres|einzel)abrechnung\b/i.test(
+			text
+		)
+	);
 }
 
 // The selected pages may contain a second unit or a previous year's statement.
@@ -191,19 +205,19 @@ function statementScope(lines: SourceLine[]) {
 		if (text.length > 2000) continue;
 		const trimmed = text.trim();
 		const firstAmount = text.search(money);
-		const isHeatingText = /heiz|warmwasser|messdienst|verbrauch/i.test(text);
 		// Heating providers also print "Abrechnungszeitraum" or "Einzelabrechnung Heizkosten".
 		// Only a non-heating WEG header starts a new section and resets annex tracking.
-		const associationHeading =
-			!isHeatingText &&
-			/wirtschaftsjahr|hausgeldabrechnung|weg[- ]?abrechnung|^\s*(?:jahres|einzel)abrechnung\b/i.test(
-				text
-			);
+		const associationHeading = isAssociationHeading(text);
 		if (associationHeading) {
 			inHeatingAnnex = false;
 			inAnnex = false;
 		} else {
-			if (firstAmount < 0 && heatingHeading.test(trimmed)) inHeatingAnnex = true;
+			const headingOrBalance =
+				firstAmount < 0 ||
+				/\b(?:saldo|zwischensaldo|nachzahlung|nachschuss|guthaben|abrechnungsspitze)\b/i.test(
+					trimmed
+				);
+			if (headingOrBalance && heatingHeading.test(trimmed)) inHeatingAnnex = true;
 			if (/entwicklung der.*rücklage|§\s*35\s*a|haushaltsnahe dienstleistungen/i.test(text))
 				inAnnex = true;
 		}
@@ -235,7 +249,8 @@ function statementScope(lines: SourceLine[]) {
 		if (inHeatingAnnex || inAnnex) continue;
 		if (
 			!associationHeading &&
-			(/leistung|lieferung|verbrauch|heiz|warmwasser|messdienst/i.test(text) ||
+			(/leistung|lieferung/i.test(text) ||
+				heatingText.test(text) ||
 				/vorjahr|vortrag|saldo aus|nachzahlung aus|guthaben aus|beschluss|wirtschaftsplan/i.test(
 					text
 				))
@@ -284,7 +299,7 @@ function statementScope(lines: SourceLine[]) {
 }
 
 const heatingHeading =
-	/^(?:anlage\s*[:–-]?\s*)?(?:(?:einzel|jahres|nebenkosten|kosten)?abrechnung\s+(?:für\s+)?(?:heiz(?:ungs?)?(?:[- ]+und\s+warmwasser)?(?:kosten)?|warmwasser(?:kosten)?)|(?:heiz(?:[- ]+und\s+warmwasser)?(?:kosten)?|warmwasser(?:kosten)?|verbrauchs|wärme(?:dienst)?)abrechnung|messdienst)\b/i;
+	/^(?:(?:anlage(?:\s+[\da-z]+)?\s*[:–-]?|(?:techem|ista|minol|brunata|kalorimeta|kalo|metrona|noventic|bfw|ecolab)\b(?:\s*[:–-])?)\s+)*(?:(?:einzel|jahres|nebenkosten|kosten)?abrechnung\s+(?:(?:für|der)\s+)?(?:heiz(?:ungs?|kosten)?(?:[- ]+und\s+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|fernwärme(?:kosten)?|wärme(?:kosten)?)|(?:heiz(?:ungs?|kosten)?(?:[- ]+und\s+warmwasser(?:kosten)?)?|warmwasser(?:kosten)?|verbrauchs|fernwärme(?:kosten)?|wärme(?:kosten|dienst)?|messdienst)abrechnung|messdienst)\b/i;
 const periodPattern =
 	/\b(\d{1,2}\.\d{1,2}\.\d{2,4})\s*(?:bis|[-–—])\s*(\d{1,2}\.\d{1,2}\.\d{2,4})\b/i;
 const yearPattern =
@@ -315,35 +330,48 @@ function matchLabor(suggestions: Suggestion[]) {
 	}
 }
 
-/** Only omit a separate breakdown if it accounts for an earlier WEG charge in full. */
+/**
+ * Omits a trailing Messdienst breakdown when the WEG table already billed an overlapping heating
+ * scope, while preserving genuinely separate hot-water-only annexes (e.g. Heizung before +
+ * Warmwasserabrechnung after).
+ */
 function checkHeatingBreakdown(rows: Suggestion[], start: number) {
 	const heating = (row: Suggestion) => row.kind === 'allocableCosts' && isHeating(row.betrkvItem);
 	const details = rows.slice(start).filter(heating);
 	if (!details.length) return;
 	const earlier = rows.slice(0, start).filter(heating);
-	const prior = new Set(earlier.map((row) => row.amount));
-	if (!prior.size) return;
-	const earlierTotal = earlier.reduce((sum, row) => sum + row.amount, 0);
-	if (earlier.length > 1 && earlierTotal) prior.add(earlierTotal);
+	if (!earlier.length) return;
+	const earlierItems = new Set(earlier.map((row) => row.betrkvItem));
+	const detailItems = new Set(details.map((row) => row.betrkvItem));
+	const earlierAmounts = new Set(earlier.map((row) => row.amount));
+	const disjoint =
+		earlierItems.size === 1 &&
+		detailItems.size === 1 &&
+		((earlierItems.has(4) && detailItems.has(5)) || (earlierItems.has(5) && detailItems.has(4))) &&
+		!details.some((row) => earlierAmounts.has(row.amount));
+	if (disjoint) return;
+
 	const hint =
 		'Die Aufschlüsselung des Messdienstes entspricht einer früheren Position. Prüfe, ob sie dort schon enthalten ist.';
-	const omit = (list: Suggestion[]) => {
-		for (const row of list) {
+	for (const row of details) {
+		row.kind = 'ignore';
+		row.hint = hint;
+	}
+	// Ignore annex-own prepayments, balances or totals when the WEG main table already provides them.
+	const priorKinds = new Set(rows.slice(0, start).map((row) => row.kind));
+	for (const row of rows.slice(start)) {
+		if (
+			(row.kind === 'feesDue' ||
+				row.kind === 'statedBalance' ||
+				row.kind === 'checkTotal' ||
+				row.kind === 'checkAllocable' ||
+				row.kind === 'checkNonAllocable') &&
+			priorKinds.has(row.kind)
+		) {
 			row.kind = 'ignore';
 			row.hint = hint;
 		}
-	};
-	const total = details.reduce((sum, row) => sum + row.amount, 0);
-	if (total && prior.has(total)) {
-		omit(details);
-		return;
 	}
-	const exact = details.filter((row) => prior.has(row.amount));
-	if (!exact.length) return;
-	omit(exact);
-	const rest = details.filter((row) => !prior.has(row.amount));
-	const restTotal = rest.reduce((sum, row) => sum + row.amount, 0);
-	if (rest.length && restTotal && prior.has(restTotal)) omit(rest);
 }
 
 export function suggestAssociation(lines: SourceLine[]) {
@@ -363,13 +391,26 @@ export function suggestAssociation(lines: SourceLine[]) {
 		const line = readLine(source, columnsPage === source.page);
 		if (!line) {
 			const header = source.text.trim().toLowerCase();
-			if (heatingHeading.test(header)) heatingStart ??= suggestions.length;
+			const isHeatingHeader = heatingHeading.test(header);
+			if (isHeatingHeader) heatingStart ??= suggestions.length;
 			if (/§\s*35\s*a|haushaltsnahe dienstleistungen|entwicklung der.*rücklage/.test(header))
 				section = 'annex';
-			else if (/nicht[- ]*(umlagefähig|umlegbar)/.test(header)) section = 'landlord';
-			else if (/umlagefähig|umlegbar|einzelabrechnung|abrechnungsergebnis/.test(header))
+			else if (section === 'annex') {
+				if (isAssociationHeading(source.text)) section = undefined;
+			} else if (/nicht[- ]*(umlagefähig|umlegbar)/.test(header)) section = 'landlord';
+			else if (
+				!isHeatingHeader &&
+				/umlagefähig|umlegbar|einzelabrechnung|abrechnungsergebnis/.test(header)
+			)
 				section = undefined;
 			continue;
+		}
+		if (
+			heatingHeading.test(source.text.trim()) &&
+			line.kind !== 'allocableCosts' &&
+			line.kind !== 'nonAllocableCosts'
+		) {
+			heatingStart ??= suggestions.length;
 		}
 		if (reversedPage === source.page && line.associationTotal !== undefined) {
 			line.kind = 'ignore';
