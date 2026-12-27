@@ -210,16 +210,14 @@ describe('the letters of a lease', () => {
 	});
 
 	it('keeps the original rent account and holder in a GiroCode after a change', async () => {
-		await db
-			.insert(bankAccounts)
-			.values({
-				id: 'r',
-				accountId: 'a',
-				iban: 'DE02120300000000202051',
-				name: 'Bank',
-				holder: 'Erika Muster',
-				fromProfile: true
-			});
+		await db.insert(bankAccounts).values({
+			id: 'r',
+			accountId: 'a',
+			iban: 'DE02120300000000202051',
+			name: 'Bank',
+			holder: 'Erika Muster',
+			fromProfile: true
+		});
 		const result = await createReminder(db, contextA, leaseId, input);
 		if (!result?.ok) throw new Error('setup failed');
 		const blocks = (await reminderLetter(db, 'a', leaseId, result.id))!.letter.blocks!;

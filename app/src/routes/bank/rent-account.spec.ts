@@ -51,15 +51,13 @@ it('lets only the owner assign an own account and refuses to delete active assig
 	]);
 	expect(await recipient()).toMatchObject({ paymentHolder: 'Haus', bankName: 'Commerzbank' });
 	expect(await bankDataDates(db, 'a', '2026-01-01')).toEqual([]);
-	await db
-		.insert(bankAccounts)
-		.values({
-			accountId: 'a',
-			id: 'secondary',
-			name: 'Zweitkonto',
-			holder: 'Erika',
-			iban: 'DE02120300000000202051'
-		});
+	await db.insert(bankAccounts).values({
+		accountId: 'a',
+		id: 'secondary',
+		name: 'Zweitkonto',
+		holder: 'Erika',
+		iban: 'DE02120300000000202051'
+	});
 	expect((await recipient()).iban).toBeNull();
 	expect(
 		await propertyPage(routeEvent(db, { user: managerA, params: { id: propertyId } }))

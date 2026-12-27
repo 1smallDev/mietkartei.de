@@ -47,15 +47,13 @@ beforeEach(async () => {
 		source: 'manual',
 		note: 'Mieten'
 	});
-	await db
-		.insert(bankAccounts)
-		.values({
-			id: 'r',
-			accountId: 'a',
-			iban: 'DE02120300000000202051',
-			name: 'Bank',
-			holder: 'Erika Muster'
-		});
+	await db.insert(bankAccounts).values({
+		id: 'r',
+		accountId: 'a',
+		iban: 'DE02120300000000202051',
+		name: 'Bank',
+		holder: 'Erika Muster'
+	});
 });
 
 describe('createSettlement', () => {
