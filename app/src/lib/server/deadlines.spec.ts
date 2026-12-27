@@ -7,6 +7,7 @@ import type { Database } from './db';
 import {
 	co2CostSplits,
 	depositTransactions,
+	loans,
 	meterReadings,
 	meters,
 	operatingCostStatements,
@@ -17,6 +18,7 @@ import {
 } from './db/schema';
 import { createPolicy } from './insurance';
 import { createLease, type LeaseInput } from './leases';
+import { dueNotices } from './notifications';
 import { contextA, contextB, leaseInput, seedTenant, seedUnit, testDatabase } from './testing';
 
 // Every date below is worked out by hand from the rules in deadlines.ts; the fixed "today" keeps
@@ -65,6 +67,35 @@ async function dates(kind: Deadline['kind'], today: string) {
 		.filter((row) => row.kind === kind)
 		.map((row) => row.date);
 }
+
+it('keeps a postponed refinancing reminder through its chosen date after the fixed term', async () => {
+	const { propertyId } = await seedUnit(db, 'a');
+	await db.insert(loans).values({
+		accountId: 'a',
+		propertyId,
+		bank: 'Bank A',
+		principal: 10000000,
+		disbursementDate: '2024-01-01',
+		annualRate: 3,
+		payment: 60000,
+		fixedUntilDate: '2034-01-01',
+		leadMonths: 6
+	});
+	const [review] = await list('loan_review');
+	expect(review.date).toBe('2033-07-01');
+	const remindOn = '2034-01-04';
+	await save(review, '2033-07-01', { remindOn });
+	expect(await dates('loan_review', '2034-01-02')).toEqual([remindOn]);
+	expect(await listDeadlines(db, 'a', { today: remindOn })).toEqual([]);
+	const feed = (await calendarEntries(db, 'a', 'https://example.org', remindOn)).filter(
+		(row) => row.kind === 'loan_review'
+	);
+	expect(feed).toMatchObject([
+		{ date: remindOn, description: expect.stringContaining('01.01.2034') }
+	]);
+	expect(dueNotices(feed, new Map(), remindOn)).toHaveLength(1);
+	expect(await dates('loan_review', '2034-01-05')).toEqual([]);
+});
 
 describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
 	it('keeps a reminder and its calendar entry when a draft changes the link for the same period', async () => {
