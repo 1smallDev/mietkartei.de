@@ -24,11 +24,12 @@
 		!data.ownerOnly && page.url.searchParams.has('neu') && !(form && 'created' in form)
 	);
 	// What the dialog created, named above the list once it has closed.
-	let created = $state<string>();
+	let savedId = $state<string>();
 	$effect(() => {
-		if (creating) created = undefined;
+		if (creating) savedId = undefined;
 	});
-	const createdName = $derived(created ?? (form && 'created' in form ? form.created : undefined));
+	const createdId = $derived(savedId ?? (form && 'created' in form ? form.created : undefined));
+	const created = $derived(data.bankAccounts.find((account) => account.id === createdId));
 	// ?bearbeiten=<id> opens a bank account in its dialog.
 	const opened = $derived(
 		data.bankAccounts.find((account) => account.id === page.url.searchParams.get('bearbeiten'))
@@ -54,8 +55,15 @@
 	{#if message}
 		<Alert tone="danger"><p>{message}</p></Alert>
 	{/if}
-	{#if createdName && !creating}
-		<p role="status">„{createdName}“ wurde angelegt.</p>
+	{#if created && !creating}
+		<p role="status">
+			„{created.name}“ wurde angelegt.
+			{#if data.sync && !data.sync[created.id]}
+				<a class="button secondary small" href="/bank/konten/{created.id}/abruf"
+					>Bankabruf einrichten</a
+				>
+			{/if}
+		</p>
 	{/if}
 	{#if form && 'ended' in form}
 		<Alert tone="success"><p>Der Bankabruf ist beendet. Die Umsätze bleiben erhalten.</p></Alert>
@@ -81,7 +89,9 @@
 	{#if data.bankAccounts.length === 0}
 		<EmptyState
 			title="Noch keine Bankverbindung"
-			text="Lege das Konto an, auf dem die Mieten eingehen. Danach kannst du Kontoauszüge importieren."
+			text={data.sync
+				? 'Lege zuerst dein Mietkonto mit der IBAN an. Danach kannst du den automatischen Bankabruf einrichten oder Kontoauszüge importieren.'
+				: 'Lege das Konto an, auf dem die Mieten eingehen. Danach kannst du Kontoauszüge importieren.'}
 		/>
 	{:else}
 		<div class="table-wrap">
@@ -161,14 +171,28 @@
 		</div>
 	{/if}
 
+	{#if !data.sync && !data.hosted && !data.demo}
+		<p class="muted small">
+			Der automatische Bankabruf ist für deinen Zugang nicht verfügbar.
+			<a href="https://docs.mietkartei.de/selbst-hosten/#bankabruf"
+				>Bankabruf beim Selbsthosten einrichten</a
+			>
+		</p>
+	{/if}
+
 	{#if creating}
 		<FormDialog
 			title="Bankverbindung anlegen"
 			action="?/create"
 			submitLabel="Bankverbindung anlegen"
 			close="/bank/konten"
-			onsaved={(saved) => (created = String(saved?.created ?? ''))}
+			onsaved={(saved) => (savedId = String(saved?.created ?? ''))}
 		>
+			{#if data.sync}
+				<p class="muted form-wide">
+					Nach dem Anlegen kannst du für diese IBAN den automatischen Bankabruf einrichten.
+				</p>
+			{/if}
 			<Field label="Bezeichnung" error={errors?.name}>
 				<input
 					name="name"
