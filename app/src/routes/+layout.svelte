@@ -31,6 +31,7 @@
 	import PriceIndex from './einstellungen/vpi/+page.svelte';
 	import Appearance from './einstellungen/darstellung/+page.svelte';
 	import Updates from './einstellungen/updates/+page.svelte';
+	import Paperless from './einstellungen/paperless/+page.svelte';
 
 	let { data, children }: LayoutProps = $props();
 	onMount(mobileViewport);
@@ -65,6 +66,7 @@
 		'/einstellungen/datenuebernahme': DataImport,
 		'/abo': Subscription,
 		'/einstellungen/updates': Updates,
+		'/einstellungen/paperless': Paperless,
 		'/einstellungen/konto': Account
 	};
 

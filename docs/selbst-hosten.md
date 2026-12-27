@@ -175,6 +175,19 @@ Lege die Datei ins Datenverzeichnis und setze `MAP_TILES_PATH=/data/deutschland.
 
 Einmal am Tag – und jederzeit per Klick unter **Einstellungen → Updates** – prüft eine selbst gehostete Installation (mit Docker oder bei Cloudflare) anhand von `https://mietkartei.de/releases.json`, ob neue stabile Versionen erschienen sind. Dabei werden keine Konto- oder Nutzerdaten übertragen. Liegen neuere Versionen vor, sehen Kontoinhaber (Vermieter) an der Versionsnummer unten in der Seitenleiste die Anzahl der verpassten Releases (ab zehn als `9+`), und unter **Einstellungen → Updates** stehen die deutschen Versionshinweise samt Anleitung zum Aktualisieren. Mit `UPDATE_CHECK_URL=off` schaltest du die Abfrage ab; die Änderungen bis zur installierten Version bleiben dort weiter lesbar.
 
+## Paperless-ngx
+
+Als Kontoinhaber kannst du unter **Einstellungen → Paperless-ngx** PDFs direkt aus deiner eigenen [Paperless-ngx-Instanz](https://docs.paperless-ngx.com/) holen. Du startest jeden Import von Hand. Dokumente und Tags in Paperless bleiben unverändert.
+
+1. Hinterlege als Betreiber in Docker oder im eigenen Worker bei `PAPERLESS_ALLOWED_URLS` die vollständige Basisadresse ohne `/api`, etwa `https://papier.example.org`. Trenne mehrere Adressen mit Kommas. Die Adresse einschließlich eines Unterpfads muss genau stimmen und vom Server erreichbar sein. Weiterleitungen werden abgelehnt. Verwende HTTPS. HTTP eignet sich nur für ein abgeschottetes internes Netz.
+2. Erzeuge mit `openssl rand -base64 48` einen eigenen Zufallswert für `PAPERLESS_KEY_SECRET` (mindestens 32 Zeichen). Hinterlege ihn als Umgebungsvariable oder Worker-Secret und sichere ihn getrennt von der Datenbank. Behalte ihn beim Update und bei der Wiederherstellung bei. Er schützt das gespeicherte API-Token.
+3. Verwende ein Paperless-Konto mit Leserechten für die benötigten Tags und Dokumente. Kopiere das API-Token aus dem Paperless-Profil. Gib es zusammen mit der Adresse in mietkartei ein und wähle **Verbindung testen und speichern**.
+4. Wähle das Tag aus der Liste und klicke auf **Dokumente holen**. Neue PDFs landen im Posteingang unter **Dokumente** oder direkt beim ausgewählten Objekt, Mietvertrag oder Mieter. Pro Seite übernimmt mietkartei bis zu zehn PDFs mit jeweils höchstens 10 MB. Weitere Seiten holst du mit **Nächste Seite holen**.
+
+Du kannst eine Seite erneut abrufen. An der Adresse und der Paperless-Dokumentnummer erkennt mietkartei bereits übernommene Dokumente, auch nach einem Wechsel des Tags. Frühere Zuordnungen bleiben bestehen. Manuelle Uploads und Importe über das [Beispielskript](anleitungen/ki-assistenten.md#dokumente-hochladen) haben eigene Kennungen. Verwende für dieselben Dokumente nur einen Importweg.
+
+**Verbindung trennen** löscht das gespeicherte Token. Die Dokumente und ihre Importkennungen bleiben erhalten. Ein Kontoexport enthält die Kennungen, aber kein Token. Verbinde Paperless nach der Übernahme in eine neue Instanz erneut unter derselben Adresse.
+
 ## Hilfe-Assistent
 
 Unten rechts in der App kann ein Hilfe-Assistent Fragen zur Bedienung und zur Vermietung beantworten, etwa zur Nebenkostenabrechnung oder zu Umlageschlüsseln. Er antwortet aus der Dokumentation, die in der Anwendung steckt. Daten eines Kontos liest oder ändert er nur, wenn dessen Vermieter das unter Einstellungen → Zugänge erlaubt (siehe [KI-Assistenten](anleitungen/ki-assistenten.md#der-hilfe-assistent-in-der-app)). Ohne Einstellung gibt es ihn nicht.
