@@ -25,3 +25,7 @@ Der Gradle-Build erzeugt `app/build/outputs/apk/release/app-release-unsigned.apk
 Die gepackte Serveranwendung ist lokal mit `node android/scripts/smoke.mjs` testbar. Der Test verwendet Playwright und eine temporäre SQLite-Datenbank. Ein vorhandener Chromium kann über `CHROMIUM_EXECUTABLE` gewählt werden.
 
 Die Android-Portierung steht wie das Ausgangsprojekt unter AGPL-3.0. Die Quellen der mitgelieferten Laufzeit sind in [RUNTIME-NOTICES.md](RUNTIME-NOTICES.md) vermerkt.
+
+## APK im GitHub-Fork
+
+Signierte APKs und ihre SHA-256-Dateien liegen im Stammverzeichnis des GitHub-Repositories. Lege jede neue Version unter ihrem versionierten Dateinamen im Stammverzeichnis des Standardbranches `main` und im zugehörigen Quellcode-Branch ab.
