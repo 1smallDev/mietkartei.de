@@ -134,7 +134,9 @@ Unter **Bank → Konten** legst du als Kontoinhaber die Bankverbindungen an. Wä
 
 Ohne eindeutige Zuordnung erscheint vor dem Erstellen ein Hinweis. Der Brief enthält dann weder IBAN noch GiroCode. Die Zuordnung gilt auch für Mahnungen und Restforderungen nach einer Kautionsabrechnung. Der GiroCode nennt den Kontoinhaber als Empfänger. Der Absender bleibt der Vermieter aus dem Profil.
 
-Beim Update und beim Einlesen einer älteren Sicherung übernimmt mietkartei eine bisher im Profil gespeicherte IBAN unter **Bank → Konten**. Ist die IBAN dort schon vorhanden, bleiben die Kontodaten erhalten. Prüfe bei mehreren Konten die Zuordnung vor dem ersten Schreiben.
+Beim Update und beim Einlesen einer älteren Sicherung übernimmt mietkartei eine bisher im Profil gespeicherte IBAN unter **Bank → Konten**. Ist die IBAN dort schon vorhanden, bleiben die Kontodaten erhalten. Fehlte im Profil der Name, klicke auf die Bankverbindung und ergänze den Kontoinhaber. Bis dahin bleiben IBAN und GiroCode im Schreiben leer. Prüfe bei mehreren Konten die Zuordnung vor dem ersten Schreiben.
+
+Wenn du Mieten von Hand buchst, kannst du am Objekt oder Mietvertrag **Mietkonto für Briefe anlegen** wählen. Dann erhältst du weiterhin Hinweise auf ausbleibende Mieten. Erst nach dem ersten importierten Umsatz oder Bankabruf berücksichtigt mietkartei den Stand der Bankdaten.
 
 Will ein Mieter die Belege sehen (§ 259 BGB), lädst du über **Belegpaket (ZIP)** neben der Überschrift „Belege im Zeitraum“ alles in einer Datei herunter: vorn eine Belegübersicht als PDF mit jeder umgelegten Kostenart, dahinter die eingescannten Belege, nummeriert wie in der Übersicht. Belege nicht umlagefähiger Kosten bleiben draußen. Die Schaltfläche erscheint, sobald mindestens ein Beleg eine Datei hat.
 

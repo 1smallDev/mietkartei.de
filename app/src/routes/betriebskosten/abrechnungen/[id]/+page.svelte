@@ -458,7 +458,7 @@
 		{#if draft && lease.balance > 0 && !lease.landlord.iban}
 			<Alert tone="warning"
 				><p>
-					Kein Mietkonto zugeordnet. Diese Nachzahlung erscheint ohne IBAN und GiroCode.
+					Mietkonto oder Kontoinhaber fehlt. Diese Nachzahlung erscheint ohne IBAN und GiroCode.
 					{#if data.role === 'owner'}<a href="/vertraege/{lease.leaseId}#mietkonto"
 							>Mietkonto wählen</a
 						>{/if}

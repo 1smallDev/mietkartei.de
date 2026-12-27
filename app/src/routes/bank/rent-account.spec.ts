@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { arrearsEntries } from '#lib/server/arrears-notices.ts';
 import { bankDataDates, deleteBankAccount } from '#lib/server/bank/accounts.ts';
 import { leaseRecipient } from '#lib/server/bank/rent-account.ts';
 import { bankAccounts } from '#lib/server/db/schema.ts';
@@ -82,4 +83,50 @@ it('lets only the owner assign an own account and refuses to delete active assig
 	await post('property', '');
 	expect((await recipient()).iban).toBeNull();
 	expect(await deleteBankAccount(db, contextA, 'secondary')).toBe('deleted');
+});
+
+it('keeps rent alerts for a recipient created from the property without a bank import', async () => {
+	const db = await testDatabase();
+	const { unitId } = await seedUnit(db, 'a');
+	await seedLease(db, 'a', unitId, { startDate: '2026-01-01' });
+	const alerts = () => arrearsEntries(db, 'a', 'https://example.org', '2026-01-15');
+	expect(await alerts()).toHaveLength(1);
+	const form = { name: 'Briefe', iban: 'DE02120300000000202051', holder: 'Erika Muster' };
+	expect(
+		await outcome(() =>
+			bankActions.create(routeEvent(db, { url: '/bank/konten?neu=mietkonto&/create', form }))
+		)
+	).toHaveProperty('data');
+	expect(await alerts()).toHaveLength(1);
+	expect(await bankDataDates(db, 'a', '2026-01-15')).toEqual([]);
+});
+
+it('requires a real holder for a migrated recipient and lets the owner supply it', async () => {
+	const db = await testDatabase();
+	const { unitId } = await seedUnit(db, 'a');
+	const leaseId = await seedLease(db, 'a', unitId);
+	const iban = 'DE02120300000000202051';
+	await db.insert(bankAccounts).values({
+		id: 'migrated',
+		accountId: 'a',
+		holder: '',
+		iban,
+		name: 'Hausbank',
+		fromProfile: true,
+		ledgerNumber: '1200'
+	});
+	const recipient = async () => leaseRecipient(db, 'a', (await getLease(db, 'a', leaseId))!);
+	expect((await recipient()).iban).toBeNull();
+	const form = { id: 'migrated', holder: 'Vera Vermieterin', ledgerNumber: '1200' };
+	expect(
+		await outcome(() => bankActions.ledger(routeEvent(db, { form, user: managerA })))
+	).toMatchObject({ error: 403 });
+	expect(
+		await outcome(() => bankActions.ledger(routeEvent(db, { form: { ...form, holder: ' ' } })))
+	).toMatchObject({ fail: 400 });
+	expect(await outcome(() => bankActions.ledger(routeEvent(db, { form })))).toMatchObject({
+		redirect: '/bank/konten'
+	});
+	expect(await recipient()).toMatchObject({ iban, paymentHolder: form.holder });
+	expect(await db.select().from(bankAccounts)).toMatchObject([{ iban, ledgerNumber: '1200' }]);
 });

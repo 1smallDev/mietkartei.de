@@ -1,7 +1,7 @@
 import { and, asc, count, eq, lte, max } from 'drizzle-orm';
 import { dayOf, type IsoDate } from '../../dates';
 import { formatIban } from '../../domain/bank-matching';
-import type { BankAccountInput } from '../../forms/bank';
+import type { BankAccountInput, BankDetails } from '../../forms/bank';
 import { auditEntry, type AuditContext } from '../audit';
 import type { Database } from '../db';
 import { runBatch } from '../db/batch';
@@ -127,7 +127,7 @@ export async function getBankAccount(
 export async function createBankAccount(
 	db: Database,
 	context: AuditContext,
-	input: BankAccountInput
+	input: BankAccountInput & { fromProfile?: boolean }
 ): Promise<{ ok: true; id: string } | { ok: false; reason: 'duplicate' }> {
 	await assertQuota(db, context.accountId, 'bankAccounts');
 	const [existing] = await db
@@ -151,19 +151,19 @@ export async function createBankAccount(
 	return { ok: true, id };
 }
 
-/** Sets the Kontonummer in der Buchhaltung; false when the bank account is not in the account. */
-export async function setLedgerNumber(
+/** Update the beneficiary and bookkeeping number without changing existing letters. */
+export async function updateBankDetails(
 	db: Database,
 	context: AuditContext,
 	bankAccountId: string,
-	ledgerNumber: string | null
+	{ ledgerNumber, holder }: BankDetails
 ): Promise<boolean> {
 	const account = await getBankAccount(db, context.accountId, bankAccountId);
 	if (!account) return false;
 	await runBatch(db, [
 		db
 			.update(bankAccounts)
-			.set({ ledgerNumber })
+			.set({ ledgerNumber, holder })
 			.where(
 				and(eq(bankAccounts.accountId, context.accountId), eq(bankAccounts.id, bankAccountId))
 			),
@@ -173,9 +173,11 @@ export async function setLedgerNumber(
 			'bankAccount',
 			bankAccountId,
 			'update',
-			ledgerNumber
-				? `Kontonummer der Bankverbindung „${account.name}“ auf ${ledgerNumber} gesetzt`
-				: `Kontonummer der Bankverbindung „${account.name}“ entfernt`
+			holder !== undefined && holder !== account.holder
+				? `Kontoinhaber der Bankverbindung „${account.name}“ geändert`
+				: ledgerNumber
+					? `Kontonummer der Bankverbindung „${account.name}“ auf ${ledgerNumber} gesetzt`
+					: `Kontonummer der Bankverbindung „${account.name}“ entfernt`
 		)
 	]);
 	return true;

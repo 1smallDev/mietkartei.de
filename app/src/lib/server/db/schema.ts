@@ -815,7 +815,7 @@ export const bankAccounts = sqliteTable(
 		iban: text('iban').notNull(),
 		bic: text('bic'),
 		holder: text('holder').notNull(),
-		/** Legacy recipients may never import statements. Do not flag bank data as stale until used. */
+		/** Recipients from the sender, property or lease profile need no bank imports until first used. */
 		fromProfile: bool('from_profile', false),
 		/** The account number of the bank account in the landlord's bookkeeping, e.g. „1200“. */
 		ledgerNumber: text('ledger_number'),

@@ -91,10 +91,9 @@ export async function createSettlement(
 		return refuse('Die Kaution ist schon abgerechnet.');
 	}
 	await assertQuota(db, accountId, 'depositTransactions');
-	const [movements, arrears, recipient] = await Promise.all([
+	const [movements, arrears] = await Promise.all([
 		listDepositMovements(db, accountId, leaseId),
-		arrearsOn(db, accountId, leaseId, input.date),
-		leaseRecipient(db, accountId, lease)
+		arrearsOn(db, accountId, leaseId, input.date)
 	]);
 	// The balance is the one on the date: a movement after it would be settled before it happened.
 	const last = movements.at(-1);
@@ -119,6 +118,10 @@ export async function createSettlement(
 	);
 	if (!result.ok) return result;
 	const { figures } = result;
+	const recipient =
+		figures.offset > 0 && figures.remaining > 0
+			? await leaseRecipient(db, accountId, lease)
+			: { iban: null, paymentHolder: null };
 
 	const id = crypto.randomUUID();
 	const movement = (kind: 'interest' | 'withheld' | 'returned', amount: number, note: string) =>

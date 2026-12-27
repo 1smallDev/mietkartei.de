@@ -97,6 +97,19 @@ describe('restoreExport', () => {
 		]);
 	});
 
+	it('does not use a login address as the holder when a profile only had an IBAN', async () => {
+		const iban = 'DE89370400440532013000';
+		await source
+			.update(accounts)
+			.set({ landlordName: null, iban, name: 'owner@example.org' })
+			.where(eq(accounts.id, 'a'));
+		const older = { ...(await collect(source, 'a')), schema: '0098_property_loans' };
+		expect(await restoreExport(target, contextB, older)).toMatchObject({ ok: true });
+		expect(await target.select().from(bankAccounts)).toMatchObject([
+			{ accountId: 'b', holder: '', iban, fromProfile: true }
+		]);
+	});
+
 	it('restores rent accounts before the property and its overriding lease', async () => {
 		const { propertyId, unitId } = await seedUnit(source, 'a');
 		const leaseId = await seedLease(source, 'a', unitId);

@@ -107,7 +107,7 @@
 							<td>{account.ledgerNumber ?? '–'}</td>
 							<td class="iban">{formatIban(account.iban)}</td>
 							<td>{account.bic ?? '–'}</td>
-							<td>{account.holder}</td>
+							<td>{account.holder || 'Bitte ergänzen'}</td>
 							<td class="num">{account.transactionCount}</td>
 							<td class="latest">
 								<div>
@@ -244,8 +244,6 @@
 				<dd>{formatIban(opened.iban)}</dd>
 				<dt>BIC</dt>
 				<dd>{opened.bic ?? '–'}</dd>
-				<dt>Kontoinhaber</dt>
-				<dd>{opened.holder}</dd>
 				<dt>Umsätze</dt>
 				<dd>{opened.transactionCount}</dd>
 				<dt>Letzter Umsatz</dt>
@@ -254,6 +252,19 @@
 				<dd>{opened.lastImportAt ? formatDateTime(opened.lastImportAt) : '–'}</dd>
 			</dl>
 			{#if !data.ownerOnly}
+				<Field
+					label="Kontoinhaber"
+					error={ledgerErrors?.holder}
+					hint="Dieser Name steht als Empfänger im GiroCode."
+				>
+					<input
+						name="holder"
+						defaultValue={opened.holder}
+						required
+						maxlength="200"
+						aria-invalid={ledgerErrors?.holder ? 'true' : undefined}
+					/>
+				</Field>
 				<Field
 					label="Kontonummer in der Buchhaltung"
 					error={ledgerErrors?.ledgerNumber}
