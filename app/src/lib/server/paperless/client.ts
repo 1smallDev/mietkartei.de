@@ -52,7 +52,8 @@ async function request(connection: Connection, path: string, pdf = false) {
 		const response = await fetch(url, {
 			headers: {
 				authorization: 'Token ' + connection.token,
-				accept: pdf ? 'application/pdf' : 'application/json'
+				// The API negotiates its renderer before returning the file. Check the PDF signature below.
+				accept: pdf ? '*/*' : 'application/json'
 			},
 			redirect: 'error',
 			signal: connection.signal ? AbortSignal.any([connection.signal, timeout]) : timeout
@@ -137,7 +138,8 @@ export async function taggedDocuments(connection: Connection, tagId: number, pag
 		throw new PaperlessError('Wähle ein Tag und eine gültige Seite.');
 	const { results, more } = await list(
 		connection,
-		`documents/?tags__id__all=${tagId}&ordering=id&page_size=${PAGE_SIZE}&page=${page}`,
+		// Omit the full OCR text from the bounded metadata response.
+		`documents/?tags__id__all=${tagId}&fields=id,title,tags&ordering=id&page_size=${PAGE_SIZE}&page=${page}`,
 		PAGE_SIZE
 	);
 	const rows = results.map((row) => {

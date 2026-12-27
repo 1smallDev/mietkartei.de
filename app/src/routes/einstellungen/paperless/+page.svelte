@@ -7,6 +7,7 @@
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
+	let message = $derived(form?.message);
 	const summary = $derived(form?.summary);
 	let tagId = $derived(
 		summary?.tagId ?? form?.tags?.find((tag) => tag.id === data.tagId)?.id ?? form?.tags?.[0]?.id
@@ -20,7 +21,7 @@
 	unverändert.
 </p>
 
-{#if form?.message}<Alert tone="danger"><p>{form.message}</p></Alert>{/if}
+{#if message}<Alert tone="danger"><p>{message}</p></Alert>{/if}
 {#if form?.tested}<Alert tone="success"><p>Verbindung erfolgreich. Die Tags sind geladen.</p></Alert
 	>{/if}
 {#if form?.disconnected}<p role="status">
@@ -87,8 +88,13 @@
 			class="card"
 			use:enhance={() => {
 				busy = true;
-				return async ({ update }) => {
+				return async ({ result, update }) => {
 					try {
+						// Keep the tag, destination and current page available for a retry.
+						if (result.type === 'failure' && typeof result.data?.message === 'string') {
+							message = result.data.message;
+							return;
+						}
 						await update({ reset: false });
 					} finally {
 						busy = false;
