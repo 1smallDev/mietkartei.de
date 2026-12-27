@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Alert from '#lib/components/Alert.svelte';
@@ -11,6 +12,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	let ready = $state(false);
 	let dragging = $state(false);
 	let busy = $state(false);
 	let progress = $state('');
@@ -18,6 +20,10 @@
 	let uploadNotice = $state('');
 	let fileInput = $state<HTMLInputElement>();
 	let cameraInput = $state<HTMLInputElement>();
+
+	onMount(() => {
+		ready = true;
+	});
 
 	async function uploadFiles(files: FileList | File[]) {
 		const list = Array.from(files);
@@ -55,6 +61,7 @@
 					accepted += 1;
 				}
 			}
+			progress = '';
 			if (accepted) {
 				uploadNotice =
 					accepted === 1 ? '1 Datei zur Prüfung gespeichert.' : `${accepted} Dateien gespeichert.`;
@@ -127,7 +134,7 @@
 				type="file"
 				multiple
 				accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,application/pdf,image/jpeg,image/png,image/webp,application/xml,text/xml"
-				disabled={busy}
+				disabled={!ready || busy}
 				onchange={(event) => {
 					if (event.currentTarget.files?.length) void uploadFiles(event.currentTarget.files);
 				}}
@@ -141,7 +148,7 @@
 				type="file"
 				accept="image/*"
 				capture="environment"
-				disabled={busy}
+				disabled={!ready || busy}
 				onchange={(event) => {
 					if (event.currentTarget.files?.length) void uploadFiles(event.currentTarget.files);
 				}}
@@ -163,7 +170,7 @@
 					<button
 						type="button"
 						class="secondary small"
-						disabled={busy}
+						disabled={!ready || busy}
 						onclick={() => takeExisting(doc.id)}
 					>
 						Übernehmen

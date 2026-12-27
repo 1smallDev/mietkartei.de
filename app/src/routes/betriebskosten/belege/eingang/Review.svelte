@@ -8,7 +8,11 @@
 	import Field from '#lib/components/Field.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import { formatDate } from '#lib/dates.ts';
-	import type { Fields } from '#lib/domain/receipt-draft.ts';
+	import {
+		applyCategorySelection,
+		applyPropertySelection,
+		type Fields
+	} from '#lib/domain/receipt-draft.ts';
 	import type { PageData } from './$types';
 
 	let {
@@ -60,14 +64,13 @@
 		}, 250);
 	}
 
+	function selectProperty(id: string) {
+		fields = applyPropertySelection(fields, id, { categories, keys, circles });
+		scheduleCheck();
+	}
+
 	function selectCategory(id: string) {
-		fields.categoryId = id;
-		const category = categories.find((c) => c.id === id);
-		if (category) {
-			fields.allocationKeyId = category.allocationKeyId ?? fields.allocationKeyId;
-			fields.billingCircleId = category.billingCircleId ?? '';
-			fields.allocable = category.allocable;
-		}
+		fields = applyCategorySelection(fields, id, { categories, keys, circles });
 		scheduleCheck();
 	}
 </script>
@@ -167,7 +170,7 @@
 			</Field>
 		</div>
 		<Field label="Objekt">
-			<select bind:value={fields.propertyId} onchange={scheduleCheck}>
+			<select value={fields.propertyId} onchange={(e) => selectProperty(e.currentTarget.value)}>
 				<option value="">Bitte wählen</option>
 				{#each properties as property (property.id)}
 					<option value={property.id}>{property.name}</option>
