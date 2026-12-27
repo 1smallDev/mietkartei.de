@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">mietkartei</string>
+    <string name="intro">Mietverwaltung, Bankabgleich und Betriebskostenabrechnung</string>
+    <string name="open_service">Mietkartei öffnen</string>
+    <string name="demo">Demo öffnen</string>
+    <string name="settings">Instanz wechseln</string>
+    <string name="server_address">HTTPS-Adresse der Instanz</string>
+    <string name="save">Speichern</string>
+    <string name="reset">Standard verwenden</string>
+    <string name="invalid_address">Gib eine vollständige HTTPS-Adresse ohne Zugangsdaten ein.</string>
+    <string name="no_browser">Auf diesem Gerät ist kein Browser verfügbar.</string>
+</resources>
