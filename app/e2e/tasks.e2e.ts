@@ -138,6 +138,10 @@ test('fills a repeating task from a template and brings it back when done', asyn
 	await dialog.getByText('Vorlage verwenden').click();
 	await template.click();
 	await expect(page).toHaveURL(/\?neu&vorlage=heizungswartung$/);
+	await expect(dialog.getByText('Vorlage verwenden', { exact: false })).toContainText(
+		'Heizung warten lassen'
+	);
+	await expect(template).toBeHidden();
 	// The template fills the form, and the dialog stays open.
 	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
 	await expect(dialog.getByLabel('Wiederholen')).toHaveValue('12');

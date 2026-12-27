@@ -325,25 +325,6 @@
 		close="/aufgaben"
 		onsaved={(saved) => (created = String(saved?.created ?? ''))}
 	>
-		<details class="templates form-wide">
-			<summary
-				>Vorlage verwenden{#if data.template}
-					· {data.template.title}{/if}</summary
-			>
-			<ul>
-				{#each taskTemplates as template (template.key)}
-					<li>
-						<a
-							href="?neu&vorlage={template.key}"
-							data-sveltekit-reset="false"
-							data-sveltekit-replacestate
-							aria-current={data.template?.key === template.key ? 'true' : undefined}
-							>{template.title}</a
-						>
-					</li>
-				{/each}
-			</ul>
-		</details>
 		<!-- Keyed, so choosing another template refills fields the browser has not touched yet. -->
 		{#key data.template?.key}
 			<TaskFields
@@ -353,6 +334,25 @@
 				leases={data.leases}
 				serviceProviders={data.serviceProviders}
 			/>
+			<details class="templates form-wide">
+				<summary
+					>Vorlage verwenden{#if data.template}
+						· {data.template.title}{/if}</summary
+				>
+				<ul>
+					{#each taskTemplates as template (template.key)}
+						<li>
+							<a
+								href="?neu&vorlage={template.key}"
+								data-sveltekit-reset="false"
+								data-sveltekit-replacestate
+								aria-current={data.template?.key === template.key ? 'true' : undefined}
+								>{template.title}</a
+							>
+						</li>
+					{/each}
+				</ul>
+			</details>
 		{/key}
 	</FormDialog>
 {/if}
