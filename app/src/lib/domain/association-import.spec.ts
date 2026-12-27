@@ -441,6 +441,7 @@ describe('layouts and scope of an individual WEG PDF', () => {
 			'Einzelabrechnung der Heizkosten',
 			'Heizkosten- und Warmwasserabrechnung',
 			'Techem Heizkostenabrechnung',
+			'Anlage 1: Techem Einzelabrechnung Heizkosten',
 			'Fernwärmeabrechnung',
 			'Einzelabrechnung Heizkosten Saldo 140,00 €'
 		];
