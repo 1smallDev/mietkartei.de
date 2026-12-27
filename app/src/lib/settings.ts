@@ -42,6 +42,13 @@ const sections: SettingsSection[] = [
 		ownerOnly: true,
 		selfHostedOnly: true
 	},
+	{
+		href: '/einstellungen/paperless',
+		label: 'Paperless-ngx',
+		icon: 'file',
+		ownerOnly: true,
+		selfHostedOnly: true
+	},
 	{ href: '/einstellungen/konto', label: 'Konto', icon: 'settings' }
 ];
 
