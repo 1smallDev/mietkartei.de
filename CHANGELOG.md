@@ -16,6 +16,7 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 - Unter **Termine & Fristen** wählst du den Zeitraum für die Vorschau. Du kannst einzelne Erinnerungen verschieben, mit einer Notiz versehen oder ausblenden. Die Frist selbst bleibt unverändert. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag und die Beispiele ([#550](https://github.com/OliverHennhoefer/mietkartei.de/issues/550), [#561](https://github.com/OliverHennhoefer/mietkartei.de/pull/561)).
 - Unter **Objekte → Finanzierung** kannst du Darlehen erfassen, die Restschuld zum Ende der Zinsbindung schätzen und dich an die Anschlussfinanzierung erinnern lassen. Die Rendite zeigt zusätzlich den Cashflow im Zeitraum, den Kaufpreisfaktor mit Nebenkosten und die geplante Tilgung. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag zur Finanzierung ([#549](https://github.com/OliverHennhoefer/mietkartei.de/issues/549), [#562](https://github.com/OliverHennhoefer/mietkartei.de/pull/562)).
+- Unter **Mietkonto für Überweisungen** wählst du beim Objekt oder Mietvertrag, auf welches Konto der Mieter zahlen soll. Die bisherige IBAN aus dem Vermieterprofil wird beim Update unter **Bank → Konten** übernommen. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag zur Zuordnung der Mietkonten ([#553](https://github.com/OliverHennhoefer/mietkartei.de/issues/553), [#563](https://github.com/OliverHennhoefer/mietkartei.de/pull/563)).
 
 ### Behoben
 

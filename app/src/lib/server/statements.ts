@@ -1,3 +1,4 @@
+import { rentAccounts, rentRecipient } from './bank/rent-account';
 import { mainFirst } from '../domain/addressee';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
@@ -124,6 +125,7 @@ export async function loadStatementInput(
 		shareRows,
 		versions,
 		landlord,
+		banks,
 		previous
 	] = await Promise.all([
 		db
@@ -173,6 +175,7 @@ export async function loadStatementInput(
 				)
 			),
 		landlordAddress(db, accountId),
+		rentAccounts(db, accountId),
 		previousPeriod(db, accountId, propertyId, period.start)
 	]);
 	if (!property) return undefined;
@@ -328,6 +331,7 @@ export async function loadStatementInput(
 
 	const statementLeases: StatementLease[] = leaseRows.map((lease) => ({
 		id: lease.id,
+		recipient: rentRecipient(banks, property, lease),
 		kind: lease.kind,
 		startDate: lease.startDate,
 		endDate: lease.endDate,
@@ -470,8 +474,8 @@ export async function loadStatementInput(
 			street: landlord.street,
 			postalCode: landlord.postalCode,
 			city: landlord.city,
-			iban: landlord.iban,
-			bankName: landlord.bankName
+			iban: null,
+			bankName: null
 		},
 		previous
 	};
