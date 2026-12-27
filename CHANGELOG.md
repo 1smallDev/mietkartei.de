@@ -17,7 +17,7 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 ### Behoben
 
-- Unter **Bank → Konten** bleibt die Zeile bei aktivem Bankabruf kompakt. Ein Klick auf den Status zeigt Details und Aktionen. Fehler sind auch eingeklappt sichtbar ([#546](https://github.com/OliverHennhoefer/mietkartei.de/issues/546)).
+- Unter **Bank → Konten** bleibt die Zeile bei aktivem Bankabruf kompakt. Ein Klick auf den Status zeigt Details und Aktionen. Fehler sind auch eingeklappt sichtbar. Danke an [@NutzerXY](https://github.com/NutzerXY) für die genaue Fehlerbeschreibung und den Lösungsvorschlag ([#546](https://github.com/OliverHennhoefer/mietkartei.de/issues/546)).
 
 ## [0.18.0] - 2026-12-26
 
