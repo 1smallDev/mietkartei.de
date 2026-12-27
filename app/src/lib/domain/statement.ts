@@ -127,6 +127,8 @@ export type LedgerCharge = {
 export type LedgerPayment = { date: IsoDate; amount: number };
 
 export type StatementLease = {
+	/** Each lease can have its own beneficiary. Older inputs use the shared sender. */
+	recipient?: Pick<Landlord, 'iban' | 'bankName' | 'paymentHolder'>;
 	id: string;
 	kind: LeaseKind;
 	startDate: IsoDate;
@@ -225,6 +227,7 @@ export type Landlord = {
 	city: string | null;
 	iban: string | null;
 	bankName: string | null;
+	paymentHolder?: string | null;
 };
 
 export type StatementInput = {
@@ -2194,7 +2197,7 @@ export function computeStatement(
 				city: input.property.city
 			},
 			period: { start: period.start, end: period.end, days: periodDays },
-			landlord: input.landlord,
+			landlord: lease.recipient ? { ...input.landlord, ...lease.recipient } : input.landlord,
 			tenants: lease.tenants,
 			units: units.map((unit) => ({ id: unit.id, name: unit.name, floorArea: unit.floorArea })),
 			occupancy: {

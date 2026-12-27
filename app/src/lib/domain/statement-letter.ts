@@ -180,7 +180,7 @@ export function statementLetter(statement: LeaseStatement): Letter {
 	const code =
 		claimed > 0
 			? giroCode({
-					name: landlord.name,
+					name: landlord.paymentHolder ?? landlord.name,
 					iban: landlord.iban,
 					amount: claimed,
 					purpose: paymentPurpose(

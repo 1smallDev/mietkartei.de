@@ -209,20 +209,38 @@ describe('the letters of a lease', () => {
 		expect(pdf?.letter.blocks?.some((block) => 'giroCode' in block)).toBe(false);
 	});
 
-	it('adds a GiroCode for the open amount when the landlord has an IBAN', async () => {
-		await db.update(accounts).set({ iban: 'DE02120300000000202051' }).where(eq(accounts.id, 'a'));
+	it('keeps the original rent account and holder in a GiroCode after a change', async () => {
+		await db
+			.insert(bankAccounts)
+			.values({
+				id: 'r',
+				accountId: 'a',
+				iban: 'DE02120300000000202051',
+				name: 'Bank',
+				holder: 'Erika Muster',
+				fromProfile: true
+			});
 		const result = await createReminder(db, contextA, leaseId, input);
 		if (!result?.ok) throw new Error('setup failed');
 		const blocks = (await reminderLetter(db, 'a', leaseId, result.id))!.letter.blocks!;
 		const last = blocks.at(-1);
 		expect(last && 'giroCode' in last ? last.giroCode.payload : undefined).toContain(
-			'\nDE02120300000000202051\nEUR1300.00\n\n\nMietrückstand Zahlungserinnerung vom 10.03.2025, EG links'
+			'\nErika Muster\nDE02120300000000202051\nEUR1300.00\n\n\nMietrückstand Zahlungserinnerung vom 10.03.2025, EG links'
 		);
 
-		// A new IBAN in the profile does not change the account of a letter already written.
-		await db.update(accounts).set({ iban: 'DE63100500006600099110' }).where(eq(accounts.id, 'a'));
+		await db.delete(bankAccounts).where(eq(bankAccounts.id, 'r'));
 		const later = (await reminderLetter(db, 'a', leaseId, result.id))!.letter.blocks!;
-		expect(later.some((block) => 'giroCode' in block)).toBe(false);
+		expect(later).toEqual(blocks);
+		// A legacy letter has no snapshot. Only the matching profile IBAN may be used.
+		await db
+			.update(paymentReminders)
+			.set({ paymentIban: null, paymentHolder: null })
+			.where(eq(paymentReminders.id, result.id));
+		await db.update(accounts).set({ iban: 'DE63100500006600099110' }).where(eq(accounts.id, 'a'));
+		const legacy = () => reminderLetter(db, 'a', leaseId, result.id);
+		expect((await legacy())!.letter.blocks!.some((block) => 'giroCode' in block)).toBe(false);
+		await db.update(accounts).set({ iban: 'DE02120300000000202051' }).where(eq(accounts.id, 'a'));
+		expect((await legacy())!.letter.blocks!.some((block) => 'giroCode' in block)).toBe(true);
 	});
 
 	it('take an edited text, keeping the table after the second paragraph', async () => {

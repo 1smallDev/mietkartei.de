@@ -1,4 +1,5 @@
-import { giroCode, ibanNamedIn, paymentPurpose } from '../domain/girocode';
+import { leaseRecipient, printedIban } from './bank/rent-account';
+import { giroCode, paymentPurpose } from '../domain/girocode';
 import { and, desc, eq } from 'drizzle-orm';
 import { formatDate, today, type IsoDate } from '../dates';
 import {
@@ -194,10 +195,10 @@ export async function createReminder(
 	if (input.paymentDeadline <= input.date) {
 		return { ok: false, message: 'Die Zahlungsfrist muss nach dem Datum des Schreibens liegen.' };
 	}
-	const [ledger, reminders, landlord, baseRates] = await Promise.all([
+	const [ledger, reminders, recipient, baseRates] = await Promise.all([
 		loadLeaseLedger(db, context.accountId, leaseId),
 		listReminders(db, context.accountId, leaseId),
-		landlordAddress(db, context.accountId),
+		leaseRecipient(db, context.accountId, lease),
 		currentBaseRates(db, input.date)
 	]);
 	const items = ledgerOpenItems(ledger.charges, ledger.payments, input.date).items;
@@ -259,8 +260,8 @@ export async function createReminder(
 		tenants: lease.tenants,
 		amount,
 		previous: previous ?? null,
-		iban: landlord.iban,
-		bankName: landlord.bankName,
+		iban: recipient.iban,
+		bankName: recipient.bankName,
 		interest: defaultInterest(items, baseRates.rates, input.date).amount
 	});
 	const id = crypto.randomUUID();
@@ -271,6 +272,8 @@ export async function createReminder(
 			leaseId,
 			...input,
 			amount,
+			paymentIban: recipient.iban,
+			paymentHolder: recipient.paymentHolder,
 			items: reminderRows(items),
 			letterText
 		}),
@@ -366,8 +369,8 @@ export async function reminderLetter(
 	const label = reminderLevelLabels[reminder.level];
 	const date = formatDate(reminder.date);
 	const code = giroCode({
-		name: landlord.name,
-		iban: ibanNamedIn(reminder.letterText, landlord.iban),
+		name: reminder.paymentHolder ?? landlord.name,
+		iban: await printedIban(db, accountId, reminder),
 		amount: reminder.amount,
 		purpose: paymentPurpose(
 			`Mietrückstand ${label} vom ${date}`,

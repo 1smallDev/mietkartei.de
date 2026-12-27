@@ -575,3 +575,55 @@ describe('0080_rule_direction', () => {
 		]);
 	});
 });
+
+it('0099 preserves existing recipients and copies a profile IBAN only within its account', () => {
+	const db = new Sqlite(':memory:');
+	try {
+		for (const file of files.filter((name) => name < '0099')) apply(db, file);
+		db.exec(`
+			INSERT INTO accounts (id, name, landlord_name, iban, bank_name)
+			VALUES ('a', 'Konto A', 'Erika', 'de89 3704 0044 0532 0130 00', 'Hausbank'),
+			       ('b', 'Konto B', null, 'DE89370400440532013000', null),
+			       ('c', 'Konto C', null, null, null),
+			       ('d', 'Konto D', 'Anna', 'DE02120300000000202051', 'Neue Bank');
+			INSERT INTO bank_accounts (id, account_id, name, holder, iban)
+			VALUES ('kept', 'a', 'Bestehend', 'Andere', 'DE89370400440532013000');
+		`);
+		apply(db, '0099_rent_accounts.sql');
+		expect(
+			db
+				.prepare(
+					'SELECT account_id, name, holder, iban, from_profile FROM bank_accounts ORDER BY account_id'
+				)
+				.all()
+		).toEqual([
+			{
+				account_id: 'a',
+				name: 'Bestehend',
+				holder: 'Andere',
+				iban: 'DE89370400440532013000',
+				from_profile: 0
+			},
+			{
+				account_id: 'b',
+				name: 'Mietkonto',
+				holder: 'Konto B',
+				iban: 'DE89370400440532013000',
+				from_profile: 1
+			},
+			{
+				account_id: 'd',
+				name: 'Neue Bank',
+				holder: 'Anna',
+				iban: 'DE02120300000000202051',
+				from_profile: 1
+			}
+		]);
+		expect(db.prepare("SELECT iban FROM accounts WHERE id = 'a'").get()).toEqual({
+			iban: 'de89 3704 0044 0532 0130 00'
+		});
+		expect(db.pragma('foreign_key_check')).toEqual([]);
+	} finally {
+		db.close();
+	}
+});

@@ -9,11 +9,13 @@ import {
 	allocationKeyShares,
 	allocationKeys,
 	auditLog,
+	bankAccounts,
 	billingCircleUnits,
 	billingCircles,
 	costCategories,
 	costItemUnitAmounts,
 	costItems,
+	leases,
 	leaseTenants,
 	meterReadings,
 	meters,
@@ -314,6 +316,44 @@ describe('the final statement on tenant turnover', () => {
 });
 
 describe('loadStatementInput', () => {
+	it('freezes the recipient per lease, independent of the sender and later bank changes', async () => {
+		travelTo('2026-03-15');
+		const { propertyId, leaseIds } = await seedScenario(db, 'a');
+		const banks = [
+			{
+				id: 'home',
+				name: 'Mieten',
+				holder: 'Haus GmbH',
+				iban: 'DE02120300000000202051',
+				accountId: 'a'
+			},
+			{
+				id: 'other',
+				name: 'Sonderkonto',
+				holder: 'Erika Muster',
+				iban: 'DE89370400440532013000',
+				accountId: 'a'
+			}
+		];
+		await db.insert(bankAccounts).values(banks);
+		await db
+			.update(properties)
+			.set({ rentBankAccountId: 'home' })
+			.where(eq(properties.id, propertyId));
+		await db.update(leases).set({ rentBankAccountId: 'other' }).where(eq(leases.id, leaseIds.ogA));
+		const id = await draft(db, propertyId);
+		await approveStatement(db, contextA, id, { lateApprovalJustified: false, note: null });
+		await db.update(leases).set({ rentBankAccountId: null }).where(eq(leases.id, leaseIds.ogA));
+		const a = (await getLeaseResult(db, 'a', id, leaseIds.ogA))!;
+		const b = (await getLeaseResult(db, 'a', id, leaseIds.ogB))!;
+		expect(a.landlord.name).toBe(b.landlord.name);
+		expect(b.landlord).toMatchObject({ iban: banks[0].iban, paymentHolder: banks[0].holder });
+		const [code] = statementLetter(a).blocks!.flatMap((block) =>
+			'giroCode' in block ? [block.giroCode] : []
+		);
+		expect(code.payload.split('\n').slice(5, 7)).toEqual([banks[1].holder, banks[1].iban]);
+	});
+
 	it('does not subtract an early statement payout from the prepayments of the next year', async () => {
 		travelTo('2026-01-24');
 		const { propertyId, leaseId } = await seedSingleLease(db, 2025, 12);

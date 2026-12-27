@@ -35,7 +35,7 @@
 | `street`                      | text                                                 |          |                                                                                                                                                                                                                                      |
 | `postalCode`                  | text                                                 |          |                                                                                                                                                                                                                                      |
 | `city`                        | text                                                 |          |                                                                                                                                                                                                                                      |
-| `iban`                        | text                                                 |          | Where tenants transfer a Nachzahlung to; printed on the statement.                                                                                                                                                                   |
+| `iban`                        | text                                                 |          | Legacy sender fields retained for older installations and letters issued before 0099.                                                                                                                                                |
 | `bankName`                    | text                                                 |          |                                                                                                                                                                                                                                      |
 | `datevAdvisorNumber`          | text                                                 |          | Beraternummer and Mandantennummer for the DATEV Buchungsstapel, both optional.                                                                                                                                                       |
 | `datevClientNumber`           | text                                                 |          |                                                                                                                                                                                                                                      |
@@ -119,6 +119,20 @@ The secret link of a user's calendar subscription (iCal) with the account's dead
 | `tokenHash` | text                 | yes      |                           |
 | `createdAt` | timestamp (ISO 8601) |          |                           |
 
+### `bank_accounts`
+
+| Field          | Type                 | Required | Description                                                                               |
+| -------------- | -------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `id`           | text                 |          |                                                                                           |
+| `accountId`    | text                 | yes      | References `accounts.id`.                                                                 |
+| `name`         | text                 | yes      |                                                                                           |
+| `iban`         | text                 | yes      |                                                                                           |
+| `bic`          | text                 |          |                                                                                           |
+| `holder`       | text                 | yes      |                                                                                           |
+| `fromProfile`  | boolean              |          | Legacy recipients may never import statements. Do not flag bank data as stale until used. |
+| `ledgerNumber` | text                 |          | The account number of the bank account in the landlord's bookkeeping, e.g. „1200“.        |
+| `createdAt`    | timestamp (ISO 8601) |          |                                                                                           |
+
 ### `properties`
 
 Objekt: a building or plot with one or more units, or an Eigentumswohnung in a WEG.
@@ -127,6 +141,7 @@ Objekt: a building or plot with one or more units, or an Eigentumswohnung in a W
 | --------------------- | ---------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                  | text                                                                                           |          |                                                                                                                                                                                                                                                                           |
 | `accountId`           | text                                                                                           | yes      | References `accounts.id`.                                                                                                                                                                                                                                                 |
+| `rentBankAccountId`   | text                                                                                           |          | A lease can override its property's rent account. References `bank_accounts.id`.                                                                                                                                                                                          |
 | `name`                | text                                                                                           | yes      |                                                                                                                                                                                                                                                                           |
 | `street`              | text                                                                                           | yes      |                                                                                                                                                                                                                                                                           |
 | `postalCode`          | text                                                                                           | yes      |                                                                                                                                                                                                                                                                           |
@@ -300,6 +315,7 @@ Mietvertrag: a lease for one main unit (plus extra units in lease_units). The re
 | ------------------------- | --------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                      | text                                    |          |                                                                                                                                                                                              |
 | `accountId`               | text                                    | yes      | References `accounts.id`.                                                                                                                                                                    |
+| `rentBankAccountId`       | text                                    |          | A lease can override its property's rent account. References `bank_accounts.id`.                                                                                                             |
 | `unitId`                  | text                                    | yes      | References `units.id`.                                                                                                                                                                       |
 | `startDate`               | text                                    | yes      | ISO date (YYYY-MM-DD).                                                                                                                                                                       |
 | `endDate`                 | text                                    |          | ISO date (YYYY-MM-DD); null while the lease runs indefinitely.                                                                                                                               |
@@ -412,19 +428,6 @@ Sollstellung: what the tenant owes for a month (kind `rent`, derived from the re
 | `note`                    | text                                                           |          |                                                                                                                                                                                 |
 | `createdAt`               | timestamp (ISO 8601)                                           |          |                                                                                                                                                                                 |
 
-### `bank_accounts`
-
-| Field          | Type                 | Required | Description                                                                        |
-| -------------- | -------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `id`           | text                 |          |                                                                                    |
-| `accountId`    | text                 | yes      | References `accounts.id`.                                                          |
-| `name`         | text                 | yes      |                                                                                    |
-| `iban`         | text                 | yes      |                                                                                    |
-| `bic`          | text                 |          |                                                                                    |
-| `holder`       | text                 | yes      |                                                                                    |
-| `ledgerNumber` | text                 |          | The account number of the bank account in the landlord's bookkeeping, e.g. „1200“. |
-| `createdAt`    | timestamp (ISO 8601) |          |                                                                                    |
-
 ### `bank_imports`
 
 | Field            | Type                 | Required | Description                    |
@@ -465,17 +468,19 @@ Umsatz: one line of a bank statement. Amount is signed cents; incoming rent is p
 
 Kautionsabrechnung: the settlement of the deposit after the lease ended, one per lease, with its letter. Its bookings (interest, Einbehalte, the offset against arrears and the payout) are deposit movements and a payment that point to it and go with it.
 
-| Field        | Type                 | Required | Description                                                            |
-| ------------ | -------------------- | -------- | ---------------------------------------------------------------------- |
-| `id`         | text                 |          |                                                                        |
-| `accountId`  | text                 | yes      | References `accounts.id`.                                              |
-| `leaseId`    | text                 | yes      | References `leases.id`.                                                |
-| `date`       | text                 | yes      | The date of the letter and of its bookings.                            |
-| `payout`     | integer              | yes      | Paid back to the tenant; 0 when the deductions take the whole deposit. |
-| `remaining`  | integer              | yes      | Arrears left on the rent ledger after the offset.                      |
-| `items`      | text                 | yes      | Rows of the letter's table: item and amount.                           |
-| `letterText` | text                 | yes      |                                                                        |
-| `createdAt`  | timestamp (ISO 8601) |          |                                                                        |
+| Field           | Type                 | Required | Description                                                            |
+| --------------- | -------------------- | -------- | ---------------------------------------------------------------------- |
+| `id`            | text                 |          |                                                                        |
+| `accountId`     | text                 | yes      | References `accounts.id`.                                              |
+| `leaseId`       | text                 | yes      | References `leases.id`.                                                |
+| `date`          | text                 | yes      | The date of the letter and of its bookings.                            |
+| `payout`        | integer              | yes      | Paid back to the tenant; 0 when the deductions take the whole deposit. |
+| `remaining`     | integer              | yes      | Arrears left on the rent ledger after the offset.                      |
+| `items`         | text                 | yes      | Rows of the letter's table: item and amount.                           |
+| `paymentIban`   | text                 |          |                                                                        |
+| `paymentHolder` | text                 |          |                                                                        |
+| `letterText`    | text                 | yes      |                                                                        |
+| `createdAt`     | timestamp (ISO 8601) |          |                                                                        |
 
 ### `handover_protocols`
 
@@ -560,6 +565,8 @@ Zahlungserinnerung or Mahnung: a letter about the overdue amounts of a lease. Th
 | `paymentDeadline` | text                 | yes      | The day the tenant is asked to pay by.                        |
 | `amount`          | integer              | yes      | The overdue total on `date`.                                  |
 | `items`           | text                 | yes      | Rows of the open items table: due date, posting, open amount. |
+| `paymentIban`     | text                 |          |                                                               |
+| `paymentHolder`   | text                 |          |                                                               |
 | `letterText`      | text                 | yes      |                                                               |
 | `createdAt`       | timestamp (ISO 8601) |          |                                                               |
 

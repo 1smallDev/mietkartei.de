@@ -6,7 +6,14 @@ import { auditEntry, type AuditContext } from '../audit';
 import type { Database } from '../db';
 import { runBatch } from '../db/batch';
 import { deleteWithDependents } from '../db/dependents';
-import { bankAccounts, bankConnections, bankImports, bankTransactions } from '../db/schema';
+import {
+	bankAccounts,
+	bankConnections,
+	bankImports,
+	bankTransactions,
+	properties,
+	leases
+} from '../db/schema';
 import { assertQuota } from '../quotas';
 import { bankOfIban } from './bank-codes';
 
@@ -20,6 +27,7 @@ export async function bankDataDates(db: Database, accountId: string, today: IsoD
 		.select({
 			id: bankAccounts.id,
 			name: bankAccounts.name,
+			fromProfile: bankAccounts.fromProfile,
 			booked: max(bankTransactions.bookingDate),
 			synced: max(bankConnections.lastSyncedAt)
 		})
@@ -42,11 +50,13 @@ export async function bankDataDates(db: Database, accountId: string, today: IsoD
 		.where(eq(bankAccounts.accountId, accountId))
 		.groupBy(bankAccounts.id)
 		.orderBy(asc(bankAccounts.name), asc(bankAccounts.id));
-	return rows.map(({ id, name, booked, synced }) => {
-		const date = synced ? dayOf(new Date(synced)) : null;
-		const until = date && date <= today && (!booked || date > booked) ? date : booked;
-		return { id, name, until };
-	});
+	return rows
+		.filter(({ fromProfile, booked, synced }) => !fromProfile || booked || synced)
+		.map(({ id, name, booked, synced }) => {
+			const date = synced ? dayOf(new Date(synced)) : null;
+			const until = date && date <= today && (!booked || date > booked) ? date : booked;
+			return { id, name, until };
+		});
 }
 
 export type BankAccountSummary = BankAccount & {
@@ -179,9 +189,19 @@ export async function deleteBankAccount(
 	db: Database,
 	context: AuditContext,
 	bankAccountId: string
-): Promise<'deleted' | 'in-use' | 'missing'> {
+): Promise<'deleted' | 'in-use' | 'assigned' | 'missing'> {
 	const existing = await getBankAccount(db, context.accountId, bankAccountId);
 	if (!existing) return 'missing';
+	for (const table of [properties, leases]) {
+		const [assigned] = await db
+			.select({ id: table.id })
+			.from(table)
+			.where(
+				and(eq(table.accountId, context.accountId), eq(table.rentBankAccountId, bankAccountId))
+			)
+			.limit(1);
+		if (assigned) return 'assigned';
+	}
 	const [matched] = await db
 		.select({ value: count() })
 		.from(bankTransactions)

@@ -126,7 +126,15 @@ Die Freigabe verschickt nichts. Lade die PDFs herunter und stell sie deinen Miet
 
 Ein Guthaben steht nach der Freigabe als Gutschrift auf dem Mietkonto. Verrechnet der Mieter es mit der nächsten Miete, ist nichts weiter zu tun. Überweist du es ihm, ordnest du die Überweisung unter **Bank** als Miete seinem Mietvertrag zu; mietkartei schlägt den Vertrag vor, wenn der Betrag genau dem Guthaben entspricht. Ohne Kontoauszüge buchst du sie im Mietkonto unter **Zahlung buchen** als Rückzahlung.
 
-Eine Nachzahlung wird 30 Tage nach Zugang fällig. Hast du unter **Einstellungen → Profil** deine IBAN eingetragen, steht neben der Nachzahlung ein GiroCode. Der Mieter scannt ihn mit seiner Banking-App, Empfänger, Betrag und Verwendungszweck sind dann schon ausgefüllt. Weil der Verwendungszweck die Einheit und den Namen des Mieters nennt, ordnet der Bankabgleich die Zahlung von selbst zu.
+Eine Nachzahlung wird 30 Tage nach Zugang fällig. Ist ein Mietkonto zugeordnet, steht neben der Nachzahlung ein GiroCode. Der Mieter scannt ihn mit seiner Banking-App, Empfänger, Betrag und Verwendungszweck sind dann schon ausgefüllt. Weil der Verwendungszweck die Einheit und den Namen des Mieters nennt, ordnet der Bankabgleich die Zahlung von selbst zu.
+
+### Mietkonto für Überweisungen
+
+Unter **Bank → Konten** legst du als Kontoinhaber die Bankverbindungen an. Wähle beim Objekt unter **Einheiten → Mietkonto für Überweisungen** das passende Konto aus. Soll ein Mieter auf ein anderes Konto zahlen, wähle es in der **Übersicht** seines Mietvertrags. Diese Auswahl hat Vorrang. Bei nur einem Konto verwendet mietkartei es automatisch.
+
+Ohne eindeutige Zuordnung erscheint vor dem Erstellen ein Hinweis. Der Brief enthält dann weder IBAN noch GiroCode. Die Zuordnung gilt auch für Mahnungen und Restforderungen nach einer Kautionsabrechnung. Der GiroCode nennt den Kontoinhaber als Empfänger. Der Absender bleibt der Vermieter aus dem Profil.
+
+Beim Update und beim Einlesen einer älteren Sicherung übernimmt mietkartei eine bisher im Profil gespeicherte IBAN unter **Bank → Konten**. Ist die IBAN dort schon vorhanden, bleiben die Kontodaten erhalten. Prüfe bei mehreren Konten die Zuordnung vor dem ersten Schreiben.
 
 Will ein Mieter die Belege sehen (§ 259 BGB), lädst du über **Belegpaket (ZIP)** neben der Überschrift „Belege im Zeitraum“ alles in einer Datei herunter: vorn eine Belegübersicht als PDF mit jeder umgelegten Kostenart, dahinter die eingescannten Belege, nummeriert wie in der Übersicht. Belege nicht umlagefähiger Kosten bleiben draußen. Die Schaltfläche erscheint, sobald mindestens ein Beleg eine Datei hat.
 

@@ -356,6 +356,18 @@
 				required
 			/>
 		</Field>
+		{#if data.missingBank}
+			<div class="form-wide">
+				<Alert tone="warning"
+					><p>
+						Kein Mietkonto zugeordnet. Das Schreiben enthält keine IBAN und keinen GiroCode.
+						{#if data.role === 'owner'}<a href="/vertraege/{data.lease.id}#mietkonto"
+								>Mietkonto wählen</a
+							>{/if}
+					</p></Alert
+				>
+			</div>
+		{/if}
 		{#if !data.landlordComplete}
 			<div class="form-wide">
 				<Alert tone="warning">

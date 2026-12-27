@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RentAccount from '#lib/components/RentAccount.svelte';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Alert from '#lib/components/Alert.svelte';
@@ -159,6 +160,14 @@
 		<dd class="notes">{lease.notes}</dd>
 	{/if}
 </dl>
+
+{#if data.banks}
+	<RentAccount
+		banks={data.banks}
+		selected={lease.rentBankAccountId}
+		inherited={lease.property.rentBankAccountId}
+	/>
+{/if}
 
 <h2>Vertragsparteien</h2>
 <div class="table-wrap">

@@ -10,6 +10,7 @@ import {
 	appointmentSlots,
 	appointments,
 	auditLog,
+	bankAccounts,
 	documents,
 	expenses,
 	leases,
@@ -32,6 +33,7 @@ import {
 	contextB,
 	integrityProblems,
 	memoryStorage,
+	seedLease,
 	seedUnit,
 	testDatabase
 } from './testing';
@@ -74,6 +76,51 @@ async function seedSource() {
 }
 
 describe('restoreExport', () => {
+	it('carries a legacy recipient from an older export exactly once', async () => {
+		const iban = 'DE89370400440532013000';
+		await source
+			.update(accounts)
+			.set({ landlordName: 'Erika Muster', iban, bankName: 'Mietbank' })
+			.where(eq(accounts.id, 'a'));
+		const older = { ...(await collect(source, 'a')), schema: '0098_property_loans' };
+		expect(await restoreExport(target, contextB, older)).toMatchObject({ ok: true });
+		expect(await target.select().from(bankAccounts)).toMatchObject([
+			{ accountId: 'b', holder: 'Erika Muster', name: 'Mietbank', iban, fromProfile: true }
+		]);
+		await source
+			.insert(bankAccounts)
+			.values({ accountId: 'a', holder: 'GmbH', name: 'Bestehend', iban });
+		const existing = { ...(await collect(source, 'a')), schema: '0098_property_loans' };
+		expect(await restoreExport(target, contextB, existing)).toMatchObject({ ok: true });
+		expect(await target.select().from(bankAccounts)).toMatchObject([
+			{ accountId: 'b', holder: 'GmbH', name: 'Bestehend', iban, fromProfile: false }
+		]);
+	});
+
+	it('restores rent accounts before the property and its overriding lease', async () => {
+		const { propertyId, unitId } = await seedUnit(source, 'a');
+		const leaseId = await seedLease(source, 'a', unitId);
+		await source
+			.insert(bankAccounts)
+			.values(
+				['p', 'l'].map((id) => ({ accountId: 'a', id, iban: id, holder: 'Erika', name: id }))
+			);
+		await source
+			.update(properties)
+			.set({ rentBankAccountId: 'p' })
+			.where(eq(properties.id, propertyId));
+		await source.update(leases).set({ rentBankAccountId: 'l' }).where(eq(leases.id, leaseId));
+		expect(await restoreExport(target, contextB, await collect(source, 'a'))).toMatchObject({
+			ok: true
+		});
+		expect(await target.select().from(properties)).toMatchObject([
+			{ accountId: 'b', rentBankAccountId: 'p' }
+		]);
+		expect(await target.select().from(leases)).toMatchObject([
+			{ accountId: 'b', rentBankAccountId: 'l' }
+		]);
+	});
+
 	it('round trips the loan terms and refuses unusable plans before replacing rows', async () => {
 		const { propertyId } = await seedUnit(source, 'a');
 		const plan = {

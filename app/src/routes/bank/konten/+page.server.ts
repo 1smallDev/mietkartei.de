@@ -100,6 +100,12 @@ export const actions: Actions = {
 		const outcome = await deleteBankAccount(locals.db, auditContext(locals), id);
 		if (outcome === 'deleted' && session) await deleteSession(session).catch(() => undefined);
 		if (outcome === 'missing') error(404, 'Diese Bankverbindung gibt es nicht.');
+		if (outcome === 'assigned') {
+			return fail(400, {
+				message:
+					'Dieses Mietkonto ist noch einem Objekt oder Mietvertrag zugeordnet. Hebe zuerst die Zuordnung auf.'
+			});
+		}
 		if (outcome === 'in-use') {
 			return fail(400, {
 				message:
