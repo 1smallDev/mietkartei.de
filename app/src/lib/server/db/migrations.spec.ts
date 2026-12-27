@@ -66,44 +66,46 @@ function tableNames(db: Sqlite.Database): string[] {
  * without a foreign key stay null: a later migration may turn them into one.
  */
 function addRows(db: Sqlite.Database, next: () => number) {
-	const tables = tableNames(db);
-	const foreignKeys = new Map(
-		tables.map((table) => [table, db.pragma(`foreign_key_list(${quote(table)})`) as ForeignKey[]])
-	);
-	const latest = new Map<string, Row>();
-	const pending = new Set(tables);
-	while (pending.size > 0) {
-		const ready = [...pending].filter((table) =>
-			foreignKeys.get(table)!.every((key) => key.table === table || !pending.has(key.table))
+	db.transaction(() => {
+		const tables = tableNames(db);
+		const foreignKeys = new Map(
+			tables.map((table) => [table, db.pragma(`foreign_key_list(${quote(table)})`) as ForeignKey[]])
 		);
-		for (const table of ready.length > 0 ? ready : [[...pending][0]]) {
-			pending.delete(table);
-			const row: Row = {};
-			for (const column of db.pragma(`table_info(${quote(table)})`) as Column[]) {
-				const key = foreignKeys.get(table)!.find((key) => key.from === column.name);
-				if (key) {
-					const parent = key.table === table ? undefined : latest.get(key.table);
-					if (parent) row[column.name] = parent[key.to ?? 'id'];
-					else if (!column.notnull) row[column.name] = null;
-				} else if (column.name.endsWith('_id') && !column.notnull) {
-					row[column.name] = null;
-				} else {
-					const value = next();
-					const type = column.type.toLowerCase();
-					row[column.name] = type.includes('int')
-						? value
-						: type.includes('real')
-							? value + 0.5
-							: `v${value}`;
+		const latest = new Map<string, Row>();
+		const pending = new Set(tables);
+		while (pending.size > 0) {
+			const ready = [...pending].filter((table) =>
+				foreignKeys.get(table)!.every((key) => key.table === table || !pending.has(key.table))
+			);
+			for (const table of ready.length > 0 ? ready : [[...pending][0]]) {
+				pending.delete(table);
+				const row: Row = {};
+				for (const column of db.pragma(`table_info(${quote(table)})`) as Column[]) {
+					const key = foreignKeys.get(table)!.find((key) => key.from === column.name);
+					if (key) {
+						const parent = key.table === table ? undefined : latest.get(key.table);
+						if (parent) row[column.name] = parent[key.to ?? 'id'];
+						else if (!column.notnull) row[column.name] = null;
+					} else if (column.name.endsWith('_id') && !column.notnull) {
+						row[column.name] = null;
+					} else {
+						const value = next();
+						const type = column.type.toLowerCase();
+						row[column.name] = type.includes('int')
+							? value
+							: type.includes('real')
+								? value + 0.5
+								: `v${value}`;
+					}
 				}
+				const columns = Object.keys(row);
+				db.prepare(
+					`insert into ${quote(table)} (${columns.map(quote).join(', ')}) values (${columns.map(() => '?').join(', ')})`
+				).run(columns.map((column) => row[column]));
+				latest.set(table, row);
 			}
-			const columns = Object.keys(row);
-			db.prepare(
-				`insert into ${quote(table)} (${columns.map(quote).join(', ')}) values (${columns.map(() => '?').join(', ')})`
-			).run(columns.map((column) => row[column]));
-			latest.set(table, row);
 		}
-	}
+	})();
 }
 
 function snapshot(db: Sqlite.Database) {
@@ -112,10 +114,29 @@ function snapshot(db: Sqlite.Database) {
 			table,
 			{
 				columns: (db.pragma(`table_info(${quote(table)})`) as Column[]).map((c) => c.name),
-				rows: db.prepare(`select * from ${quote(table)}`).all() as Row[]
+				rows: db
+					.prepare(`select * from ${quote(table)}`)
+					.raw()
+					.all() as unknown[][]
 			}
 		])
 	);
+}
+
+function rowsMatchInOrder(
+	before: unknown[][],
+	after: unknown[][],
+	kept: readonly (readonly [number, number])[]
+): boolean {
+	if (before.length !== after.length) return false;
+	for (let r = 0; r < before.length; r++) {
+		const oldRow = before[r];
+		const newRow = after[r];
+		for (const [oldIndex, newIndex] of kept) {
+			if (!Object.is(oldRow[oldIndex], newRow[newIndex])) return false;
+		}
+	}
+	return true;
 }
 
 /** Tables that lost rows or values, and dropped columns, from `before` to `after`. */
@@ -126,20 +147,28 @@ function losses(before: ReturnType<typeof snapshot>, after: ReturnType<typeof sn
 		// A dropped or renamed table is a deliberate step the review sees in the migration.
 		if (!current) continue;
 		// A dropped column loses its values like a deleted row does (MIGRATIONS.md rule 3).
-		for (const column of old.columns) {
-			if (!current.columns.includes(column)) lost.push(`${table}.${column}`);
+		const kept: [number, number][] = [];
+		for (const [oldIndex, column] of old.columns.entries()) {
+			const newIndex = current.columns.indexOf(column);
+			if (newIndex === -1) lost.push(`${table}.${column}`);
+			else kept.push([oldIndex, newIndex]);
 		}
-		const kept = old.columns.filter((column) => current.columns.includes(column));
-		const key = (row: Row) => JSON.stringify(kept.map((column) => row[column]));
+		if (rowsMatchInOrder(old.rows, current.rows, kept)) continue;
+		const key = (row: unknown[], pick: 0 | 1) =>
+			JSON.stringify(kept.map((pair) => row[pair[pick]]));
 		const remaining = new Map<string, number>();
-		for (const row of current.rows) remaining.set(key(row), (remaining.get(key(row)) ?? 0) + 1);
+		for (const row of current.rows) {
+			const k = key(row, 1);
+			remaining.set(k, (remaining.get(k) ?? 0) + 1);
+		}
 		for (const row of old.rows) {
-			const count = remaining.get(key(row)) ?? 0;
+			const k = key(row, 0);
+			const count = remaining.get(k) ?? 0;
 			if (count === 0) {
 				lost.push(table);
 				break;
 			}
-			remaining.set(key(row), count - 1);
+			remaining.set(k, count - 1);
 		}
 	}
 	return lost;
@@ -159,6 +188,7 @@ describe('the migrations', () => {
 		});
 	});
 
+	// Replays every migration in order with rows in every table; grows with the migration count.
 	it('keep every row and value of a database that has data in every table', () => {
 		const db = new Sqlite(':memory:');
 		db.pragma('foreign_keys = ON');
@@ -175,7 +205,7 @@ describe('the migrations', () => {
 			});
 			expect(db.pragma('foreign_key_check')).toEqual([]);
 		}
-	});
+	}, 30_000);
 
 	it('index every foreign key column, so deleting a parent row needs no table scan', () => {
 		const db = new Sqlite(':memory:');

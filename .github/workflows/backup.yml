@@ -68,7 +68,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           name="mietkartei-$(date -u +%Y-%m-%dT%H%MZ).sql.gz"
-          npx wrangler d1 export mietkartei --remote --output "$RUNNER_TEMP/export.sql"
+          # wrangler prints a 1-hour pre-signed R2 URL for the export; never let it reach public logs.
+          if ! npx wrangler d1 export mietkartei --remote --output "$RUNNER_TEMP/export.sql" > "$RUNNER_TEMP/export.log" 2>&1; then
+            sed -E 's#https?://[^[:space:][:cntrl:]"'\''<>]+#<redacted-url>#g; s#X-Amz-[A-Za-z0-9_-]+=[^[:space:][:cntrl:]"'\''<>&]+#<redacted>#g' "$RUNNER_TEMP/export.log" >&2
+            rm -f "$RUNNER_TEMP/export.log"
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/export.log"
           node scripts/filter-backup.ts "$RUNNER_TEMP/export.sql" "$RUNNER_TEMP/backup.sql" >> "$GITHUB_STEP_SUMMARY"
           rm "$RUNNER_TEMP/export.sql"
           # Should the export format change, the filter would keep everything: stop instead.
@@ -86,7 +92,7 @@ jobs:
 
       - name: Remove temporary copies
         if: always()
-        run: rm -f "$RUNNER_TEMP"/export.sql "$RUNNER_TEMP"/backup.sql "$RUNNER_TEMP"/backup.sql.rows "$RUNNER_TEMP"/backup.sql.gz
+        run: rm -f "$RUNNER_TEMP"/export.sql "$RUNNER_TEMP"/export.log "$RUNNER_TEMP"/backup.sql "$RUNNER_TEMP"/backup.sql.rows "$RUNNER_TEMP"/backup.sql.gz
     outputs:
       name: ${{ steps.upload.outputs.name }}
 

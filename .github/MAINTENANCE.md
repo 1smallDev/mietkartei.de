@@ -26,7 +26,7 @@ GitHub uses the issue and pull request templates from the default branch `main`.
 | `workflows/integrity.yml`               | Nightly integrity check of the app and demo databases                                       |
 | `workflows/rehearse.yml`                | Rehearses pending migrations on a copy of the app database, on migration pushes to main, before a release and by hand |
 | `workflows/map.yml`                     | Monthly upload of the street map of Germany to the R2 bucket `mietkartei-map`               |
-| `workflows/selfhost-update.yml`         | Manual update of a self-hosted copy on Cloudflare to `main` of this repository              |
+| `workflows/selfhost-update.yml`         | Manual update of a self-hosted copy on Cloudflare to the newest release of this repository  |
 | `HOMEPAGE.md`                           | Preview, build and deployment of the homepage                                               |
 | `DOCUMENTATION.md`                      | Preview, build and deployment of the documentation                                          |
 | `DEPLOYMENT.md`                         | Cloudflare access, domains and hosting migration                                            |
