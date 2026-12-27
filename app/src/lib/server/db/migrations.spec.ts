@@ -583,7 +583,7 @@ it('0099 preserves existing recipients and copies a profile IBAN only within its
 		db.exec(`
 			INSERT INTO accounts (id, name, landlord_name, iban, bank_name)
 			VALUES ('a', 'Konto A', 'Erika', 'de89 3704 0044 0532 0130 00', 'Hausbank'),
-			       ('b', 'Konto B', null, 'DE89370400440532013000', null),
+			       ('b', 'owner@example.org', null, 'DE89370400440532013000', null),
 			       ('c', 'Konto C', null, null, null),
 			       ('d', 'Konto D', 'Anna', 'DE02120300000000202051', 'Neue Bank');
 			INSERT INTO bank_accounts (id, account_id, name, holder, iban)
@@ -607,7 +607,7 @@ it('0099 preserves existing recipients and copies a profile IBAN only within its
 			{
 				account_id: 'b',
 				name: 'Mietkonto',
-				holder: 'Konto B',
+				holder: '',
 				iban: 'DE89370400440532013000',
 				from_profile: 1
 			},

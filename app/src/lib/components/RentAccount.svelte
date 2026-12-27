@@ -36,7 +36,7 @@
 					</option>
 					{#each banks as bank (bank.id)}
 						<option value={bank.id} selected={bank.id === selected}
-							>{bank.name} · {bank.holder} · {formatIban(bank.iban)}</option
+							>{bank.name} · {bank.holder || 'Kontoinhaber fehlt'} · {formatIban(bank.iban)}</option
 						>
 					{/each}
 				</select>
@@ -45,7 +45,14 @@
 				<button type="submit" class="secondary">Mietkonto speichern</button>
 			</div>
 		</form>
-	{:else}
-		<p>Lege unter <a href="/bank/konten">Bank → Konten</a> das Mietkonto an.</p>
 	{/if}
+	{#if current && !current.holder}
+		<p>
+			Für Überweisungen fehlt der <a href="/bank/konten?bearbeiten={current.id}">Kontoinhaber</a>.
+		</p>
+	{/if}
+	<p class="small">
+		<a href="/bank/konten?neu=mietkonto">Mietkonto für Briefe anlegen</a>. Bis zum ersten Import
+		oder Bankabruf kannst du die Mieten weiter von Hand buchen.
+	</p>
 </details>

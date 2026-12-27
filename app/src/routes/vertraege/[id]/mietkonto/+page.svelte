@@ -360,7 +360,7 @@
 			<div class="form-wide">
 				<Alert tone="warning"
 					><p>
-						Kein Mietkonto zugeordnet. Das Schreiben enthält keine IBAN und keinen GiroCode.
+						Mietkonto oder Kontoinhaber fehlt. Das Schreiben enthält keine IBAN und keinen GiroCode.
 						{#if data.role === 'owner'}<a href="/vertraege/{data.lease.id}#mietkonto"
 								>Mietkonto wählen</a
 							>{/if}

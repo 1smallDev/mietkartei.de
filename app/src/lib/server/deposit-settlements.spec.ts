@@ -94,6 +94,17 @@ describe('createSettlement', () => {
 		);
 	});
 
+	it('does not store a payment recipient when the landlord declines the offset', async () => {
+		expect(
+			await createSettlement(db, contextA, leaseId, { ...input, offsetArrears: false })
+		).toMatchObject({ ok: true });
+		expect(await getSettlement(db, 'a', leaseId)).toMatchObject({
+			remaining: 80000,
+			paymentIban: null,
+			paymentHolder: null
+		});
+	});
+
 	it('adds a GiroCode for arrears the deposit does not cover', async () => {
 		expect(
 			await createSettlement(db, contextA, leaseId, {

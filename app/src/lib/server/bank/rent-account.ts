@@ -30,7 +30,9 @@ export function rentRecipient(
 	lease: Assignment
 ) {
 	const id = lease.rentBankAccountId ?? property.rentBankAccountId;
-	const bank = id ? banks.find((b) => b.id === id) : banks.length === 1 ? banks[0] : undefined;
+	const selected = id ? banks.find((b) => b.id === id) : banks.length === 1 ? banks[0] : undefined;
+	// A legacy IBAN may have no sender. Do not invent a beneficiary for the GiroCode.
+	const bank = selected?.holder.trim() ? selected : undefined;
 	return {
 		iban: bank?.iban ?? null,
 		paymentHolder: bank?.holder ?? null,

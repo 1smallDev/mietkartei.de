@@ -112,7 +112,7 @@ export const exportUpgrades: Record<string, ExportUpgrade | null> = {
 			accountId: profile.id,
 			iban,
 			name: text(profile.bankName) || 'Mietkonto',
-			holder: text(profile.landlordName) || profile.name,
+			holder: text(profile.landlordName),
 			fromProfile: true
 		});
 	}
