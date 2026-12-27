@@ -65,6 +65,11 @@ test('shows the deadlines of a lease that ends next month', async ({ page }) => 
 	await expect(depositReturn).toHaveCount(0);
 	await leaseEnd.getByText('Erinnerung bearbeiten').click();
 	await leaseEnd.getByLabel('Notiz (optional)').fill('Besichtigung planen');
+	const later = addMonths(endDate, 1);
+	await leaseEnd.getByLabel('Später erinnern am').fill(later);
+	await leaseEnd.getByRole('button', { name: 'Speichern' }).click();
+	await expect(leaseEnd).toContainText(formatDate(later));
+	await expect(leaseEnd.getByLabel('Notiz (optional)')).toHaveValue('Besichtigung planen');
 	await leaseEnd.getByLabel('Ausblenden').check();
 	await leaseEnd.getByRole('button', { name: 'Speichern' }).click();
 	await expect(leaseEnd).toHaveCount(0);
