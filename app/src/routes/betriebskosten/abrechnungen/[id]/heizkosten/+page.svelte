@@ -103,8 +103,25 @@
 		}
 	});
 
-	function sourceChanged(system: HeatingSystem, source: string) {
-		system.heatingValue = source === 'oil' ? '10' : source === 'pellets' ? '5' : '';
+	function changeMethod(system: HeatingSystem, method: HeatingSystem['method']) {
+		// A pump's meter measures thermal output. Both substitute formulas use electrical input.
+		if (system.source === 'pump' && (system.method === 'meter') !== (method === 'meter')) {
+			system.totalKwh = '';
+		}
+		system.method = method;
+	}
+
+	function changeSupply(system: HeatingSystem, source: HeatingSystem['source'], circleId: string) {
+		if (system.source !== source) {
+			system.totalKwh = '';
+			system.heatingValue = source === 'oil' ? '10' : source === 'pellets' ? '5' : '';
+		}
+		system.source = source;
+		system.circleId = circleId;
+		// The stock belongs to this fuel and circle only.
+		const stock = data.stocks.find((s) => s.circleId === circleId && s.source === source);
+		system.opening = stock?.closing.map((lot) => ({ ...lot })) ?? [];
+		system.closing = '';
 	}
 </script>
 
@@ -157,8 +174,9 @@
 					</Field>
 					<Field label="Wärmeerzeugung">
 						<select
-							bind:value={system.source}
-							onchange={(e) => sourceChanged(system, e.currentTarget.value)}
+							bind:value={
+								() => system.source, (source) => changeSupply(system, source, system.circleId)
+							}
 						>
 							{#each Object.entries(heatSources) as [value, label] (value)}
 								<option {value}>{label}</option>
@@ -167,7 +185,11 @@
 					</Field>
 					{#if input.circles.length || system.circleId}
 						<Field label="Abrechnungskreis">
-							<select bind:value={system.circleId}>
+							<select
+								bind:value={
+									() => system.circleId, (circle) => changeSupply(system, system.source, circle)
+								}
+							>
 								<option value="">Gesamtes Objekt</option>
 								{#each input.circles as circle (circle.id)}
 									<option value={circle.id}>{circle.name}</option>
@@ -330,7 +352,7 @@
 				>
 					<div class="form-wide">
 						<Field label="Wärme für Warmwasser bestimmen">
-							<select bind:value={system.method}>
+							<select bind:value={() => system.method, (method) => changeMethod(system, method)}>
 								<option value="meter">Gemessene Wärmemenge</option>
 								<option value="volume">Ersatzberechnung aus gemessenem Volumen</option>
 								<option value="area">Ausnahmefall ohne Wärme- und Volumenmessung</option>

@@ -3,6 +3,40 @@ import { readInvoiceText, readInvoiceXml } from './invoice';
 import { invoiceFixture } from './invoice-fixture';
 
 describe('invoice extraction', () => {
+	it('distinguishes a credit note and flags incomplete or corrected invoices', () => {
+		const xml = invoiceFixture();
+		const credit = xml
+			.replaceAll('Invoice', 'CreditNote')
+			.replace('>380<', '>381<')
+			.replaceAll('PartyLegalEntity', 'PartyName')
+			.replaceAll('RegistrationName', 'Name');
+		expect(readInvoiceXml(credit)).toMatchObject({ supplier: 'Fein GmbH', total: '-119,00' });
+		const corrected = xml
+			.replace('>380<', '>384<')
+			.replace('119.00</cbc:TaxInclusiveAmount>', '</cbc:TaxInclusiveAmount>');
+		expect(readInvoiceXml(corrected).warnings).toEqual(
+			expect.arrayContaining([
+				expect.stringContaining('Bruttosumme fehlt'),
+				expect.stringContaining('Rechnungsart prüfen')
+			])
+		);
+		expect(() => readInvoiceXml(xml.padEnd(2_000_001))).toThrow(/zu groß/);
+	});
+
+	it('suggests the explicit service period but leaves conflicting scan totals for review', () => {
+		const facts = readInvoiceText(
+			'Leistungszeitraum: 01.01.2025 bis 28.02.2025\nLeistung: Gartenpflege\nGesamt: 15,00 EUR\nBrutto: 49,90 EUR',
+			'Scan'
+		);
+		expect(facts).toMatchObject({
+			start: '2025-01-01',
+			end: '2025-02-28',
+			description: 'Gartenpflege',
+			total: ''
+		});
+		expect(facts.warnings.join(' ')).toContain('Mehrere Summen');
+	});
+
 	it('reads UBL gross, distinguishes credits, warns on mismatches and rejects unsafe XML', () => {
 		const xml = invoiceFixture();
 		expect(readInvoiceXml(xml)).toMatchObject({

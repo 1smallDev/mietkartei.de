@@ -7,7 +7,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { formatFileSize } from '#lib/domain/documents.ts';
-	import { createOcrSession, recognize } from './recognize';
+	import type { OcrSession } from './recognize';
 	import Review from './Review.svelte';
 	import type { PageProps } from './$types';
 
@@ -31,28 +31,21 @@
 		busy = true;
 		uploadError = '';
 		uploadNotice = '';
-		// Share a single lazy Tesseract worker across the entire batch of uploaded files.
-		const session = createOcrSession();
+		let session: OcrSession | undefined;
 		let accepted = 0;
 		const failures: string[] = [];
 		try {
+			// Load the PDF and OCR workers only in browser events. A static import also
+			// packages their scripts as Cloudflare server modules.
+			const { createOcrSession, receiptForm } = await import('./recognize');
+			session = createOcrSession();
 			for (const [index, file] of list.entries()) {
 				const prefix = list.length > 1 ? `(${index + 1}/${list.length}) ` : '';
-				const isXml =
-					/\.xml$/i.test(file.name) || ['text/xml', 'application/xml'].includes(file.type);
-				let suggestion: unknown;
-				if (!isXml) {
-					suggestion = await recognize(
-						file,
-						(message) => (progress = `${prefix}${file.name}: ${message}`),
-						session
-					);
-				} else {
-					progress = `${prefix}${file.name}: E-Rechnung wird hochgeladen`;
-				}
-				const form = new FormData();
-				form.set('file', file);
-				if (suggestion) form.set('suggestion', JSON.stringify(suggestion));
+				const form = await receiptForm(
+					file,
+					(message) => (progress = `${prefix}${file.name}: ${message}`),
+					session
+				);
 				const response = await fetch('?/upload', { method: 'POST', body: form });
 				const result = deserialize(await response.text());
 				if (result.type === 'failure') {
@@ -68,8 +61,10 @@
 				await invalidateAll();
 			}
 			if (failures.length) uploadError = failures.join(' ');
+		} catch {
+			uploadError = 'Die Verarbeitung wurde unterbrochen. Bitte prüfe den Belegeingang.';
 		} finally {
-			await session.dispose();
+			await session?.dispose();
 			progress = '';
 			busy = false;
 			if (fileInput) fileInput.value = '';
@@ -77,23 +72,29 @@
 		}
 	}
 
-	async function takeExisting(documentId: string) {
+	async function takeExisting(doc: PageProps['data']['loose'][number]) {
 		if (busy) return;
 		busy = true;
 		uploadError = '';
 		uploadNotice = '';
 		try {
-			const form = new FormData();
-			form.set('documentId', documentId);
+			const { receiptForm } = await import('./recognize');
+			const form = await receiptForm(doc, (message) => (progress = `${doc.name}: ${message}`));
 			const response = await fetch('?/upload', { method: 'POST', body: form });
 			const result = deserialize(await response.text());
-			if (result.type === 'failure') {
-				uploadError = String(result.data?.error ?? 'Dokument konnte nicht übernommen werden.');
-			} else {
+			if (result.type === 'success') {
 				uploadNotice = 'Dokument in den Belegeingang übernommen.';
 				await invalidateAll();
+			} else {
+				uploadError = String(
+					(result.type === 'failure' ? result.data?.error : undefined) ??
+						'Das Dokument konnte nicht übernommen werden.'
+				);
 			}
+		} catch {
+			uploadError = 'Das Dokument konnte nicht übernommen werden. Bitte versuche es erneut.';
 		} finally {
+			progress = '';
 			busy = false;
 		}
 	}
@@ -171,7 +172,7 @@
 						type="button"
 						class="secondary small"
 						disabled={!ready || busy}
-						onclick={() => takeExisting(doc.id)}
+						onclick={() => takeExisting(doc)}
 					>
 						Übernehmen
 					</button>

@@ -1,5 +1,7 @@
 import { eq, getTableName } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { emptyFacts } from '../domain/invoice';
+import { initialFields, invoiceKey } from '../domain/receipt-draft';
 import { resolveAppointmentCode } from './appointment-links';
 import { appointmentBookingByToken, appointmentByCode } from './appointments';
 import { hashToken } from './auth';
@@ -32,6 +34,7 @@ import {
 	contextB,
 	integrityProblems,
 	memoryStorage,
+	seedCostItem,
 	seedUnit,
 	testDatabase
 } from './testing';
@@ -110,6 +113,58 @@ describe('restoreExport', () => {
 			ok: true
 		});
 		expect(await target.select().from(loans)).toMatchObject([{ ...plan, accountId: 'b' }]);
+	});
+
+	it('preserves receipt drafts and booked invoice keys and refuses malformed receipt metadata', async () => {
+		const { propertyId } = await seedUnit(source, 'a');
+		const supplier = 'Hof GmbH';
+		const costItemId = await seedCostItem(source, 'a', propertyId, { supplier });
+		const facts = emptyFacts('PDF');
+		const receiptDraft = JSON.stringify({
+			revision: '1',
+			fields: initialFields(facts),
+			facts,
+			hints: []
+		});
+		const key = invoiceKey({ supplier, number: 'H-1' });
+		const file = { accountId: 'a', mimeType: 'application/pdf', size: 10 };
+		await source.insert(documents).values([
+			{
+				...file,
+				name: 'draft.pdf',
+				storageKey: 'a/draft',
+				receiptDraft,
+				contentHash: 'a'.repeat(64)
+			},
+			{
+				...file,
+				name: 'booked.pdf',
+				storageKey: 'a/booked',
+				propertyId,
+				costItemId,
+				invoiceKey: key,
+				invoiceNumber: 'H-1'
+			}
+		]);
+		const data = await collect(source, 'a');
+		const booked = data.tables.documents.find((row) => row.costItemId === costItemId)!;
+		for (const invalid of ['{', '[]', '["hof",""]', 'x'.repeat(651)]) {
+			booked.invoiceKey = invalid;
+			expect(await restoreExport(target, contextB, data)).toMatchObject({
+				ok: false,
+				reason: 'malformed',
+				fields: expect.arrayContaining(['documents.invoiceKey'])
+			});
+		}
+		booked.invoiceKey = key;
+		expect(await restoreExport(target, contextB, data)).toMatchObject({ ok: true });
+		expect(await target.select().from(documents)).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ receiptDraft, contentHash: 'a'.repeat(64) }),
+				expect.objectContaining({ invoiceKey: key, costItemId })
+			])
+		);
+		expect(await integrityProblems(target)).toEqual([]);
 	});
 
 	it('carries tax settings with the original payments and rejects impossible shares and terms', async () => {

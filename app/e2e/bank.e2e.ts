@@ -78,6 +78,13 @@ test('creates a bank account', async ({ page }) => {
 	await page.getByRole('link', { name: 'Konten', exact: true }).click();
 	await expect(page).toHaveURL(/\/bank\/konten$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bank');
+	const setup = page.getByRole('link', { name: 'Bankabruf beim Selbsthosten einrichten' });
+	if (process.env.DEPLOY_TARGET === 'cloudflare') await expect(setup).toHaveCount(0);
+	else
+		await expect(setup).toHaveAttribute(
+			'href',
+			'https://docs.mietkartei.de/selbst-hosten/#bankabruf'
+		);
 	await page.getByRole('link', { name: 'Bankverbindung anlegen' }).click();
 	const create = page.getByRole('dialog', { name: 'Bankverbindung anlegen' });
 	await create.getByLabel('Bezeichnung').fill(accountName);
@@ -87,6 +94,9 @@ test('creates a bank account', async ({ page }) => {
 	await create.getByRole('button', { name: 'Bankverbindung anlegen' }).click();
 
 	await expect(create).toBeHidden();
+	await expect(page.getByRole('link', { name: 'Bankabruf einrichten', exact: true })).toHaveCount(
+		0
+	);
 	await expect(page.getByText(`„${accountName}“ wurde angelegt.`)).toBeVisible();
 	const row = page.getByRole('row', { name: new RegExp(accountName) });
 	await expect(row).toContainText('DE02 1203 0000 0000 2020 51');

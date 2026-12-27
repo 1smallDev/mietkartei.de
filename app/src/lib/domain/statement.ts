@@ -1,3 +1,4 @@
+import { designatedRent } from './rent-period';
 import {
 	addDays,
 	addMonths,
@@ -124,7 +125,7 @@ export type LedgerCharge = {
 };
 
 /** A payment on the lease's rent account; positive = received, negative = refunded. */
-export type LedgerPayment = { date: IsoDate; amount: number };
+export type LedgerPayment = { rentPeriod?: IsoMonth | null; date: IsoDate; amount: number };
 
 export type StatementLease = {
 	id: string;
@@ -338,6 +339,8 @@ export type SplitMethod = 'readings' | 'degree_days' | 'days';
 
 export type CostLine = {
 	itemId: string;
+	/** Original cost item when a separately distributed amount shares its receipt. */
+	receiptId?: string;
 	description: string;
 	supplier: string | null;
 	categoryName: string;
@@ -1420,7 +1423,13 @@ type LeaseAccumulator = {
  * counts it for the Rückstand: payments and due credits settle the oldest charges first.
  */
 function paidRent(lease: StatementLease, asOf: IsoDate): Map<IsoMonth, number> {
-	let available = 0;
+	const { reserved, total } = designatedRent(lease.charges, lease.payments, asOf, {
+		startDate: lease.startDate,
+		endDate: lease.endDate,
+		ledgerStart: lease.ledgerStart,
+		changes: lease.rentHistory
+	});
+	let available = -total;
 	for (const payment of lease.payments) if (payment.date <= asOf) available += payment.amount;
 	for (const charge of lease.charges) {
 		if (charge.amount < 0 && charge.dueDate !== null && charge.dueDate <= asOf) {
@@ -1434,9 +1443,10 @@ function paidRent(lease: StatementLease, asOf: IsoDate): Map<IsoMonth, number> {
 		.sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.period.localeCompare(b.period));
 	const paid = new Map<IsoMonth, number>();
 	for (const charge of owed) {
-		const part = Math.max(0, Math.min(charge.amount, available));
+		const designated = charge.kind === 'rent' ? (reserved.get(charge.period) ?? 0) : 0;
+		const part = Math.max(0, Math.min(charge.amount - designated, available));
 		available -= part;
-		if (charge.kind === 'rent') paid.set(charge.period, part);
+		if (charge.kind === 'rent') paid.set(charge.period, part + designated);
 	}
 	return paid;
 }
@@ -1501,7 +1511,7 @@ function prepaymentsOf(lease: StatementLease, range: DateRange, asOf: IsoDate): 
 export type ApprovalOptions = {
 	/** The landlord is not to blame for missing the deadline (§ 556 Abs. 3 Satz 3 BGB). */
 	lateApprovalJustified?: boolean;
-	/** For a correction: what the corrected statement still posts for the lease. */
+	/** For a correction, the posting from the latest version delivered in time. */
 	previousPosting?: number;
 };
 
@@ -1510,8 +1520,8 @@ export type ApprovalOptions = {
  * unpaid ones are still charged on the rent account. So the posting is the claim less the unpaid
  * prepayments: together they make up the claim (`posted`), and nothing counts twice. § 556 Abs. 3
  * BGB: after the deadline a residential Nachzahlung is excluded, but not as far as it rests on
- * prepayments the tenant did not pay (BGH VIII ZR 261/06): the posting may not exceed 0 then, for
- * a correction not what the corrected statement still posts. A claim to pay is due 30 days after
+ * prepayments the tenant did not pay (BGH VIII ZR 261/06). The limit is zero or, for a correction,
+ * the posting from the latest version delivered in time. A claim to pay is due 30 days after
  * the statement reached the tenant, so it has no due date yet; a credit is due 30 days after the
  * approval.
  */
@@ -1599,7 +1609,25 @@ export function computeStatement(
 
 	let systems: HeatingResult;
 	try {
-		systems = prepareHeating(input, readHeating(input.heating ?? null));
+		const plants = readHeating(input.heating ?? null);
+		systems = prepareHeating(input, plants);
+		// The editor prefills the lots, but a draft can also be approved without opening it.
+		const missingStock = input.previous?.fuelStocks?.filter(
+			(stock) =>
+				!plants.some(
+					(plant) =>
+						plant.source === stock.source &&
+						plant.circleId === stock.circleId &&
+						plant.opening.length
+				)
+		);
+		if (missingStock?.length) {
+			warn(ctx, {
+				code: 'heating_setup',
+				blocking: false,
+				message: `Für ${missingStock.map((stock) => `„${stock.name}“`).join(', ')} gab es am Ende der letzten Abrechnung noch Brennstoff. Prüfe unter „Heizkosten“ den Anfangsbestand. Der Restbestand ist in diesem Entwurf bisher nicht berücksichtigt.`
+			});
+		}
 	} catch (error) {
 		if (!(error instanceof HeatingError)) throw error;
 		warn(ctx, { code: 'heating_setup', blocking: true, message: error.message });
@@ -2074,6 +2102,7 @@ export function computeStatement(
 			}
 			accumulator.lines.push({
 				itemId: item.id,
+				...(summary.receiptId && { receiptId: summary.receiptId }),
 				description: item.description,
 				supplier: item.supplier,
 				categoryName: category.name,
