@@ -1423,7 +1423,12 @@ type LeaseAccumulator = {
  * counts it for the Rückstand: payments and due credits settle the oldest charges first.
  */
 function paidRent(lease: StatementLease, asOf: IsoDate): Map<IsoMonth, number> {
-	const { reserved, total } = designatedRent(lease.charges, lease.payments, asOf);
+	const { reserved, total } = designatedRent(lease.charges, lease.payments, asOf, {
+		startDate: lease.startDate,
+		endDate: lease.endDate,
+		ledgerStart: lease.ledgerStart,
+		changes: lease.rentHistory
+	});
 	let available = -total;
 	for (const payment of lease.payments) if (payment.date <= asOf) available += payment.amount;
 	for (const charge of lease.charges) {
@@ -1506,7 +1511,7 @@ function prepaymentsOf(lease: StatementLease, range: DateRange, asOf: IsoDate): 
 export type ApprovalOptions = {
 	/** The landlord is not to blame for missing the deadline (§ 556 Abs. 3 Satz 3 BGB). */
 	lateApprovalJustified?: boolean;
-	/** For a correction: what the corrected statement still posts for the lease. */
+	/** For a correction, the posting from the latest version delivered in time. */
 	previousPosting?: number;
 };
 
@@ -1515,8 +1520,8 @@ export type ApprovalOptions = {
  * unpaid ones are still charged on the rent account. So the posting is the claim less the unpaid
  * prepayments: together they make up the claim (`posted`), and nothing counts twice. § 556 Abs. 3
  * BGB: after the deadline a residential Nachzahlung is excluded, but not as far as it rests on
- * prepayments the tenant did not pay (BGH VIII ZR 261/06): the posting may not exceed 0 then, for
- * a correction not what the corrected statement still posts. A claim to pay is due 30 days after
+ * prepayments the tenant did not pay (BGH VIII ZR 261/06). The limit is zero or, for a correction,
+ * the posting from the latest version delivered in time. A claim to pay is due 30 days after
  * the statement reached the tenant, so it has no due date yet; a credit is due 30 days after the
  * approval.
  */

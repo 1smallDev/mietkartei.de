@@ -110,6 +110,18 @@ describe('loadTaxOverview', () => {
 		expect((await summary(2027)).incomeTotal).toBe(0);
 	});
 
+	it('does not move the excess over January rent into the next tax year', async () => {
+		const payment = await createPayment(db, contextA, {
+			leaseId,
+			date: '2026-12-30',
+			amount: 100000,
+			note: 'Miete Januar 2027',
+			source: 'manual'
+		});
+		expect(await reviewJanuaryRent(db, 'a', propertyId, 2026)).toEqual([]);
+		expect(await setJanuaryTaxYear(db, contextA, propertyId, payment!, 2027, true)).toBe(false);
+	});
+
 	it('ignores a late December rent, a payment before the window and a later due date', async () => {
 		const late = await seedUnit(db, 'a');
 		const other = await seedLease(db, 'a', late.unitId, { startDate: '2027-01-12' });

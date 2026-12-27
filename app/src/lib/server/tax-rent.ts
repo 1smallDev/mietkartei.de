@@ -71,6 +71,8 @@ export async function reviewJanuaryRent(
 			!confirmed &&
 			(!charge ||
 				charge.dueDate > `${january}-01-10` ||
+				// Confirmation moves an entire transfer. An excess may settle older rent.
+				row.amount > charge.amount ||
 				(named ? named !== period : charge.amount !== row.amount))
 		)
 			return [];

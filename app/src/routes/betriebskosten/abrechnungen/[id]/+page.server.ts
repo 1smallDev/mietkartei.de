@@ -57,6 +57,7 @@ export const actions: Actions = {
 		const approved = await approveStatement(locals.db, auditContext(locals), params.id, {
 			...result.data,
 			emptyConfirmed: form.get('emptyConfirmed') === 'on',
+			previousDeliveriesConfirmed: form.get('previousDeliveriesConfirmed') === 'on',
 			expectedHeating: String(form.get('heating') ?? '') || null
 		});
 		if (!approved.ok) return fail(400, { message: approved.message });

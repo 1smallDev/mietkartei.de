@@ -854,10 +854,11 @@ function lastDueCharge(charges: readonly BalanceCharge[], asOf: IsoDate): LeaseB
 export function ledgerOpenItems(
 	charges: readonly (BalanceCharge & { label?: string; period?: IsoMonth })[],
 	payments: readonly BalancePayment[],
-	asOf: IsoDate
+	asOf: IsoDate,
+	lease?: ChargeLease
 ) {
 	const remaining = reconcileStatementCredits(charges, payments);
-	const { reserved, total } = designatedRent(remaining.charges, remaining.payments, asOf);
+	const { reserved, total } = designatedRent(remaining.charges, remaining.payments, asOf, lease);
 	const due: DueCharge[] = remaining.charges.map(({ label, dueDate, amount, kind, period }) => ({
 		label: label ?? '',
 		dueDate,
@@ -945,14 +946,13 @@ export async function listBalances(
 		await runBatch(db, statements);
 		chargeRows = await forLeases(requested, chargesOf);
 	}
-	const leaseIds = chargeLeases.map((lease) => lease.id);
-
 	const chargesByLease = groupByLease(chargeRows);
 	const paymentsByLease = groupByLease(paymentRows);
-	const balances = leaseIds.map((leaseId): LeaseBalance => {
+	const balances = chargeLeases.map((lease): LeaseBalance => {
+		const leaseId = lease.id;
 		const charges = chargesByLease.get(leaseId) ?? [];
 		const payments = paymentsByLease.get(leaseId) ?? [];
-		const { items, lastPaymentDate, lastDue } = ledgerOpenItems(charges, payments, asOf);
+		const { items, lastPaymentDate, lastDue } = ledgerOpenItems(charges, payments, asOf, lease);
 		const openSinceDate = items[0]?.dueDate ?? null;
 		// The overall balance counts every booking, even if it is not due yet.
 		const paid = payments.reduce((sum, payment) => sum + payment.amount, 0);

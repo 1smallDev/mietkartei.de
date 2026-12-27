@@ -786,21 +786,24 @@ async function seedSingleLease(db: Database, year: number, paidMonths: number) {
 }
 
 describe('approveStatement', () => {
-	it('requires an explicit reason before refunding every advance in an empty period', async () => {
-		const { propertyId, leaseId } = await seedSingleLease(db, 2025, 12);
-		const id = await draft(db, propertyId);
-		await db
-			.update(costItems)
-			.set({ periodStart: '2024-01-01', periodEnd: '2024-12-31' })
-			.where(eq(costItems.propertyId, propertyId));
-		const approve = (emptyConfirmed: boolean, note: string | null) =>
-			approveStatement(db, contextA, id, { lateApprovalJustified: false, emptyConfirmed, note });
-		expect(await approve(false, 'geprüft')).toMatchObject({ ok: false });
-		expect(await approve(true, null)).toMatchObject({ ok: false });
-		expect(await chargesOf(db, leaseId)).toHaveLength(0);
-		expect(await approve(true, 'Eigentümer trägt alle Kosten')).toEqual({ ok: true, id });
-		expect((await chargesOf(db, leaseId))[0].amount).toBe(-240000);
-	});
+	it.each([0, 12])(
+		'requires a reason before reversing advances with no costs (%i months paid)',
+		async (months) => {
+			const { propertyId, leaseId } = await seedSingleLease(db, 2025, months);
+			const id = await draft(db, propertyId);
+			await db
+				.update(costItems)
+				.set({ periodStart: '2024-01-01', periodEnd: '2024-12-31' })
+				.where(eq(costItems.propertyId, propertyId));
+			const approve = (emptyConfirmed: boolean, note: string | null) =>
+				approveStatement(db, contextA, id, { lateApprovalJustified: false, emptyConfirmed, note });
+			expect(await approve(false, 'geprüft')).toMatchObject({ ok: false });
+			expect(await approve(true, null)).toMatchObject({ ok: false });
+			expect(await chargesOf(db, leaseId)).toHaveLength(0);
+			expect(await approve(true, 'Eigentümer trägt alle Kosten')).toEqual({ ok: true, id });
+			expect((await chargesOf(db, leaseId))[0].amount).toBe(-240000);
+		}
+	);
 	it('keeps rent earmarked for January out of the prior December advances', async () => {
 		const { propertyId, leaseId } = await seedSingleLease(db, 2025, 11);
 		await db.insert(payments).values({
@@ -816,6 +819,32 @@ describe('approveStatement', () => {
 			prepaymentsTotal: 220000,
 			unpaidPrepayments: 20000
 		});
+	});
+
+	it('keeps an advance payment above the agreed rent consistent before and after the ledger opens', async () => {
+		travelTo('2026-03-01');
+		const { propertyId, leaseId } = await seedSingleLease(db, 2025, 11);
+		await db.insert(payments).values({
+			accountId: 'a',
+			leaseId,
+			date: '2025-12-30',
+			amount: 100000,
+			rentPeriod: '2026-01'
+		});
+		const id = await draft(db, propertyId);
+		const advances = async () =>
+			(await getStatement(db, 'a', id))!.result.leases[0].unpaidPrepayments;
+		// Of the 1,000 €, only 800 € belong to January. The remaining 200 € settle December advances.
+		expect(await advances()).toBe(0);
+		for (const untilMonth of ['2025-12', '2026-01']) {
+			const [balance] = await listBalances(db, 'a', {
+				untilMonth,
+				asOf: '2025-12-31',
+				leaseIds: [leaseId]
+			});
+			expect(balance.overdue).toBe(60000);
+			expect(await advances()).toBe(0);
+		}
 	});
 
 	it('freezes the results and posts one charge per lease', async () => {
@@ -1177,6 +1206,48 @@ describe('quotas', () => {
 });
 
 describe('approving a correction after the deadline', () => {
+	it.each([true, false])(
+		'checks missing delivery before a January correction (received in December: %s)',
+		async (received) => {
+			travelTo('2026-12-20');
+			const { propertyId, leaseId } = await seedSingleLease(db, 2025, 12);
+			const id = await draft(db, propertyId);
+			const approval = { lateApprovalJustified: false, note: null };
+			await approveStatement(db, contextA, id, approval);
+			travelTo('2027-01-03');
+			const next = await createCorrection(db, contextA, id);
+			if (!next.ok) throw new Error(next.message);
+			expect((await getStatement(db, 'a', next.id))!.reviewPreviousDelivery).toBe(true);
+			expect(await approveStatement(db, contextA, next.id, approval)).toMatchObject({
+				ok: false,
+				message: expect.stringContaining('Zustelldaten')
+			});
+			expect(await postings(db, leaseId, [id, next.id])).toEqual([60000]);
+			if (received) {
+				expect((await setDelivered(db, contextA, id, leaseId, '2026-12-30')).ok).toBe(true);
+				expect((await getStatement(db, 'a', next.id))!.reviewPreviousDelivery).toBe(false);
+			}
+			expect(
+				(
+					await approveStatement(db, contextA, next.id, {
+						...approval,
+						previousDeliveriesConfirmed: !received
+					})
+				).ok
+			).toBe(true);
+			const expected = received ? 60000 : 0;
+			const letter = (await getLeaseResult(db, 'a', next.id, leaseId))!;
+			expect(letter.posted).toBe(expected);
+			expect(JSON.stringify(statementLetter(letter)).includes('Bitte überweisen')).toBe(received);
+			travelTo('2027-01-04');
+			expect(await setDelivered(db, contextA, next.id, leaseId, today())).toEqual({
+				ok: true,
+				reversed: 0
+			});
+			expect((await getLeaseResult(db, 'a', next.id, leaseId))!.posted).toBe(expected);
+		}
+	);
+
 	it('keeps the result that was claimed in time', async () => {
 		// The 2025 statement is approved on 15.06.2026, in time: EG −105,67, OG A +105,99,
 		// OG B +45,97, DG −202,13 are posted.
@@ -1184,6 +1255,9 @@ describe('approving a correction after the deadline', () => {
 		const { propertyId, leaseIds, category, key } = await seedScenario(db, 'a');
 		const id = await draft(db, propertyId);
 		await approveStatement(db, contextA, id, { lateApprovalJustified: false, note: null });
+		for (const leaseId of Object.values(leaseIds)) {
+			expect((await setDelivered(db, contextA, id, leaseId, today())).ok).toBe(true);
+		}
 
 		// A forgotten Grundsteuer bill of 365 € by area, corrected on 10.02.2027 after the
 		// deadline of 31.12.2026: EG 143,43, OG 126,61 (A 62,78, B 63,83), DG 94,96 (lease 63,22,
@@ -1342,7 +1416,14 @@ describe('approving a correction after the deadline', () => {
 		// A further correction takes back only what is left of that posting and posts no more.
 		const second = await createCorrection(db, contextA, correction.id);
 		if (!second.ok) throw new Error(second.message);
-		await approveStatement(db, contextA, second.id, { lateApprovalJustified: false, note: null });
+		// OG B has no known delivery date for the first correction.
+		expect(
+			await approveStatement(db, contextA, second.id, {
+				lateApprovalJustified: false,
+				previousDeliveriesConfirmed: true,
+				note: null
+			})
+		).toMatchObject({ ok: true });
 		expect(await postings(db, leaseIds.ogA, [second.id])).toEqual([-10599, 10599]);
 		expect(await setDelivered(db, contextA, second.id, leaseIds.ogA, '2027-01-10', true)).toEqual({
 			ok: true,
@@ -1605,6 +1686,8 @@ describe('setDelivered and deleteDraft', () => {
 			reversed: 0
 		});
 		expect(await chargesOf(db, leaseIds.ogB)).toHaveLength(2);
+
+		expect((await setDelivered(db, contextA, id, leaseIds.dg, '2026-12-22')).ok).toBe(true);
 
 		// A correction approved now (late) keeps the claims that reached the tenants in time: OG A
 		// its 105,99 €, OG B nothing; the reversed posting is not reversed again.

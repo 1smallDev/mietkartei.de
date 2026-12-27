@@ -37,7 +37,12 @@
 	const statement = $derived(view.statement);
 	const result = $derived(view.result);
 	const property = $derived(result.property);
-	const emptyCredit = $derived(property.items.length === 0 && property.guthaben > 0);
+	const unpaidAdvances = $derived(
+		result.leases.reduce((sum, lease) => sum + lease.unpaidPrepayments, 0)
+	);
+	const emptyCredit = $derived(
+		property.items.length === 0 && (property.guthaben > 0 || unpaidAdvances > 0)
+	);
 	const draft = $derived(statement.status === 'draft');
 	const message = $derived(form && 'message' in form ? form.message : undefined);
 	const errors = $derived(form && 'errors' in form ? form.errors : undefined);
@@ -651,11 +656,29 @@
 					Verspätung nicht zu vertreten
 				</label>
 			{/if}
+			{#if view.reviewPreviousDelivery && view.corrects}
+				<p class="late form-wide">
+					In <a href="/betriebskosten/abrechnungen/{view.corrects.id}"
+						>Version {view.corrects.version}</a
+					>
+					fehlen Zustelldaten. Trage dort vor der Freigabe alle bekannten Daten ein. Danach kannst du
+					diese Version nicht mehr ändern. Nur rechtzeitig zugestellte Abrechnungen zählen für die Korrektur.
+				</p>
+				<label class="inline form-wide">
+					<input type="checkbox" name="previousDeliveriesConfirmed" required />
+					Ich habe alle bekannten Zustelldaten der vorherigen Version eingetragen.
+				</label>
+			{/if}
 			{#if emptyCredit}
 				<p class="late form-wide">
-					Für diesen Zeitraum gibt es keine Belege. Alle angerechneten Vorauszahlungen würden als
-					Guthaben von {formatCents(property.guthaben)} gebucht. Prüfe den Zeitraum und ergänze fehlende
-					Belege.
+					Für diesen Zeitraum gibt es keine Belege.
+					{#if property.guthaben > 0}
+						Die Freigabe bucht ein Guthaben von {formatCents(property.guthaben)}.
+					{/if}
+					{#if unpaidAdvances > 0}
+						Die Freigabe verrechnet offene Vorauszahlungen von {formatCents(unpaidAdvances)}.
+					{/if}
+					Prüfe den Zeitraum und ergänze fehlende Belege.
 				</p>
 				<label class="inline form-wide"
 					><input name="emptyConfirmed" type="checkbox" required />Ich habe geprüft, dass für diesen

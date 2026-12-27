@@ -1,5 +1,5 @@
 import { mainFirst } from '../domain/addressee';
-import { and, asc, desc, eq, gte, inArray, lt, lte, or, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
 	HeatingError,
@@ -679,6 +679,8 @@ export type StatementView = {
 	correctedBy: { id: string; version: number; status: StatementRow['status'] } | null;
 	/** The statement this one corrects. */
 	corrects: { id: string; version: number } | null;
+	/** A late correction will lock a predecessor with unrecorded delivery dates. */
+	reviewPreviousDelivery: boolean;
 	superseded: boolean;
 };
 
@@ -763,14 +765,56 @@ export function statementClaim(db: Database) {
 	return sql<number>`coalesce(json_extract(${statementResults.result}, '$.posted'), ${statementResults.balance}) + coalesce(${reversals}, 0)`;
 }
 
-/** What the statement still posts per lease, net of the delivery reversals. */
-function netClaims(rows: readonly ChargeRow[]): Map<string, number> {
-	const { originals, deliveryReversals } = splitCharges(rows);
-	const claims = new Map<string, number>();
-	for (const row of [...originals, ...deliveryReversals]) {
-		claims.set(row.leaseId, (claims.get(row.leaseId) ?? 0) + row.amount);
+/** The latest version received in time sets each residential lease's limit.
+ * Use the same signed posting for approval, the PDF and later delivery. */
+async function priorDeliveries(
+	db: Database,
+	accountId: string,
+	row: Pick<StatementRow, 'propertyId' | 'periodStart' | 'periodEnd' | 'version' | 'correctsId'>,
+	deadline: IsoDate,
+	leaseId?: string
+) {
+	const limits = new Map<string, number>();
+	if (!row.correctsId) return { limits, missing: false };
+	const rows = await db
+		.select({
+			leaseId: statementResults.leaseId,
+			deliveredOn: statementResults.deliveredOn,
+			posting: sql<number>`${statementClaim(db)} - coalesce(json_extract(${statementResults.result}, '$.unpaidPrepayments'), 0)`
+		})
+		.from(statementResults)
+		.innerJoin(
+			operatingCostStatements,
+			eq(statementResults.statementId, operatingCostStatements.id)
+		)
+		.where(
+			and(
+				eq(statementResults.accountId, accountId),
+				leaseId ? eq(statementResults.leaseId, leaseId) : undefined,
+				eq(operatingCostStatements.accountId, accountId),
+				eq(operatingCostStatements.propertyId, row.propertyId),
+				eq(operatingCostStatements.periodStart, row.periodStart),
+				eq(operatingCostStatements.periodEnd, row.periodEnd),
+				eq(operatingCostStatements.status, 'approved'),
+				lt(operatingCostStatements.version, row.version),
+				sql`json_extract(${statementResults.result}, '$.leaseKind') = 'residential'`,
+				or(
+					lte(statementResults.deliveredOn, deadline),
+					and(
+						eq(statementResults.statementId, row.correctsId),
+						isNull(statementResults.deliveredOn),
+						sql`json_extract(${statementResults.result}, '$.approvedOn') <= ${deadline}`
+					)
+				)
+			)
+		)
+		.orderBy(desc(operatingCostStatements.version));
+	let missing = false;
+	for (const prior of rows) {
+		if (!prior.deliveredOn) missing = true;
+		else if (!limits.has(prior.leaseId)) limits.set(prior.leaseId, prior.posting);
 	}
-	return claims;
+	return { limits, missing };
 }
 
 async function correctionOf(db: Database, accountId: string, id: string) {
@@ -1016,6 +1060,10 @@ export async function getStatement(
 		blocking: result.property.warnings.filter((warning) => warning.blocking),
 		correctedBy,
 		corrects,
+		reviewPreviousDelivery:
+			row.status === 'draft' &&
+			result.property.late &&
+			(await priorDeliveries(db, accountId, row, result.property.deadline)).missing,
 		superseded: correctedBy?.status === 'approved'
 	};
 }
@@ -1224,6 +1272,7 @@ export async function createStatement(
 
 export type ApprovalInput = {
 	emptyConfirmed?: boolean;
+	previousDeliveriesConfirmed?: boolean;
 	/** Heating configuration shown to the person approving the draft. */
 	expectedHeating?: string | null;
 	/** § 556 Abs. 3 BGB: the landlord is not responsible for the late statement. */
@@ -1275,7 +1324,7 @@ export async function approveStatement(
 	}
 	if (
 		result.property.items.length === 0 &&
-		result.property.guthaben > 0 &&
+		(result.property.guthaben > 0 || result.leases.some((lease) => lease.unpaidPrepayments > 0)) &&
 		(!input.emptyConfirmed || !input.note?.trim())
 	) {
 		return {
@@ -1298,11 +1347,20 @@ export async function approveStatement(
 	const statements: Statement[] = [];
 
 	// A correction takes the corrected statement's postings back first (as far as a late delivery
-	// has not taken them back already), each due when the posting it cancels is, and remembers
-	// what that statement still posts per lease.
+	// has not taken them back already), each due when the posting it cancels is, and limits a
+	// late correction to the posting from the latest version delivered in time per lease.
 	let previousPostings = new Map<string, number>();
 	if (row.correctsId) {
-		previousPostings = netClaims(previous);
+		if (result.property.late) {
+			const prior = await priorDeliveries(db, accountId, row, result.property.deadline);
+			if (prior.missing && !input.previousDeliveriesConfirmed) {
+				return {
+					ok: false,
+					message: 'Prüfe vor der Freigabe die fehlenden Zustelldaten der vorherigen Abrechnung.'
+				};
+			}
+			previousPostings = prior.limits;
+		}
 		const { originals, deliveryReversals: reversed } = splitCharges(previous);
 		for (const charge of originals) {
 			const taken = reversed.filter((entry) => entry.leaseId === charge.leaseId);
@@ -1558,35 +1616,8 @@ export async function setDelivered(
 		!row.lateApprovalJustified &&
 		posting
 	) {
-		let claimedInTime = 0;
-		if (row.correctsId) {
-			const [prior] = await db
-				.select({ id: statementResults.statementId })
-				.from(statementResults)
-				.innerJoin(
-					operatingCostStatements,
-					eq(statementResults.statementId, operatingCostStatements.id)
-				)
-				.where(
-					and(
-						eq(statementResults.accountId, accountId),
-						eq(statementResults.leaseId, leaseId),
-						lte(statementResults.deliveredOn, lease.deadline),
-						eq(operatingCostStatements.accountId, accountId),
-						eq(operatingCostStatements.propertyId, row.propertyId),
-						eq(operatingCostStatements.periodStart, row.periodStart),
-						eq(operatingCostStatements.periodEnd, row.periodEnd),
-						eq(operatingCostStatements.status, 'approved'),
-						lt(operatingCostStatements.version, row.version)
-					)
-				)
-				.orderBy(desc(operatingCostStatements.version))
-				.limit(1);
-			if (prior)
-				claimedInTime =
-					netClaims(await chargesOfStatement(db, accountId, prior.id)).get(leaseId) ?? 0;
-		}
-		excess = Math.max(0, posting.amount - claimedInTime);
+		const { limits } = await priorDeliveries(db, accountId, row, lease.deadline, leaseId);
+		excess = Math.max(0, posting.amount - (limits.get(leaseId) ?? 0));
 	}
 	const reversed = excess - previousExcess;
 	const protectedCredit = posting && posting.amount < Math.max(excess, previousExcess);

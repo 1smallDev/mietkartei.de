@@ -1,4 +1,6 @@
 import { addMonthsToMonth, isIsoMonth, monthOf, type IsoDate, type IsoMonth } from '../dates';
+import { trackedFrom, type ChargeTerm } from './charges';
+import { monthlyAmounts, total as rentTotal, type RentChange } from './rents';
 
 const months = [
 	'januar',
@@ -38,14 +40,23 @@ export function namedRentPeriod(purpose: string, date: IsoDate): IsoMonth | null
 export function designatedRent(
 	charges: readonly { kind: string; period?: IsoMonth; amount: number }[],
 	payments: readonly { date: IsoDate; amount: number; rentPeriod?: IsoMonth | null }[],
-	asOf: IsoDate
+	asOf: IsoDate,
+	terms?: Pick<ChargeTerm, 'startDate' | 'endDate' | 'ledgerStart'> & {
+		changes: readonly RentChange[];
+	}
 ) {
 	const due = new Map(charges.filter((c) => c.kind === 'rent').map((c) => [c.period, c.amount]));
 	const reserved = new Map<IsoMonth, number>();
 	let total = 0;
 	for (const { date, amount, rentPeriod } of payments) {
 		if (!rentPeriod || date > asOf || amount <= 0) continue;
-		// A statement can stop syncing in December even when computed later.
+		// An early transfer can exceed next month's rent. Use the same approved
+		// terms as the ledger even before that month's charge has been written.
+		if (!due.has(rentPeriod) && terms) {
+			const term = { startDate: trackedFrom(terms), endDate: terms.endDate };
+			const amounts = monthlyAmounts(terms.changes, term, rentPeriod);
+			if (amounts.days > 0) due.set(rentPeriod, rentTotal(amounts));
+		}
 		const limit = due.get(rentPeriod) ?? Infinity;
 		const previous = reserved.get(rentPeriod) ?? 0;
 		const share = Math.max(0, Math.min(amount, limit - previous));
