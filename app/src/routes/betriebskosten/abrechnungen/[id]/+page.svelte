@@ -37,6 +37,7 @@
 	const statement = $derived(view.statement);
 	const result = $derived(view.result);
 	const property = $derived(result.property);
+	const emptyCredit = $derived(property.items.length === 0 && property.guthaben > 0);
 	const draft = $derived(statement.status === 'draft');
 	const message = $derived(form && 'message' in form ? form.message : undefined);
 	const errors = $derived(form && 'errors' in form ? form.errors : undefined);
@@ -79,6 +80,7 @@
 		amount: byNumber((month) => month.amount),
 		source: byText((month) => (month.source === 'ledger' ? 'Mietkonto' : 'Miethistorie'))
 	});
+	let deliveryDates = $state<Record<string, string>>({});
 	const reversedOnDelivery = $derived(
 		form && 'reversed' in form && typeof form.reversed === 'number' ? form.reversed : 0
 	);
@@ -132,7 +134,14 @@
 {#if message}
 	<Alert tone="danger"><p>{message}</p></Alert>
 {/if}
-{#if reversedOnDelivery > 0}
+{#if reversedOnDelivery < 0}
+	<Alert tone="success"
+		><p>
+			Das Zugangsdatum wurde berichtigt. Die Nachzahlung von {formatCents(-reversedOnDelivery)} wurde
+			wieder gebucht.
+		</p></Alert
+	>
+{:else if reversedOnDelivery > 0}
 	<Alert tone="warning">
 		<p>
 			Die Abrechnung hat den Mieter erst nach Ablauf der Abrechnungsfrist erreicht; die Nachzahlung
@@ -557,29 +566,57 @@
 					{/if}
 					{#if frozen.dueDate}
 						<span class="muted small">fällig am {formatDate(frozen.dueDate)}</span>
-					{:else if (lease.posted ?? lease.balance) > 0}
+					{:else if (lease.posted ?? lease.balance) - frozen.reversedOnDelivery > 0}
 						<span class="muted small">fällig 30 Tage nach Zustellung</span>
 					{/if}
 				</span>
-				<form method="POST" action="?/deliver" class="row deliver" use:enhance>
-					<input type="hidden" name="leaseId" value={lease.leaseId} />
-					<label class="inline">
-						zugestellt am
-						<input
-							type="date"
-							name="deliveredOn"
-							defaultValue={frozen.deliveredOn ?? data.today}
-							aria-label="zugestellt am {unitNames(lease)}"
-							required
-						/>
-					</label>
-					<button type="submit" class="secondary small">Speichern</button>
-					{#if frozen.deliveredOn && frozen.objectionDeadline}
-						<span class="muted small">
-							Einwendungsfrist bis {formatDate(frozen.objectionDeadline)}
-						</span>
-					{/if}
-				</form>
+				{#if !view.superseded}
+					{@const pastDeadline =
+						lease.leaseKind === 'residential' &&
+						data.today > lease.deadline &&
+						!statement.lateApprovalJustified}
+					{@const initial = frozen.deliveredOn ?? (pastDeadline ? '' : data.today)}
+					{@const selected = deliveryDates[lease.leaseId] ?? initial}
+					{@const restores = frozen.reversedOnDelivery > 0 && selected <= lease.deadline}
+					<form method="POST" action="?/deliver" class="row deliver" use:enhance>
+						<input type="hidden" name="leaseId" value={lease.leaseId} />
+						<label class="inline">
+							zugestellt am
+							<input
+								type="date"
+								name="deliveredOn"
+								defaultValue={initial}
+								max={data.today}
+								oninput={(event) => (deliveryDates[lease.leaseId] = event.currentTarget.value)}
+								aria-label="zugestellt am {unitNames(lease)}"
+								required
+							/>
+						</label>
+						{#if pastDeadline}
+							<span class="muted small"
+								>Tatsächlichen Zugang eintragen. Die Frist endete am {formatDate(
+									lease.deadline
+								)}.</span
+							>
+							{#if selected && (restores || (selected > lease.deadline && frozen.reversedOnDelivery === 0 && (lease.posted ?? lease.balance) > lease.unpaidPrepayments))}
+								{#key selected}
+									<label class="inline">
+										<input type="checkbox" name="confirmDelivery" required />
+										{restores
+											? 'Zugang geprüft. Die stornierte Nachzahlung wird wieder gebucht.'
+											: 'Zugang geprüft. Die Nachzahlung kann ganz oder teilweise entfallen.'}
+									</label>
+								{/key}
+							{/if}
+						{/if}
+						<button type="submit" class="secondary small">Speichern</button>
+						{#if frozen.deliveredOn && frozen.objectionDeadline}
+							<span class="muted small">
+								Einwendungsfrist bis {formatDate(frozen.objectionDeadline)}
+							</span>
+						{/if}
+					</form>
+				{/if}
 			</div>
 		{/if}
 	</section>
@@ -601,7 +638,7 @@
 			label={approveLabel}
 			message={approvalMessage}
 			tone="primary"
-			card={property.late}
+			card={property.late || emptyCredit}
 		>
 			<input type="hidden" name="heating" value={statement.heating ?? ''} />
 			{#if property.late}
@@ -613,9 +650,25 @@
 					<input type="checkbox" name="lateApprovalJustified" />
 					Verspätung nicht zu vertreten
 				</label>
+			{/if}
+			{#if emptyCredit}
+				<p class="late form-wide">
+					Für diesen Zeitraum gibt es keine Belege. Alle angerechneten Vorauszahlungen würden als
+					Guthaben von {formatCents(property.guthaben)} gebucht. Prüfe den Zeitraum und ergänze fehlende
+					Belege.
+				</p>
+				<label class="inline form-wide"
+					><input name="emptyConfirmed" type="checkbox" required />Ich habe geprüft, dass für diesen
+					Zeitraum keine Kosten abzurechnen sind.</label
+				>
+			{/if}
+			{#if property.late || emptyCredit}
 				<label class="form-wide">
 					Begründung
-					<textarea name="note" aria-invalid={errors?.note ? 'true' : undefined}></textarea>
+					<textarea
+						name="note"
+						required={emptyCredit}
+						aria-invalid={errors?.note ? 'true' : undefined}></textarea>
 					{#if errors?.note}<span class="error">{errors.note}</span>{/if}
 				</label>
 			{/if}

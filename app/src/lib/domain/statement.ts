@@ -1,3 +1,4 @@
+import { designatedRent } from './rent-period';
 import {
 	addDays,
 	addMonths,
@@ -124,7 +125,7 @@ export type LedgerCharge = {
 };
 
 /** A payment on the lease's rent account; positive = received, negative = refunded. */
-export type LedgerPayment = { date: IsoDate; amount: number };
+export type LedgerPayment = { rentPeriod?: IsoMonth | null; date: IsoDate; amount: number };
 
 export type StatementLease = {
 	id: string;
@@ -1422,7 +1423,8 @@ type LeaseAccumulator = {
  * counts it for the Rückstand: payments and due credits settle the oldest charges first.
  */
 function paidRent(lease: StatementLease, asOf: IsoDate): Map<IsoMonth, number> {
-	let available = 0;
+	const { reserved, total } = designatedRent(lease.charges, lease.payments, asOf);
+	let available = -total;
 	for (const payment of lease.payments) if (payment.date <= asOf) available += payment.amount;
 	for (const charge of lease.charges) {
 		if (charge.amount < 0 && charge.dueDate !== null && charge.dueDate <= asOf) {
@@ -1436,9 +1438,10 @@ function paidRent(lease: StatementLease, asOf: IsoDate): Map<IsoMonth, number> {
 		.sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || a.period.localeCompare(b.period));
 	const paid = new Map<IsoMonth, number>();
 	for (const charge of owed) {
-		const part = Math.max(0, Math.min(charge.amount, available));
+		const designated = charge.kind === 'rent' ? (reserved.get(charge.period) ?? 0) : 0;
+		const part = Math.max(0, Math.min(charge.amount - designated, available));
 		available -= part;
-		if (charge.kind === 'rent') paid.set(charge.period, part);
+		if (charge.kind === 'rent') paid.set(charge.period, part + designated);
 	}
 	return paid;
 }

@@ -12,6 +12,19 @@ const credit = {
 const payout = { date: '2026-12-19', amount: -654 };
 
 describe('reconcileStatementCredits', () => {
+	it('nets a late delivery and its correction against their own claim before allocating payments', () => {
+		const debit = { ...credit, id: 'debit', amount: 45000 };
+		const reversal = { ...credit, id: 'storno', amount: -15000, reversesChargeId: debit.id };
+		const restore = { ...credit, id: 'restore', amount: 15000, reversesChargeId: reversal.id };
+		expect(reconcileStatementCredits([debit, reversal], []).charges).toEqual([
+			{ ...debit, amount: 30000 }
+		]);
+		expect(reconcileStatementCredits([restore, debit, reversal], []).charges).toEqual([debit]);
+		expect(reconcileStatementCredits([debit, { ...reversal, amount: -45000 }], []).charges).toEqual(
+			[]
+		);
+	});
+
 	it('matches the exact amount from approval through the due date, across years', () => {
 		for (const date of ['2026-12-03', '2026-12-19', '2027-01-02']) {
 			const payment = { ...payout, date };

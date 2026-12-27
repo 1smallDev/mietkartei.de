@@ -10,6 +10,7 @@ import {
 	matchingRules,
 	otherBookings,
 	payments,
+	rentChanges,
 	rentCharges
 } from '../db/schema';
 import { createLease } from '../leases';
@@ -25,6 +26,7 @@ import {
 	openGuthaben,
 	updateContraAccount
 } from './contra-accounts';
+import { datevExport } from './datev';
 import { commitImport } from './imports';
 import { listRules } from './rules';
 import {
@@ -164,6 +166,53 @@ describe('Gegenkonten', () => {
 });
 
 describe('booking to Gegenkonten', () => {
+	it('exports learned rent with the same split as manual assignments across January changes', async () => {
+		await account('8005', 'Miete', 'rent', { propertyId });
+		await account('8006', 'NK', 'operating_costs', { propertyId });
+		await db.insert(rentChanges).values({
+			accountId: 'a',
+			leaseId,
+			validFrom: '2027-01-01',
+			baseRent: 60000,
+			operatingCostPrepayment: 25000,
+			heatingCostPrepayment: 5000,
+			reason: 'manual'
+		});
+		await importLines(rent);
+		const [first] = await open();
+		expect(
+			await assignTransaction(db, contextA, first.id, {
+				target: 'rent',
+				parts: [{ leaseId, amount: 80000 }]
+			})
+		).toBe('assigned');
+		const pay = (day: string, note: string, amount: string) =>
+			line(day, note, 'Max Müller', 'DE12500105175407324931', amount);
+		const advance = pay('30.12.26', 'Miete Januar 2027', '900,00');
+		await importLines(
+			pay('01.12.26', 'Miete Dezember 2026', '800,00'),
+			advance,
+			pay('04.01.27', 'Miete', '900,00')
+		);
+		expect(await open()).toHaveLength(0);
+		await importLines(advance);
+		const before = await datevExport(db, 'a', '2026-01-01', '2026-12-31');
+		expect(before.skipped).toEqual([]);
+		expect(before.bookings).toHaveLength(6);
+		expect(before.bookings.reduce((sum, row) => sum + row.amount, 0)).toBe(250000);
+		const split = [
+			expect.objectContaining({ amount: 60000, contraAccount: '8005' }),
+			expect.objectContaining({ amount: 30000, contraAccount: '8006' })
+		];
+		expect(before.bookings.filter((row) => row.date === '2026-12-30')).toEqual(
+			expect.arrayContaining(split)
+		);
+		const after = await datevExport(db, 'a', '2027-01-01', '2027-12-31');
+		expect(after.bookings).toEqual(expect.arrayContaining(split));
+		const early = await db.select().from(payments).where(eq(payments.date, '2026-12-30'));
+		expect(early.map((row) => row.rentPeriod)).toEqual(['2027-01', '2027-01']);
+	});
+
 	it("splits rent into Kaltmiete and Nebenkosten on the property's accounts", async () => {
 		const rentAccount = await account('8005', 'Mieten Haus', 'rent', { propertyId });
 		const costs = await account('8006', 'NK Haus', 'operating_costs', { propertyId });

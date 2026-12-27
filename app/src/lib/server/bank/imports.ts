@@ -23,7 +23,13 @@ import {
 } from '../db/schema';
 import { otherBookingKindLabels } from '../../labels';
 import { expenseSummary } from '../expenses';
-import { contraAccountLabel, listContraAccounts, type ContraAccount } from './contra-accounts';
+import { namedRentPeriod } from '../../domain/rent-period';
+import {
+	contraAccountLabel,
+	listContraAccounts,
+	planPayments,
+	type ContraAccount
+} from './contra-accounts';
 import { leaseLabel, listLeases } from '../leases';
 import { getBankAccount } from './accounts';
 import { handEntriesFor } from './hand-entries';
@@ -235,6 +241,21 @@ async function commitOnce(
 	const counts = countRows(analyzed);
 	const importId = crypto.randomUUID();
 
+	const rents = analyzed.flatMap((entry) => {
+		const row = entry.fingerprinted;
+		if (entry.status !== 'rule' || !entry.leaseId || !row) return [];
+		return [
+			{
+				index: entry.index,
+				leaseId: entry.leaseId,
+				date: row.bookingDate,
+				amount: row.amount,
+				rentPeriod: row.amount > 0 ? namedRentPeriod(row.purpose, row.bookingDate) : null
+			}
+		];
+	});
+	const plans = await planPayments(db, accountId, rents);
+	const rentByRow = new Map(rents.map((rent, index) => [rent.index, plans[index]]));
 	const transactionRows: (typeof bankTransactions.$inferInsert)[] = [];
 	const paymentRows: (typeof payments.$inferInsert)[] = [];
 	const expenseRows: (typeof expenses.$inferInsert)[] = [];
@@ -261,16 +282,20 @@ async function commitOnce(
 			status: entry.status === 'rule' ? 'matched' : 'unmatched'
 		});
 		if (entry.status === 'rule' && entry.leaseId) {
-			paymentRows.push({
-				id: crypto.randomUUID(),
-				accountId,
-				leaseId: entry.leaseId,
-				date: row.bookingDate,
-				amount: row.amount,
-				source: 'bank',
-				bankTransactionId: id,
-				note: row.purpose || null
-			});
+			const rent = rentByRow.get(entry.index)!;
+			for (const part of rent.parts)
+				paymentRows.push({
+					id: crypto.randomUUID(),
+					accountId,
+					leaseId: entry.leaseId,
+					date: row.bookingDate,
+					amount: part.amount,
+					contraAccountId: part.contraAccountId,
+					rentPeriod: rent.rentPeriod,
+					source: 'bank',
+					bankTransactionId: id,
+					note: row.purpose || null
+				});
 			auditRows.push({
 				accountId,
 				userId: context.userId,

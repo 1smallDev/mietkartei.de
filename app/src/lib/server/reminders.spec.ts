@@ -136,6 +136,25 @@ describe('createReminder', () => {
 		);
 	});
 
+	it('does not quote a provisional interest amount for a missing half year', async () => {
+		const date = '2027-01-08';
+		const result = await createReminder(
+			db,
+			contextA,
+			leaseId,
+			{ level: 2, date, paymentDeadline: '2027-01-22' },
+			undefined,
+			date
+		);
+		if (!result?.ok) throw new Error('reminder failed');
+		const [row] = await db
+			.select()
+			.from(paymentReminders)
+			.where(eq(paymentReminders.id, result.id));
+		expect(row.letterText).toContain('Verzugszinsen');
+		expect(row.letterText).not.toContain('Verzugszinsen von');
+	});
+
 	it('names the previous letter in a Mahnung', async () => {
 		await createReminder(db, contextA, leaseId, input);
 		await createReminder(db, contextA, leaseId, {

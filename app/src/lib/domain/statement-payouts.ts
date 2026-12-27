@@ -68,10 +68,40 @@ export function reconcileStatementCredits<C extends Posting, P extends Payment>(
 		);
 		if (index >= 0) payouts.set(credit, refunds.splice(index, 1)[0]);
 	}
+	// A cancelled Nachzahlung must not pay down an unrelated older rent.
+	// Net the delivery adjustments (including date corrections) and the
+	// reversal by a successor against their own debit before FIFO.
 	const paidOut = new Set(payouts.values());
+	const debits = new Map<string, C>();
+	for (const charge of charges) {
+		if (
+			charge.kind === 'statement_balance' &&
+			charge.amount > 0 &&
+			!charge.reversesChargeId &&
+			charge.referenceId
+		)
+			debits.set(charge.referenceId, charge);
+	}
+	const byId = new Map(charges.map((row) => [row.id, row]));
+	const reductions = new Map<C, number>();
+	for (const row of charges) {
+		if (!row.reversesChargeId) continue;
+		const parent = byId.get(row.reversesChargeId);
+		const debit = parent?.referenceId && debits.get(parent.referenceId);
+		if (!debit || debit.dueDate !== row.dueDate) continue;
+		reductions.set(debit, (reductions.get(debit) ?? 0) + row.amount);
+		cancelled.add(row);
+	}
 	return {
 		payouts,
-		charges: charges.filter((charge) => !cancelled.has(charge) && !payouts.has(charge)),
+		charges: charges
+			.filter((charge) => !cancelled.has(charge) && !payouts.has(charge))
+			.flatMap((charge) => {
+				const delta = reductions.get(charge);
+				if (!delta) return [charge];
+				const amount = charge.amount + delta;
+				return amount === 0 ? [] : [{ ...charge, amount }];
+			}),
 		payments: payments.filter((payment) => !paidOut.has(payment))
 	};
 }

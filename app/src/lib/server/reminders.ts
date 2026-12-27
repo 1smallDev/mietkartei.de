@@ -84,7 +84,12 @@ async function loadLeaseLedger(db: Database, accountId: string, leaseId: string)
 			.from(rentCharges)
 			.where(and(eq(rentCharges.accountId, accountId), eq(rentCharges.leaseId, leaseId))),
 		db
-			.select({ date: payments.date, amount: payments.amount, note: payments.note })
+			.select({
+				date: payments.date,
+				amount: payments.amount,
+				note: payments.note,
+				rentPeriod: payments.rentPeriod
+			})
 			.from(payments)
 			.where(and(eq(payments.accountId, accountId), eq(payments.leaseId, leaseId)))
 	]);
@@ -261,7 +266,8 @@ export async function createReminder(
 		previous: previous ?? null,
 		iban: landlord.iban,
 		bankName: landlord.bankName,
-		interest: defaultInterest(items, baseRates.rates, input.date).amount
+		// An unavailable half-year rate must not turn an estimate into a written demand.
+		interest: baseRates.outdated ? 0 : defaultInterest(items, baseRates.rates, input.date).amount
 	});
 	const id = crypto.randomUUID();
 	await runBatch(db, [

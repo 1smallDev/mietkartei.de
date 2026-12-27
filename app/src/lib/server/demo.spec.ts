@@ -457,7 +457,10 @@ describe('createDemoData', () => {
 		const berger = balances.reduce((max, balance) =>
 			balance.balance > max.balance ? balance : max
 		);
-		expect(berger.balance).toBe(3 * (92000 + 16500 + 12500));
+		// In January and February the demo's annual settlement already paid the
+		// outstanding advances of the missed months in the preceding year.
+		const missedLastYear = Math.max(0, 3 - Number(today().slice(5, 7)));
+		expect(berger.balance).toBe(3 * 92000 + (3 - missedLastYear) * (16500 + 12500));
 		expect(balances.filter((balance) => balance.balance > 0)).toHaveLength(4);
 		expect(balances.filter((balance) => balance.balance < 0)).toHaveLength(1);
 
