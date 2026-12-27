@@ -333,16 +333,14 @@
 		close="/aufgaben"
 		onsaved={(saved) => (created = String(saved?.created ?? ''))}
 	>
-		<!-- Keyed, so choosing another template refills fields the browser has not touched yet. -->
-		{#key data.template?.key}
-			<TaskFields
-				{values}
-				{errors}
-				properties={data.properties}
-				leases={data.leases}
-				serviceProviders={data.serviceProviders}
-			/>
-		{/key}
+		<TaskFields
+			{values}
+			{errors}
+			templateKey={data.template?.key}
+			properties={data.properties}
+			leases={data.leases}
+			serviceProviders={data.serviceProviders}
+		/>
 		<details bind:this={templates} class="templates form-wide">
 			<summary
 				>Vorlage verwenden{#if data.template}

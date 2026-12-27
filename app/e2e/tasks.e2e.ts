@@ -133,6 +133,8 @@ test('fills a repeating task from a template and brings it back when done', asyn
 	await page.goto('/aufgaben');
 	await page.getByRole('link', { name: 'Aufgabe anlegen' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
+	// Keyboard focus is restored by the hydrated dialog after client-side navigation.
+	await expect(dialog.and(page.locator('dialog:modal'))).toBeVisible();
 	const template = dialog.getByRole('link', { name: 'Heizung warten lassen' });
 	await expect(template).toBeHidden();
 	await dialog.getByText('Vorlage verwenden').click();
@@ -166,14 +168,31 @@ test('names the created task when the dialog was opened by a link from elsewhere
 }) => {
 	// Opened by its own address, not from the list: closing it must not go back to the page before.
 	const title = `Schornstein fegen ${suffix}`;
+	const {
+		ids: [propertyId]
+	} = await seedRows(page.request, 'properties', [
+		{ name: `Heizhaus ${suffix}`, street: 'Kesselweg 1', postalCode: '10115', city: 'Berlin' }
+	]);
+	const {
+		ids: [providerId]
+	} = await seedRows(page.request, 'serviceProviders', [{ name: `Wartung ${suffix}` }]);
 	await page.goto('/aufgaben?neu');
 	await page.waitForLoadState('networkidle');
 	const dialog = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
+	// The templates are below the fields. Choosing one keeps the task's own details.
+	const due = dialog.getByLabel('Fällig am (optional)');
+	const link = dialog.getByLabel('Gehört zu (optional)');
+	const provider = dialog.getByLabel('Dienstleister');
+	await due.fill(today());
+	await link.selectOption(`property:${propertyId}`);
+	await provider.selectOption(providerId);
 	await dialog.getByText('Vorlage verwenden').click();
 	await dialog.getByRole('link', { name: 'Heizung warten lassen' }).click();
 	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
 	await dialog.getByLabel('Aufgabe', { exact: true }).fill(title);
-	await dialog.getByLabel('Fällig am (optional)').fill(today());
+	await expect(due).toHaveValue(today());
+	await expect(link).toHaveValue(`property:${propertyId}`);
+	await expect(provider).toHaveValue(providerId);
 	await dialog.getByRole('button', { name: 'Aufgabe anlegen' }).click();
 	await expect(page).toHaveURL(/\/aufgaben$/);
 	await expect(page.getByRole('status')).toContainText(`„${title}“ wurde angelegt.`);
