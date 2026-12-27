@@ -93,7 +93,7 @@ async function setup() {
 			{ lateApprovalJustified: false, note: null, expectedHeating },
 			{ today: '2026-03-01' }
 		);
-	return { db, id, itemId, system, systems, act, create, approve };
+	return { db, id, propertyId, unitId, itemId, system, systems, act, create, approve };
 }
 
 describe('heating in a draft', () => {
@@ -178,5 +178,88 @@ describe('heating in a draft', () => {
 			.where(eq(operatingCostStatements.id, id));
 		expect((await approve()).ok).toBe(false);
 		expect(await act(systems, 'bad')).toHaveProperty('redirect');
+	});
+	it('carries stable plant settings forward to the next year while clearing period data and stale ids', async () => {
+		const { db, propertyId, unitId, system, act, create, approve } = await setup();
+		const [waterMeter] = await db
+			.insert(meters)
+			.values({
+				propertyId,
+				accountId: 'a',
+				kind: 'heat',
+				unit: 'kWh'
+			})
+			.returning();
+		const [unitHotWater] = await db
+			.insert(meters)
+			.values({
+				unitId,
+				propertyId,
+				accountId: 'a',
+				kind: 'hot_water',
+				unit: 'm³'
+			})
+			.returning();
+		await db.insert(meterReadings).values([
+			{ accountId: 'a', meterId: unitHotWater.id, readAt: '2025-01-01', value: 0 },
+			{ accountId: 'a', meterId: unitHotWater.id, readAt: '2025-12-31', value: 30 }
+		]);
+		const waterKey = (await listCategories(db, 'a')).find(
+			(c) => c.betrkvItem === 5
+		)!.allocationKeyId!;
+		const configured: HeatingSystem = {
+			...system,
+			method: 'volume',
+			meterId: waterMeter.id,
+			waterKwh: '2500',
+			totalKwh: '12000',
+			volume: '30',
+			temperature: '60',
+			reason: 'Kein Wärmezähler am Speicher',
+			waterKey
+		};
+		const saved = JSON.stringify([configured]);
+		expect(await act(saved)).toHaveProperty('redirect');
+		expect(await approve(saved)).toMatchObject({ ok: true });
+
+		const nextId = await create(2026);
+		const withMeter = (await heatingDraft(db, 'a', nextId))!;
+		expect(withMeter.systems).toEqual([]);
+		expect(withMeter.carriedFrom).toEqual({ start: '2025-01-01', end: '2025-12-31' });
+		expect(withMeter.carriedSystems).toEqual([
+			{
+				name: 'Ölkessel',
+				circleId: '',
+				source: 'oil',
+				method: 'volume',
+				meterId: waterMeter.id,
+				waterKwh: '',
+				totalKwh: '',
+				volume: '',
+				temperature: '60',
+				reason: 'Kein Wärmezähler am Speicher',
+				heatKey: configured.heatKey,
+				waterKey,
+				heatingValue: '10',
+				opening: [],
+				closing: '',
+				bills: []
+			}
+		]);
+
+		// Remove the old heat meter so carry-over must clear the stale meterId.
+		await db.delete(meters).where(eq(meters.id, waterMeter.id));
+		const next = (await heatingDraft(db, 'a', nextId))!;
+		expect(next.carriedSystems[0]?.meterId).toBe('');
+
+		// Once the new draft has saved systems, carry-over must not override them.
+		await db
+			.update(operatingCostStatements)
+			.set({ heating: saved })
+			.where(eq(operatingCostStatements.id, nextId));
+		const withSaved = (await heatingDraft(db, 'a', nextId))!;
+		expect(withSaved.systems).toHaveLength(1);
+		expect(withSaved.carriedSystems).toEqual([]);
+		expect(withSaved.carriedFrom).toBeNull();
 	});
 });
