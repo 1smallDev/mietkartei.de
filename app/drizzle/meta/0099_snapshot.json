@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3cd2102c-bc34-4939-b258-3e6c22296ca2",
-  "prevId": "7869365b-3d06-4e58-8f05-98f0ca9c6d7a",
+  "id": "7ac1b409-4336-4766-801a-87f41b9ff471",
+  "prevId": "46ba4056-b6b8-4509-990a-07dc11905e06",
   "tables": {
     "accounts": {
       "name": "accounts",
@@ -2213,14 +2213,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "from_profile": {
-          "name": "from_profile",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "ledger_number": {
           "name": "ledger_number",
           "type": "text",
@@ -4313,20 +4305,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "payment_iban": {
-          "name": "payment_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "payment_holder": {
-          "name": "payment_holder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "letter_text": {
@@ -6496,13 +6474,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "rent_bank_account_id": {
-          "name": "rent_bank_account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "unit_id": {
           "name": "unit_id",
           "type": "text",
@@ -6678,13 +6649,6 @@
         }
       },
       "indexes": {
-        "leases_rent_bank_account_id_idx": {
-          "name": "leases_rent_bank_account_id_idx",
-          "columns": [
-            "rent_bank_account_id"
-          ],
-          "isUnique": false
-        },
         "leases_account_id_idx": {
           "name": "leases_account_id_idx",
           "columns": [
@@ -6714,19 +6678,6 @@
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "leases_rent_bank_account_id_bank_accounts_id_fk": {
-          "name": "leases_rent_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "leases",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "rent_bank_account_id"
           ],
           "columnsTo": [
             "id"
@@ -8751,20 +8702,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "payment_iban": {
-          "name": "payment_iban",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "payment_holder": {
-          "name": "payment_holder",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "letter_text": {
           "name": "letter_text",
           "type": "text",
@@ -8838,6 +8775,20 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true,
+          "autoincrement": false
+        },
+        "rent_period": {
+          "name": "rent_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tax_rent_year": {
+          "name": "tax_rent_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "account_id": {
@@ -9039,13 +8990,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "rent_bank_account_id": {
-          "name": "rent_bank_account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "name": {
           "name": "name",
           "type": "text",
@@ -9214,13 +9158,6 @@
         }
       },
       "indexes": {
-        "properties_rent_bank_account_id_idx": {
-          "name": "properties_rent_bank_account_id_idx",
-          "columns": [
-            "rent_bank_account_id"
-          ],
-          "isUnique": false
-        },
         "properties_account_id_idx": {
           "name": "properties_account_id_idx",
           "columns": [
@@ -9236,19 +9173,6 @@
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "properties_rent_bank_account_id_bank_accounts_id_fk": {
-          "name": "properties_rent_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "properties",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "rent_bank_account_id"
           ],
           "columnsTo": [
             "id"

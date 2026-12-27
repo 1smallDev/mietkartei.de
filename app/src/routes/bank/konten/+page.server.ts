@@ -74,7 +74,7 @@ export const actions: Actions = {
 				}
 			});
 		}
-		return { created: result.data.name };
+		return { created: created.id };
 	},
 
 	/** The owner can also complete a recipient copied from an incomplete profile. */

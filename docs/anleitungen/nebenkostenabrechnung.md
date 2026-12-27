@@ -71,6 +71,10 @@ Die Belegliste zeigt unter dem Betrag, welche Belege bezahlt oder noch offen sin
 
 ## 3. Entwurf erstellen und prüfen
 
+In **Fällige Abrechnungen** führt jede Frist zum passenden Objekt und Zeitraum. Einen vorhandenen Entwurf kannst du direkt öffnen. Fehlt der erste Beleg, kannst du das Vorjahr auch schon im Januar im Belegfilter wählen. Sind Vorauszahlungen geleistet und im Zeitraum gar keine Belege erfasst, erfordert die Freigabe eine ausdrückliche Bestätigung und eine Begründung.
+
+Bei einem durchgehend eingebauten Zähler nutzt mietkartei denselben Stand für den Abschluss am 31. Dezember und den Beginn am 1. Januar. Liegt die nächste Ablesung erst am 4. Januar vor, wird der Jahresendstand mit der vorherigen Ablesung interpoliert. Trage einen tatsächlich gemessenen Stichtagswert ein, wenn er vorliegt.
+
 Unter **Betriebskosten → Abrechnungen** klickst du **Abrechnung erstellen**, wählst Objekt und Zeitraum und klickst **Entwurf erstellen**. Der Zeitraum darf höchstens zwölf Monate lang sein.
 
 Der Entwurf zeigt oben die Summen: Gesamtkosten, umlagefähige Kosten, den Anteil des Leerstands und den CO₂-Anteil des Vermieters. Darunter steht für jeden Mietvertrag, welche Kosten mit welchem Schlüssel auf ihn entfallen, welche Vorauszahlungen er geleistet hat und ob eine Nachzahlung oder ein Guthaben herauskommt.
@@ -89,11 +93,13 @@ Ein Entwurf rechnet bei jedem Öffnen neu. Fehlt ein Beleg, trägst du ihn nach 
 
 ### Heizkosten einer eigenen Anlage aufteilen
 
-Im Entwurf öffnest du **Heizkosten aufteilen**. Wähle die Anlage und ordne ihr die vorhandenen Heizkostenbelege zu; ab dem zweiten Jahr übernimmt mietkartei die Anlagen-Einstellungen (Energieträger, Verfahren, Schlüssel und ggf. Endbestände) automatisch aus der letzten freigegebenen Abrechnung. Bei einer gemeinsamen Gasrechnung für Heizung und Warmwasser sind es drei Schritte.
+Im Entwurf öffnest du **Heizkosten aufteilen**. Wähle die Anlage und ordne ihr die vorhandenen Heizkostenbelege zu. Ab dem zweiten Jahr sind Energieträger, Verfahren und Schlüssel aus der letzten freigegebenen Abrechnung vorbelegt. Prüfe die Angaben und ordne die neuen Belege zu. Bei einer gemeinsamen Gasrechnung für Heizung und Warmwasser sind es drei Schritte.
 
-1. Wähle **Brennstoff oder Wärme** für die Gasrechnung. Stehen die Kilowattstunden schon im Beleg, kannst du den Gesamtverbrauch leer lassen. Bei einer Wärmepumpe mit gemessenem Warmwasser-Wärmezähler brauchst du die insgesamt abgegebene Wärmemenge in kWh; bei einer Ersatzberechnung (× 0,30) zählt dagegen der Stromverbrauch der Wärmepumpe.
+1. Wähle **Brennstoff oder Wärme** für die Gasrechnung. Stehen die Kilowattstunden schon im Beleg, kannst du den Gesamtverbrauch leer lassen.
 2. Wähle den Wärmezähler für die Warmwasserbereitung am Haus oder gib seine gemessene Wärmemenge ein. Die Warmwasserzähler der Wohnungen messen dagegen, wie viele Kubikmeter jede Wohnung verbraucht hat.
 3. Prüfe die beiden Schlüssel für Heizung und Warmwasser und klicke **In den Entwurf übernehmen**. Auf dem Entwurf zeigt ein Klick auf den Anlagennamen den Rechenweg. Im PDF sieht jeder Mieter die Berechnung für seine Anlage.
+
+Bei einer **Wärmepumpe** gibst du für die Abrechnung mit Wärmezähler die insgesamt abgegebene Wärme in kWh ein. Für die Ersatzberechnung zählt der Stromverbrauch der Wärmepumpe. Wechselst du zwischen Messung und Ersatzberechnung, leert mietkartei das Feld. Den Stromverbrauch kann mietkartei aus den Belegen übernehmen, wenn alle Stromrechnungen die kWh enthalten.
 
 #### Beispiel
 
@@ -105,7 +111,9 @@ Bei unzumutbar hohem Messaufwand erlaubt [§ 9 Abs. 2 HeizkostenV](https://www.g
 
 Erfasse jede Lieferung mit ihrem Rechnungsbetrag als Beleg. Trage unter **Zeitraum von** und **Zeitraum bis** jeweils den Liefertag ein. So bleibt die Lieferung in einer einzigen Abrechnung, auch wenn dein Abrechnungsjahr vom Kalenderjahr abweicht.
 
-Ergänze bei der Anlage Lieferdatum und Menge, den Anfangsbestand mit seinem Wert und den gemessenen Endbestand. Nutze den Heizwert des Lieferanten. Fehlt er, sind für Heizöl EL 10 kWh/l und für Holzpellets 5 kWh/kg vorbelegt. mietkartei verbraucht die ältesten Vorräte zuerst (FIFO). Hast du beispielsweise 100 l zu 0,90 € und kaufst 1.000 l zu 1,20 € hinzu, kosten die verbrauchten 800 l bei 300 l Restbestand genau 930 €. Die restlichen 360 € bleiben im Tank. In der direkt anschließenden Abrechnung kannst du den Restbestand aus der letzten freigegebenen Version übernehmen. Ergänze auch die zugehörigen CO₂-Mengen und Kosten aus den Belegen, damit der Vermieteranteil für den verbrauchten Teil berechnet wird.
+Ergänze bei der Anlage Lieferdatum und Menge, den Anfangsbestand mit seinem Wert und den gemessenen Endbestand. Nutze den Heizwert des Lieferanten. Fehlt er, sind für Heizöl EL 10 kWh/l und für Holzpellets 5 kWh/kg vorbelegt. mietkartei verbraucht die ältesten Vorräte zuerst (FIFO). Hast du beispielsweise 100 l zu 0,90 € und kaufst 1.000 l zu 1,20 € hinzu, kosten die verbrauchten 800 l bei 300 l Restbestand genau 930 €. Die restlichen 360 € bleiben im Tank.
+
+Schließt der neue Zeitraum direkt an die letzte freigegebene Abrechnung an, sind die Restposten bei gleichem Brennstoff und Abrechnungskreis als Anfangsbestand vorbelegt. Prüfe Mengen, Werte und CO₂-Angaben und klicke **In den Entwurf übernehmen**. Fehlt bei vorhandenem Restbestand der Anfangsbestand, weist dich der Entwurf darauf hin. Bei einer zeitlichen Lücke trägst du den tatsächlichen Anfangsbestand selbst ein. Bereits gespeicherte Angaben bleiben beim erneuten Öffnen erhalten.
 
 #### Betriebsstrom
 
@@ -123,6 +131,10 @@ Die Freigabe verschickt nichts. Lade die PDFs herunter und stell sie deinen Miet
 
 - **Abrechnungsfrist:** Die Abrechnung muss dem Mieter spätestens zwölf Monate nach Ende des Abrechnungszeitraums zugehen (§ 556 Abs. 3 BGB). Kommt sie später an, kannst du eine Nachzahlung in der Regel nicht mehr verlangen. mietkartei bucht sie dann wieder aus.
 - **Einwendungsfrist:** Der Mieter kann bis zum Ende des zwölften Monats nach Zugang Einwände erheben.
+
+Erfasst du den Zugang erst nach der Abrechnungsfrist, trägst du das tatsächliche Datum selbst ein. Bei einer verspäteten Zustellung prüfst und bestätigst du die Auswirkung auf das Mietkonto. Geht eine Korrektur erst nach Fristablauf zu, bleibt in der Regel die letzte rechtzeitig zugestellte Fassung die Obergrenze für die Nachzahlung. Ein dort ausgewiesenes Guthaben bleibt mindestens in dieser Höhe erhalten. War das Datum falsch, kannst du es an der aktuellen Fassung berichtigen. Das Änderungsprotokoll hält die Berichtigung fest. Die ursprüngliche Buchung und ihr Storno bleiben im Mietkonto nachvollziehbar.
+
+Ein neu abgerufenes PDF und ein etwaiger GiroCode berücksichtigen den verbleibenden Anspruch. Bereits heruntergeladene Dokumente ändern sich dadurch nicht. Prüfe vor dem erneuten Versand die aktuelle Fassung.
 
 Ein Guthaben steht nach der Freigabe als Gutschrift auf dem Mietkonto. Verrechnet der Mieter es mit der nächsten Miete, ist nichts weiter zu tun. Überweist du es ihm, ordnest du die Überweisung unter **Bank** als Miete seinem Mietvertrag zu; mietkartei schlägt den Vertrag vor, wenn der Betrag genau dem Guthaben entspricht. Ohne Kontoauszüge buchst du sie im Mietkonto unter **Zahlung buchen** als Rückzahlung.
 

@@ -98,7 +98,7 @@ export const exportUpgrades: Record<string, ExportUpgrade | null> = {
 		}
 	},
 	// The profile IBAN becomes a bank account exactly once, including on an older JSON restore.
-	'0099_rent_accounts': (tables) => {
+	'0100_rent_accounts': (tables) => {
 		const [profile] = tables.accounts ?? [];
 		const normalize = (value: unknown) =>
 			typeof value === 'string' ? value.replaceAll(' ', '').toUpperCase() : '';

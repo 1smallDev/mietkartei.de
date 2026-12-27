@@ -265,7 +265,7 @@
 			{/if}
 		{/if}
 	</p>
-	{#if data.reminders.interest.amount > 0}
+	{#if data.reminders.interest.amount > 0 && !data.reminders.baseRates.outdated}
 		<p>
 			Verzugszinsen bis heute: <strong><Money cents={data.reminders.interest.amount} /></strong>
 			<span class="muted">· {interestBasis} Ab der Mahnung nennt das Schreiben den Betrag.</span>
@@ -274,8 +274,8 @@
 	{#if data.reminders.baseRates.outdated}
 		<Alert tone="warning">
 			<p>
-				Der Basiszinssatz für das laufende Halbjahr liegt noch nicht vor{baseRateError}; die
-				Verzugszinsen rechnen bis dahin mit dem letzten bekannten Satz.
+				Der Basiszinssatz für das laufende Halbjahr liegt noch nicht vor{baseRateError}. Bis dahin
+				nennt eine Mahnung für dieses Halbjahr keinen Zinsbetrag.
 			</p>
 		</Alert>
 	{/if}

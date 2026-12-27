@@ -32,7 +32,10 @@
 	let fields = $state<Fields>(untrack(() => ({ ...current.fields })));
 	let checks = $state(untrack(() => current.checks));
 	let selectedPayments = $state<string[]>([]);
-	let confirmWarnings = $state(false);
+	const input = $derived(JSON.stringify(fields));
+	let checkedInput = $state(untrack(() => JSON.stringify(current.fields)));
+	let failedInput = $state('');
+	const checking = $derived(input !== checkedInput);
 	let saving = $state(false);
 	let message = $state('');
 	let errorText = $state('');
@@ -42,36 +45,52 @@
 		keys.filter((k) => !k.propertyId || k.propertyId === fields.propertyId)
 	);
 	const propertyCircles = $derived(circles.filter((c) => c.propertyId === fields.propertyId));
+	const missingCircle = $derived(
+		!!fields.billingCircleId && !propertyCircles.some((c) => c.id === fields.billingCircleId)
+	);
 	const isXml = $derived(['text/xml', 'application/xml'].includes(current.mimeType));
 	const isImage = $derived(current.mimeType.startsWith('image/'));
 	const fileUrl = $derived(`/dokumente/${current.id}/herunterladen?inline=1`);
 
-	let checkTimer: ReturnType<typeof setTimeout> | undefined;
-	function scheduleCheck() {
-		clearTimeout(checkTimer);
-		checkTimer = setTimeout(async () => {
+	async function refreshChecks(values: string, signal: AbortSignal) {
+		try {
 			const form = new FormData();
 			form.set('id', current.id);
-			form.set('fields', JSON.stringify(fields));
-			const response = await fetch('?/check', { method: 'POST', body: form });
+			form.set('fields', values);
+			const response = await fetch('?/check', { method: 'POST', body: form, signal });
 			const result = deserialize(await response.text());
-			if (result.type === 'success' && result.data) {
-				checks = result.data as typeof checks;
-				selectedPayments = selectedPayments.filter((id) =>
-					checks.payments.some((p) => p.id === id)
-				);
+			if (signal.aborted) return;
+			if (result.type !== 'success' || !result.data) {
+				failedInput = values;
+				return;
 			}
-		}, 250);
+			checks = result.data as typeof checks;
+			selectedPayments = selectedPayments.filter((id) => checks.payments.some((p) => p.id === id));
+			checkedInput = values;
+			failedInput = '';
+		} catch {
+			if (!signal.aborted) failedInput = values;
+		}
 	}
+
+	// Only draft edits invalidate a check. Payment and confirmation checkboxes are independent.
+	$effect(() => {
+		const values = input;
+		if (!checking || failedInput === values) return;
+		const controller = new AbortController();
+		const timer = setTimeout(() => refreshChecks(values, controller.signal), 250);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	});
 
 	function selectProperty(id: string) {
 		fields = applyPropertySelection(fields, id, { categories, keys, circles });
-		scheduleCheck();
 	}
 
 	function selectCategory(id: string) {
 		fields = applyCategorySelection(fields, id, { categories, keys, circles });
-		scheduleCheck();
 	}
 </script>
 
@@ -114,7 +133,6 @@
 		class="card form"
 		method="POST"
 		action="?/review"
-		oninput={scheduleCheck}
 		use:enhance={({ formData, submitter }) => {
 			saving = true;
 			message = '';
@@ -122,10 +140,12 @@
 			existingLink = undefined;
 			const decision = submitter?.getAttribute('value') ?? 'save';
 			formData.set('decision', decision);
-			formData.set('fields', JSON.stringify(fields));
+			formData.set('fields', input);
 			return async ({ result }) => {
 				saving = false;
 				if (result.type === 'failure') {
+					// Another booking can change the warnings while this form is open.
+					if (decision === 'accept') checkedInput = '';
 					errorText = String(result.data?.error ?? 'Speichern fehlgeschlagen.');
 					existingLink =
 						typeof result.data?.existing === 'string' ? result.data.existing : undefined;
@@ -193,9 +213,12 @@
 				{/each}
 			</select>
 		</Field>
-		{#if propertyCircles.length}
+		{#if propertyCircles.length || missingCircle}
 			<Field label="Abrechnungskreis">
 				<select bind:value={fields.billingCircleId}>
+					{#if missingCircle}
+						<option value={fields.billingCircleId} disabled>Entfallen – bitte neu wählen</option>
+					{/if}
 					<option value="">Alle Einheiten</option>
 					{#each propertyCircles as circle (circle.id)}
 						<option value={circle.id}>{circle.name}</option>
@@ -210,7 +233,16 @@
 			</label>
 		</div>
 
-		{#if checks.duplicate}
+		{#if failedInput === input}
+			<div class="form-wide">
+				<Alert tone="danger">
+					<p>Die Hinweise konnten nicht aktualisiert werden.</p>
+					<button type="button" class="secondary small" onclick={() => (failedInput = '')}
+						>Erneut prüfen</button
+					>
+				</Alert>
+			</div>
+		{:else if !checking && checks.duplicate}
 			<div class="form-wide">
 				<Alert tone="danger">
 					<p>
@@ -223,12 +255,12 @@
 			</div>
 		{/if}
 
-		{#if checks.warnings.length}
+		{#if !checking && checks.warnings.length}
 			<div class="form-wide">
 				<Alert tone="warning">
 					{#each checks.warnings as warning (warning)}<p>{warning}</p>{/each}
 					<label class="inline">
-						<input type="checkbox" name="confirm" bind:checked={confirmWarnings} />
+						<input type="checkbox" name="confirm" value={checks.confirmation} />
 						Hinweise geprüft, trotzdem übernehmen
 					</label>
 				</Alert>
@@ -274,7 +306,11 @@
 		{/if}
 
 		<div class="form-actions form-wide">
-			<button type="submit" value="accept" disabled={saving || !!checks.duplicate}>
+			<button
+				type="submit"
+				value="accept"
+				disabled={saving || checking || missingCircle || !!checks.duplicate}
+			>
 				Als Beleg übernehmen
 			</button>
 			<button type="submit" class="secondary" value="save" disabled={saving}>

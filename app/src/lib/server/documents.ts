@@ -5,6 +5,7 @@ import { auditEntry, type AuditContext } from './audit';
 import type { Database } from './db';
 import { runBatch } from './db/batch';
 import { deleteWithDependents } from './db/dependents';
+import { isConflictError } from './db/errors';
 import { discardFiles } from './document-safety';
 import {
 	associationStatements,
@@ -366,7 +367,21 @@ export async function updateDocumentLinks(
 		return { ok: false, reason: 'unknown-link' };
 	}
 	const costItemChanged = document.costItemId !== (links.costItemId ?? null);
-	await runBatch(db, [
+	const statements = [
+		// Intake can claim a loose document after the read above. Like the bank status guard,
+		// a conflicting row hits its own primary key and rolls back the entire assignment.
+		db.insert(documents).select(
+			db
+				.select()
+				.from(documents)
+				.where(
+					and(
+						eq(documents.accountId, context.accountId),
+						eq(documents.id, documentId),
+						isNotNull(documents.receiptDraft)
+					)
+				)
+		),
 		// A receipt approved for a particular statement line must never follow a reassignment.
 		db
 			.delete(statementReceiptShares)
@@ -414,7 +429,18 @@ export async function updateDocumentLinks(
 			'update',
 			`Zuordnung von Dokument ${document.name} geändert`
 		)
-	]);
+	];
+	try {
+		await runBatch(db, statements);
+	} catch (error) {
+		if (
+			isConflictError(error) &&
+			(await getDocument(db, context.accountId, documentId))?.receiptDraft
+		) {
+			return { ok: false, reason: 'draft-locked' };
+		}
+		throw error;
+	}
 	return { ok: true };
 }
 
