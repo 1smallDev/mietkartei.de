@@ -756,16 +756,22 @@ export async function listDeadlines(
 	}
 
 	for (const { loan, property } of loanRows) {
-		if (loan.fixedUntilDate < today || !balanceAt(loan, loan.fixedUntilDate)) continue;
+		// After fixation only an explicitly postponed reminder can still be pending.
+		const expired = loan.fixedUntilDate < today;
+		if (expired && !byOccurrence.size) continue;
+		if (!balanceAt(loan, loan.fixedUntilDate)) continue;
 		const review = addMonths(loan.fixedUntilDate, -loan.leadMonths);
-		push({
-			kind: 'loan_review',
-			date: review < loan.disbursementDate ? loan.disbursementDate : review,
-			title: 'Anschlussfinanzierung prüfen',
-			detail: `${property} · ${loan.bank} · Zinsbindung bis ${formatDate(loan.fixedUntilDate)}`,
-			propertyId: loan.propertyId,
-			href: `/objekte/${loan.propertyId}/finanzierung#darlehen-${loan.id}`
-		});
+		push(
+			{
+				kind: 'loan_review',
+				date: review < loan.disbursementDate ? loan.disbursementDate : review,
+				title: 'Anschlussfinanzierung prüfen',
+				detail: `${property} · ${loan.bank} · Zinsbindung bis ${formatDate(loan.fixedUntilDate)}`,
+				propertyId: loan.propertyId,
+				href: `/objekte/${loan.propertyId}/finanzierung#darlehen-${loan.id}`
+			},
+			expired ? 'postponed' : 'action'
+		);
 	}
 
 	for (const contract of contracts) {
