@@ -18,6 +18,10 @@ function openTask(page: Page, title: string) {
 }
 
 test('shows the deadlines of a lease that ends next month', async ({ page }) => {
+	// The dashboard shows deadlines once both a lease and a bank account exist.
+	await seedRows(page.request, 'bankAccounts', [
+		{ name: `Fristenkonto ${suffix}`, holder: 'Erika Muster', iban: `DE01${suffix}` }
+	]);
 	const endDate = addMonths(today(), 1);
 	await seedLease(page.request, {
 		property: { name: propertyName },
@@ -136,7 +140,9 @@ test('fills a repeating task from a template and brings it back when done', asyn
 	await dialog.getByRole('link', { name: 'Heizung warten lassen' }).click();
 	await expect(page).toHaveURL(/\?neu&vorlage=heizungswartung$/);
 	// The template fills the form, and the dialog stays open.
-	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
+	await expect(dialog.getByRole('combobox', { name: 'Art', exact: true })).toHaveValue(
+		'maintenance'
+	);
 	await expect(dialog.getByLabel('Wiederholen')).toHaveValue('12');
 	await expect(dialog.getByLabel('Notiz (optional)')).toHaveValue(/BetrKV/);
 
@@ -161,7 +167,9 @@ test('names the created task when the dialog was opened by a link from elsewhere
 	await page.waitForLoadState('networkidle');
 	const dialog = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
 	await dialog.getByRole('link', { name: 'Heizung warten lassen' }).click();
-	await expect(dialog.getByLabel('Art')).toHaveValue('maintenance');
+	await expect(dialog.getByRole('combobox', { name: 'Art', exact: true })).toHaveValue(
+		'maintenance'
+	);
 	await dialog.getByLabel('Aufgabe', { exact: true }).fill(title);
 	await dialog.getByLabel('Fällig am (optional)').fill(today());
 	await dialog.getByRole('button', { name: 'Aufgabe anlegen' }).click();
@@ -242,7 +250,9 @@ test('names the Dienstleister of a Reparatur and links the bill that paid for it
 	await page.goto('/aufgaben?neu');
 	const create = page.getByRole('dialog', { name: 'Aufgabe anlegen' });
 	await create.getByLabel('Aufgabe', { exact: true }).fill(title);
-	await create.getByLabel('Art').selectOption({ label: 'Reparatur' });
+	await create
+		.getByRole('combobox', { name: 'Art', exact: true })
+		.selectOption({ label: 'Reparatur' });
 	await expect(create.getByLabel('Dienstleister')).toHaveValue('');
 	await create.getByLabel('Dienstleister').selectOption({ label: `${serviceProvider} (Elektro)` });
 	await create.getByRole('button', { name: 'Aufgabe anlegen' }).click();

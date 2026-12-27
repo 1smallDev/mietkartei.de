@@ -5,6 +5,7 @@ import { canSpread } from '../domain/tax-allocation';
 import { cappingPercents } from '../domain/comparative-rent';
 import { storedMimeType } from '../domain/documents';
 import { FULL_SHARE, MAX_OWNERS } from '../domain/ownership';
+import { validDraft } from '../domain/receipt-draft';
 import { auditEntry, type AuditContext } from './audit';
 import type { Database } from './db';
 import { chunk, rowsPerStatement, runBatch } from './db/batch';
@@ -226,6 +227,23 @@ function fits(key: string, column: SQLiteColumn, value: unknown): boolean {
 			return typeof value === 'object';
 		case 'SQLiteText':
 			if (typeof value !== 'string') return false;
+			if (column === documents.contentHash) return /^[a-f0-9]{64}$/.test(value);
+			if (column === documents.receiptDraft) return validDraft(value);
+			if (column === documents.invoiceKey) {
+				if (value.length > 650) return false;
+				try {
+					const parsed: unknown = JSON.parse(value);
+					return (
+						Array.isArray(parsed) &&
+						parsed.length === 2 &&
+						parsed.every(
+							(part) => typeof part === 'string' && part.length > 0 && part.length <= 200
+						)
+					);
+				} catch {
+					return false;
+				}
+			}
 			if (column.enumValues) return column.enumValues.includes(value);
 			// Dates and months are ISO strings everywhere: a „31.12.2025“ would sort and compare wrong.
 			if (key === 'date' || key.endsWith('Date')) return isIsoDate(value);

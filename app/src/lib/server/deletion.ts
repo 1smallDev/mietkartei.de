@@ -573,6 +573,22 @@ export async function deleteProperty(
 	if (check.blockers.length > 0) return 'in-use';
 	await runBatch(db, [
 		...(await applicantAuditDeletesOnUnits(db, accountId, unitIds)),
+		// A document can stay with a tenant after its cost item goes with the property.
+		db
+			.update(documents)
+			.set({ invoiceKey: null, invoiceNumber: null })
+			.where(
+				and(
+					eq(documents.accountId, accountId),
+					inArray(
+						documents.costItemId,
+						db
+							.select({ id: costItems.id })
+							.from(costItems)
+							.where(and(eq(costItems.accountId, accountId), eq(costItems.propertyId, propertyId)))
+					)
+				)
+			),
 		...deleteWithDependents(
 			db,
 			properties,
