@@ -12,6 +12,41 @@ import {
 
 type Progress = (message: string) => void;
 
+type StoredDocument = { id: string; name: string; mimeType: string };
+
+/** Read the same bytes locally for either source. Existing originals stay in storage. */
+export async function receiptForm(
+	source: File | StoredDocument,
+	progress: Progress,
+	session?: OcrSession
+) {
+	const form = new FormData();
+	const stored = 'id' in source;
+	if (stored) form.set('documentId', source.id);
+	else form.set('file', source);
+
+	const type = stored ? source.mimeType : source.type;
+	if (/\.xml$/i.test(source.name) || type === 'application/xml' || type === 'text/xml') {
+		// The server reads XML directly, including files already in Dokumente.
+		progress('E-Rechnung wird übernommen');
+		return form;
+	}
+
+	let file: File;
+	if (stored) {
+		progress('Original wird geladen');
+		const response = await fetch(`/dokumente/${encodeURIComponent(source.id)}/herunterladen`, {
+			redirect: 'error'
+		});
+		if (!response.ok) throw new Error('Document download failed');
+		file = new File([await response.blob()], source.name, { type });
+	} else {
+		file = source;
+	}
+	form.set('suggestion', JSON.stringify(await recognize(file, progress, session)));
+	return form;
+}
+
 const maxTextPages = 15;
 const maxScanPages = 3;
 const maxXmlBytes = 2_000_000;

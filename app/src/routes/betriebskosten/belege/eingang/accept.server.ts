@@ -100,7 +100,7 @@ export async function accept(
 	id: string,
 	revision: string,
 	fields: Fields,
-	options: { confirm?: boolean; payments?: string[] } = {}
+	options: { confirmation?: string; payments?: string[] } = {}
 ): Promise<Result> {
 	const { accountId } = ctx;
 	const doc = await getDocument(db, accountId, id);
@@ -120,7 +120,7 @@ export async function accept(
 			existing: checks.duplicate.item ?? undefined
 		};
 	}
-	if (checks.warnings.length && !options.confirm) {
+	if (checks.warnings.length && options.confirmation !== checks.confirmation) {
 		return { error: checks.warnings.join(' ') + ' Bitte prüfe die Hinweise und bestätige sie.' };
 	}
 	const payments = [...new Set(options.payments ?? [])];

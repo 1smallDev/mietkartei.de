@@ -32,6 +32,8 @@ describe('receipt drafts', () => {
 
 		for (const patch of [
 			{ date: 42 },
+			{ evidence: ['x'.repeat(201)] },
+			{ warnings: Array(17).fill('warning') },
 			{ source: 'unknown' },
 			{ description: 'x'.repeat(201) },
 			{ number: 'X'.repeat(101) },
@@ -42,6 +44,11 @@ describe('receipt drafts', () => {
 
 		const draft = { facts, fields, hints: [], revision: '1' };
 		expect(validDraft(JSON.stringify(draft))).toBe(true);
+		expect(validDraft('{')).toBe(false);
+		expect(validDraft(JSON.stringify({ ...draft, revision: '' }))).toBe(false);
+		expect(validDraft(JSON.stringify({ ...draft, facts: { ...facts, source: 'other' } }))).toBe(
+			false
+		);
 		expect(validDraft(JSON.stringify(draft).padEnd(64001))).toBe(false);
 		expect(validDraft(JSON.stringify({ ...draft, fields: { ...fields, allocable: 'yes' } }))).toBe(
 			false
@@ -107,6 +114,17 @@ describe('receipt drafts', () => {
 		expect(switchedBackToB).toMatchObject({
 			propertyId: 'prop-b',
 			allocationKeyId: '',
+			billingCircleId: ''
+		});
+		// Explicit choices still available on the property survive a re-selection.
+		const manual = { ...switchedToA, allocationKeyId: 'key-global' };
+		expect(applyPropertySelection(manual, 'prop-a', options)).toEqual(manual);
+		expect(applyCategorySelection(manual, '', options)).toEqual({ ...manual, categoryId: '' });
+		expect(applyCategorySelection(manual, 'cat-a', options)).toEqual(switchedToA);
+		expect(
+			applyCategorySelection({ ...manual, propertyId: 'prop-b' }, 'cat-a', options)
+		).toMatchObject({
+			allocationKeyId: 'key-global',
 			billingCircleId: ''
 		});
 	});
