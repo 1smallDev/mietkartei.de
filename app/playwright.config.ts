@@ -6,6 +6,7 @@ const target = process.env.DEPLOY_TARGET === 'cloudflare' ? 'cloudflare' : 'node
 const port = Number(process.env.E2E_PORT || 4173);
 // The Stripe fake of billing.e2e.ts; another port lets two checkouts run their suites side by side.
 const stripePort = Number(process.env.STRIPE_FAKE_PORT || 4299);
+const paperlessPort = Number(process.env.PAPERLESS_FAKE_PORT || 4301);
 
 // E2E=true enables /api/e2e/seed, through which the tests create what they do not own, and
 // /api/e2e/outbox, where they read the mails MAIL_TRANSPORT=outbox stores instead of sending. The
@@ -27,7 +28,7 @@ const commands = {
 		'rm -rf .e2e',
 		'node scripts/map-fixture.js .e2e/map.pmtiles',
 		'npm run build',
-		`DATABASE_PATH=.e2e/node.db DATA_DIR=.e2e/documents MAP_TILES_PATH=.e2e/map.pmtiles GEOCODER_URL=off UPDATE_CHECK_URL=off MAIL_TRANSPORT=outbox E2E=true TOTP_KEY_SECRET=local-only-authenticator-test-secret ADDRESS_HEADER=cf-connecting-ip STRIPE_SECRET_KEY=sk_test_fake STRIPE_PRICE_ID=price_fake STRIPE_WEBHOOK_SECRET=whsec_fake STRIPE_API_BASE=http://localhost:${stripePort} PORT=${port} node server.js`
+		`DATABASE_PATH=.e2e/node.db DATA_DIR=.e2e/documents MAP_TILES_PATH=.e2e/map.pmtiles GEOCODER_URL=off UPDATE_CHECK_URL=off MAIL_TRANSPORT=outbox E2E=true TOTP_KEY_SECRET=local-only-authenticator-test-secret PAPERLESS_KEY_SECRET=local-only-paperless-test-secret-key PAPERLESS_ALLOWED_URLS=http://127.0.0.1:${paperlessPort} ADDRESS_HEADER=cf-connecting-ip STRIPE_SECRET_KEY=sk_test_fake STRIPE_PRICE_ID=price_fake STRIPE_WEBHOOK_SECRET=whsec_fake STRIPE_API_BASE=http://localhost:${stripePort} PORT=${port} node server.js`
 	],
 	cloudflare: [
 		'rm -rf .e2e',

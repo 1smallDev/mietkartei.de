@@ -1644,6 +1644,35 @@ export const documents = sqliteTable(
 	]
 );
 
+/** One credential per account. The ciphertext is bound to the instance URL and account. */
+export const paperlessConnections = sqliteTable('paperless_connections', {
+	accountId: accountId().primaryKey(),
+	baseUrl: text('base_url').notNull(),
+	ciphertext: text('ciphertext').notNull(),
+	tagId: integer('tag_id'),
+	createdAt: createdAt()
+});
+
+/** Retained on disconnect and export, removed with the document. No URL or token in the export. */
+export const paperlessImports = sqliteTable(
+	'paperless_imports',
+	{
+		documentId: text('document_id')
+			.primaryKey()
+			.references(() => documents.id, { onDelete: 'no action' }),
+		accountId: accountId(),
+		instanceHash: text('instance_hash').notNull(),
+		externalId: integer('external_id').notNull()
+	},
+	(table) => [
+		uniqueIndex('paperless_imports_external_unique').on(
+			table.accountId,
+			table.instanceHash,
+			table.externalId
+		)
+	]
+);
+
 /**
  * Files of deleted documents. Deleting a document leaves its file where it is and notes the key
  * here, in the same batch as the row; the hourly job (document-safety.ts) deletes the file

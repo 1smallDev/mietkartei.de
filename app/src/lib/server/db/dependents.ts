@@ -30,6 +30,7 @@ import {
 	depositTransactions,
 	dismissedHints,
 	documents,
+	paperlessImports,
 	equipment,
 	emailChanges,
 	expenses,
@@ -125,6 +126,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 	[
 		documents,
 		[
+			[paperlessImports.documentId, 'delete'],
 			[tenantMeterReports.documentId, 'clear'],
 			[statementReceiptShares.documentId, 'delete'],
 			[associationStatements.documentId, 'clear']

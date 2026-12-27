@@ -968,6 +968,17 @@ An uploaded file, stored via the storage adapter under `<accountId>/<id>`.
 | `invoiceKey`       | text                 |          | Normalized [supplier, invoiceNumber] key while linked to a cost item.                          |
 | `createdAt`        | timestamp (ISO 8601) |          |                                                                                                |
 
+### `paperless_imports`
+
+Retained on disconnect and export, removed with the document. No URL or token in the export.
+
+| Field          | Type    | Required | Description                |
+| -------------- | ------- | -------- | -------------------------- |
+| `documentId`   | text    | yes      | References `documents.id`. |
+| `accountId`    | text    | yes      | References `accounts.id`.  |
+| `instanceHash` | text    | yes      |                            |
+| `externalId`   | integer | yes      |                            |
+
 ### `tenant_meter_reports`
 
 A Zählerstand a tenant reported in the Mieterportal, until the landlord takes it over as a meter reading or discards it. The photo, if any, is a document of the lease.
