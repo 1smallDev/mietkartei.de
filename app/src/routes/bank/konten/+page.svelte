@@ -122,30 +122,49 @@
 								{@const sync = data.sync[account.id]}
 								<td class="sync">
 									{#if sync?.active}
-										<span>{sync.bank}, freigegeben bis {formatDate(sync.validUntil!)}</span>
-										{#if sync.lastSyncedAt}
-											<span class="muted small"
-												>Zuletzt abgerufen {formatDateTime(new Date(sync.lastSyncedAt))}</span
-											>
-										{/if}
-										{#if sync.lastError}
-											<span class="error small">Letzter Abruf fehlgeschlagen: {sync.lastError}</span
-											>
-										{/if}
-										<span class="sync-actions">
-											<form method="POST" action="?/sync" use:enhance>
-												<input type="hidden" name="id" value={account.id} />
-												<button type="submit" class="secondary small">Jetzt abrufen</button>
-											</form>
-											<a href="/bank/konten/{account.id}/abruf">Erneuern</a>
-											<ConfirmButton
-												action="?/end"
-												label="Beenden"
-												message="Bankabruf für „{account.name}“ beenden? Die Umsätze bleiben erhalten."
-											>
-												<input type="hidden" name="id" value={account.id} />
-											</ConfirmButton>
-										</span>
+										<details>
+											<summary class:error={sync.lastError}>
+												{sync.lastError
+													? 'Abruf fehlgeschlagen'
+													: `Aktiv bis ${formatDate(sync.validUntil!)}`}
+											</summary>
+											<div>
+												<span>{sync.bank}</span>
+												{#if sync.lastError}
+													<span>Freigegeben bis {formatDate(sync.validUntil!)}</span>
+												{/if}
+												{#if sync.lastSyncedAt}
+													<span class="muted small"
+														>Zuletzt abgerufen {formatDateTime(new Date(sync.lastSyncedAt))}</span
+													>
+												{/if}
+												{#if sync.lastError}
+													<span class="error small"
+														>Letzter Abruf fehlgeschlagen: {sync.lastError}</span
+													>
+												{/if}
+												<div class="sync-actions">
+													<form
+														method="POST"
+														action="?/sync"
+														use:enhance={() =>
+															({ update }) =>
+																update({ refreshAll: true })}
+													>
+														<input type="hidden" name="id" value={account.id} />
+														<button type="submit" class="secondary small">Jetzt abrufen</button>
+													</form>
+													<a href="/bank/konten/{account.id}/abruf">Erneuern</a>
+													<ConfirmButton
+														action="?/end"
+														label="Beenden"
+														message="Bankabruf für „{account.name}“ beenden? Die Umsätze bleiben erhalten."
+													>
+														<input type="hidden" name="id" value={account.id} />
+													</ConfirmButton>
+												</div>
+											</div>
+										</details>
 									{:else if sync && !sync.pending}
 										<span class="error small">Freigabe bei {sync.bank} abgelaufen</span>
 										<a href="/bank/konten/{account.id}/abruf">Erneuern</a>
@@ -280,7 +299,12 @@
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
-	.sync {
+	.sync summary {
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.sync details > div {
+		margin-top: 0.5rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
