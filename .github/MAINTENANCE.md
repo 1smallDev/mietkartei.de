@@ -24,7 +24,7 @@ GitHub uses the issue and pull request templates from the default branch `main`.
 | `workflows/registry-cleanup.yml`        | Weekly deletion of stale image versions in GHCR                                             |
 | `workflows/backup.yml`                  | Weekly export of the app database to the R2 bucket `mietkartei-backups`                     |
 | `workflows/integrity.yml`               | Nightly integrity check of the app and demo databases                                       |
-| `workflows/rehearse.yml`                | Rehearses pending migrations on a copy of the app database, before a release and by hand    |
+| `workflows/rehearse.yml`                | Rehearses pending migrations on a copy of the app database, on migration pushes to main, before a release and by hand |
 | `workflows/map.yml`                     | Monthly upload of the street map of Germany to the R2 bucket `mietkartei-map`               |
 | `workflows/selfhost-update.yml`         | Manual update of a self-hosted copy on Cloudflare to `main` of this repository              |
 | `HOMEPAGE.md`                           | Preview, build and deployment of the homepage                                               |
@@ -100,7 +100,7 @@ Release notes are aimed at users and self-hosters and are therefore written in G
 2. Label the pull requests accordingly. In particular, mark breaking changes and security fixes.
 3. In [CHANGELOG.md](../CHANGELOG.md), rename the "Unveröffentlicht" section to the new version with today's date (`## [1.0.0] – 2026-11-01`), start a new empty "Unveröffentlicht" section above it and update the comparison links at the bottom. Pick the number by [semantic versioning](https://semver.org/lang/de/): major for breaking changes to the REST API, the export format or self-hosting steps, minor for new features, patch for fixes.
 4. Set `version` in [app/package.json](../app/package.json) (and `npm install` for the lockfile) to the new version without the leading `v`, and merge that change. The app shows it at the bottom of its sidebar, linked to the releases.
-5. Check that **Deploy demo** passed for the merged commit on `main` and try the changes on `demo.mietkartei.de`. Create a release draft on GitHub at that commit. Use a tag of the form `v1.2.3` matching the version in `app/package.json`.
+5. Check that **Deploy demo** (and **Rehearse migrations** when migrations changed) passed for the merged commit on `main`, and try the changes on `demo.mietkartei.de`. Create a release draft on GitHub targeting `main` (the merged commit on `main`, not a branch commit). Use a tag of the form `v1.2.3` matching the version in `app/package.json`.
 6. If needed, copy the [release template](RELEASE_TEMPLATE.md) into the description. GitHub does not insert this file into the release form automatically.
 7. Generate the release notes and review them. `release.yml` sorts the entries into German categories; "Weitere Änderungen" collects contributions without a matching category. The behavior is described in [GitHub's documentation on release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes).
 8. Add required upgrade steps and known limitations. Update the supported versions in [SECURITY.md](../SECURITY.md) if needed.

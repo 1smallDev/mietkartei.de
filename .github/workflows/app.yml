@@ -35,10 +35,12 @@ jobs:
         working-directory: .
     outputs:
       app: ${{ steps.changes.outputs.app }}
+      rehearse: ${{ steps.changes.outputs.rehearse }}
     steps:
-      # A pull request checks out its merge commit, whose first parent is the base branch.
+      # A pull request checks out its merge commit, whose first parent is the base branch;
+      # pushes to main compare against HEAD^1 to see whether migrations need rehearsal.
       - name: Check out repository
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -49,6 +51,7 @@ jobs:
         id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           # Git matches the paths itself, so file names with umlauts, which its output would
           # quote, count too. An error counts as a change and runs the app jobs.
@@ -57,6 +60,12 @@ jobs:
             echo "app=false" >> "$GITHUB_OUTPUT"
           else
             echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$EVENT_NAME" = push ] && [ "$REF" = refs/heads/main ] &&
+            ! git diff --quiet --no-renames HEAD^1 HEAD -- app/drizzle app/scripts/rehearsal-intended.json app/scripts/rehearse-migrations.ts app/src/lib/server/rehearsal.ts app/src/lib/server/integrity.ts; then
+            echo "rehearse=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rehearse=false" >> "$GITHUB_OUTPUT"
           fi
 
   check:
@@ -274,6 +283,17 @@ jobs:
             esac
           done
 
+  # Rehearse pending migrations on a copy of production as soon as main changes them, before a
+  # release publishes artifacts; production.yml rehearses the verified release commit again.
+  rehearse:
+    name: Rehearse migrations
+    needs: [changes, gate]
+    if: github.repository == 'OliverHennhoefer/mietkartei.de' && github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.changes.outputs.rehearse == 'true'
+    uses: ./.github/workflows/rehearse.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit
+
   # The shared Cloudflare credentials live in the main-only GitHub environment production.
   # Only production.yml deploys the hosted app, after a successful release run.
   demo:
@@ -382,6 +402,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'release' && 0 || 1 }}
 
       # main publishes latest; a release v1.2.3 publishes 1.2.3 and 1.2 so self-hosters can pin,
       # and the step after the push points stable at the newest release.
@@ -393,6 +414,10 @@ jobs:
           if [ "$EVENT_NAME" = release ]; then
             if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "::error::Release tag $GITHUB_REF_NAME is not of the form v1.2.3."
+              exit 1
+            fi
+            if ! git rev-list --first-parent refs/remotes/origin/main | grep -Fx "$GITHUB_SHA" > /dev/null; then
+              echo "::error::Release tag $GITHUB_REF_NAME ($GITHUB_SHA) must point to a commit on main."
               exit 1
             fi
             version="${GITHUB_REF_NAME#v}"

@@ -6,6 +6,7 @@ name: Production
   workflow_run:
     workflows: [App]
     types: [completed]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +14,7 @@ permissions:
 # Keep the release check, rehearsal and deployment together. Other App runs must never
 # displace a release waiting for its turn.
 concurrency:
-  group: production-app-${{ github.event.workflow_run.event == 'release' && 'release' || github.run_id }}
+  group: production-app-${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'release') && 'release' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -21,14 +22,24 @@ jobs:
     name: Verify the release
     if: >-
       github.repository == 'OliverHennhoefer/mietkartei.de' &&
-      github.event.workflow_run.event == 'release' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.path == '.github/workflows/app.yml' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'release' &&
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.path == '.github/workflows/app.yml' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.verify.outputs.sha }}
+      tag: ${{ steps.verify.outputs.tag }}
     steps:
       - name: Check out main and its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,11 +52,27 @@ jobs:
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           TAG: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          set -o pipefail
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [ "$TAG" != "$latest" ]; then
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            TAG="$latest"
+            if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::The latest stable release tag ($TAG) is not of the form v1.2.3."
+              exit 1
+            fi
+            SHA=$(git rev-parse "refs/tags/$TAG^{commit}")
+            # Require a successful App release run for this exact commit before deploying it.
+            if ! gh api "repos/$GITHUB_REPOSITORY/actions/workflows/app.yml/runs?event=release&status=success&head_sha=$SHA&per_page=20" |
+              jq -e --arg tag "$TAG" --arg repo "$GITHUB_REPOSITORY" \
+                'any(.workflow_runs[]; .path == ".github/workflows/app.yml" and .head_branch == $tag and .head_repository.full_name == $repo and .conclusion == "success")' > /dev/null; then
+              echo "::error::No successful App release run found for $TAG ($SHA)."
+              exit 1
+            fi
+          elif [ "$TAG" != "$latest" ]; then
             echo "Skipping a release other than the latest stable release ($latest)."
             exit 0
           fi
@@ -61,6 +88,7 @@ jobs:
             exit 1
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Deploying $TAG ($SHA) to app.mietkartei.de." >> "$GITHUB_STEP_SUMMARY"
 
   rehearse:
@@ -69,7 +97,7 @@ jobs:
     if: needs.release.outputs.sha != ''
     uses: ./.github/workflows/rehearse.yml
     with:
-      release_sha: ${{ needs.release.outputs.sha }}
+      sha: ${{ needs.release.outputs.sha }}
     secrets: inherit
 
   deploy:
@@ -143,7 +171,7 @@ jobs:
       - name: Check that this is still the latest release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.workflow_run.head_branch }}
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           if [ "$TAG" != "$latest" ]; then

@@ -4,7 +4,8 @@ name: Rehearse migrations
 # database, on the runner, and fails when one of them fails, loses a row or a value of a column
 # that still exists, or breaks a rule of app/src/lib/server/integrity.ts (scripts/
 # rehearse-migrations.ts; a migration meant to change values names them in
-# scripts/rehearsal-intended.json). Production runs it for the verified release commit before
+# scripts/rehearsal-intended.json). App runs it on pushes to main that change migrations or
+# rehearsal/integrity rules, and Production runs it for the verified release commit before
 # migrating the hosted database. A manual run can rehearse a branch before merging it.
 #
 # The copy is a `wrangler d1 export` of the hosted database. It holds personal data, so it stays on
@@ -24,8 +25,8 @@ name: Rehearse migrations
         default: main
   workflow_call:
     inputs:
-      release_sha:
-        description: Commit verified by production.yml
+      sha:
+        description: Commit on main verified by the caller
         required: true
         type: string
 
@@ -33,7 +34,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rehearse-${{ inputs.branch || inputs.release_sha }}
+  group: rehearse-${{ inputs.branch || inputs.sha }}
   cancel-in-progress: false
 
 defaults:
@@ -52,7 +53,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_sha || github.sha }}
+          ref: ${{ inputs.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js
