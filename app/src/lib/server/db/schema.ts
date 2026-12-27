@@ -1944,6 +1944,29 @@ export const equipment = sqliteTable(
 	]
 );
 
+/** Planned annuity loans only. Actual interest and cash flow come from the bank and tax records. */
+export const loans = sqliteTable(
+	'loans',
+	{
+		id: id(),
+		accountId: accountId(),
+		propertyId: text('property_id')
+			.notNull()
+			.references(() => properties.id),
+		bank: text('bank').notNull(),
+		principal: integer('principal').notNull(),
+		disbursementDate: text('disbursement_date').notNull(),
+		annualRate: real('annual_rate').notNull(),
+		payment: integer('payment').notNull(),
+		fixedUntilDate: text('fixed_until_date').notNull(),
+		leadMonths: integer('lead_months').notNull()
+	},
+	(table) => [
+		index('loans_account_id_idx').on(table.accountId),
+		index('loans_property_id_idx').on(table.propertyId)
+	]
+);
+
 /** Only user changes to an occurrence. Its source and legal date stay authoritative. */
 export const deadlineReminders = sqliteTable(
 	'deadline_reminders',
