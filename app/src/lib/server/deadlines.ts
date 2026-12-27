@@ -24,6 +24,7 @@ import { formatCents } from '../money';
 import type { Database } from './db';
 import {
 	co2CostSplits,
+	deadlineReminders,
 	depositTransactions,
 	equipment,
 	insurancePolicies,
@@ -90,11 +91,30 @@ export type Deadline = {
 	detail?: string;
 	href: string;
 	leaseId?: string;
-	propertyId?: string;
+	propertyId: string;
 	overdue: boolean;
+	/** Set on the reminder views only. The source date remains the legal/contractual date. */
+	originalDate?: IsoDate;
+	hidden?: boolean;
+	note?: string;
 };
 
+/** A new billing year, instalment or renewal must never inherit an earlier dismissal. */
+export function occurrence(deadline: Omit<Deadline, 'overdue'>) {
+	return JSON.stringify([
+		deadline.kind,
+		deadline.propertyId,
+		deadline.leaseId,
+		deadline.originalDate ?? deadline.date,
+		deadline.href,
+		// Different claim years may fall on the same day. No other key depends on a label.
+		deadline.kind === 'co2_reimbursement' ? deadline.title : null
+	]);
+}
+
 export type DeadlineFilter = {
+	/** Statements and the public API always use the facts, without reminder settings. */
+	reminders?: 'visible' | 'all';
 	/** Earliest date to include; overdue rows are included whatever `from` says. */
 	from?: IsoDate;
 	/** Latest date to include. */
@@ -188,8 +208,7 @@ export function finalReadingDate(
 
 /**
  * Every deadline of the account sorted by date: the ones to do (overdue ones included, whatever
- * `from` says) and the ones to know about that lie ahead. A fixed number of queries however large
- * the account: listLeases plus nine selects.
+ * `from` says) and the ones to know about that lie ahead. The number of queries is independent of account size.
  */
 export async function listDeadlines(
 	db: Database,
@@ -207,7 +226,8 @@ export async function listDeadlines(
 		meterRows,
 		readingRows,
 		policyRows,
-		contracts
+		contracts,
+		reminders
 	] = await Promise.all([
 		db.select().from(rentChanges).where(eq(rentChanges.accountId, accountId)),
 		db
@@ -289,18 +309,40 @@ export async function listDeadlines(
 					isNotNull(equipment.contractReviewOn),
 					isNull(properties.archivedAt)
 				)
-			)
+			),
+		filter.reminders
+			? db.select().from(deadlineReminders).where(eq(deadlineReminders.accountId, accountId))
+			: []
 	]);
 
 	const leaseById = new Map(allLeases.map((lease) => [lease.id, lease]));
+	const byOccurrence = new Map(reminders.map((row) => [row.occurrence, row]));
 	const deadlines: Deadline[] = [];
 	const push = (deadline: Omit<Deadline, 'overdue'>, actionable = true) => {
-		if (deadline.date < today && !actionable) return;
+		const reminder = byOccurrence.size ? byOccurrence.get(occurrence(deadline)) : undefined;
+		if (reminder?.hidden && filter.reminders === 'visible') return;
+		const date =
+			reminder?.remindOn && reminder.remindOn > deadline.date ? reminder.remindOn : deadline.date;
+		if (date < today && !actionable) return;
 		// Something to do that fell due before the lease's tracking start was done before the app.
 		// Rows to know about stay, as they only show dates ahead.
 		const lease = actionable && deadline.leaseId ? leaseById.get(deadline.leaseId) : undefined;
 		if (lease && deadline.date < trackedFrom(lease)) return;
-		deadlines.push({ ...deadline, overdue: deadline.date < today });
+		deadlines.push({
+			...deadline,
+			date,
+			overdue: date < today,
+			...(reminder && { hidden: reminder.hidden, note: reminder.note ?? undefined }),
+			...(date !== deadline.date && {
+				originalDate: deadline.date,
+				detail: [
+					`Erinnerung · Ursprünglicher Termin: ${formatDate(deadline.date)}`,
+					deadline.detail
+				]
+					.filter(Boolean)
+					.join(' · ')
+			})
+		});
 	};
 
 	// Betriebskostenabrechnung (§ 556 Abs. 3 BGB): per property and ended billing period with a

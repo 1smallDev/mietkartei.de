@@ -59,6 +59,24 @@ test('shows the deadlines of a lease that ends next month', async ({ page }) => 
 			hasText: 'Betriebskostenabrechnung 2025'
 		})
 	).toContainText('31.12.2026');
+
+	await page.getByLabel('Zeitraum').selectOption('3');
+	await page.getByRole('button', { name: 'Anzeigen', exact: true }).click();
+	await expect(depositReturn).toHaveCount(0);
+	await leaseEnd.getByText('Erinnerung bearbeiten').click();
+	await leaseEnd.getByLabel('Notiz (optional)').fill('Besichtigung planen');
+	await leaseEnd.getByLabel('Ausblenden').check();
+	await leaseEnd.getByRole('button', { name: 'Speichern' }).click();
+	await expect(leaseEnd).toHaveCount(0);
+	await page.getByRole('link', { name: /Ausgeblendet/ }).click();
+	await expect(leaseEnd).toContainText('Besichtigung planen');
+	await leaseEnd.getByText('Erinnerung bearbeiten').click();
+	await leaseEnd.getByLabel('Ausblenden').uncheck();
+	await leaseEnd.getByRole('button', { name: 'Speichern' }).click();
+	await expect(leaseEnd).toHaveCount(0);
+	await page.getByRole('link', { name: 'Zurück zu den Fristen' }).click();
+	await expect(page.getByLabel('Zeitraum')).toHaveValue('3');
+	await expect(leaseEnd).toHaveCount(1);
 });
 
 test('creates, completes, reopens, edits and deletes a task', async ({ page }) => {

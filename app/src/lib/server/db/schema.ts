@@ -1944,6 +1944,28 @@ export const equipment = sqliteTable(
 	]
 );
 
+/** Only user changes to an occurrence. Its source and legal date stay authoritative. */
+export const deadlineReminders = sqliteTable(
+	'deadline_reminders',
+	{
+		id: id(),
+		accountId: accountId(),
+		propertyId: text('property_id')
+			.notNull()
+			.references(() => properties.id),
+		leaseId: text('lease_id').references(() => leases.id),
+		occurrence: text('occurrence').notNull(),
+		remindOn: text('remind_on'),
+		note: text('note'),
+		hidden: bool('hidden')
+	},
+	(table) => [
+		uniqueIndex('deadline_reminders_occurrence_unique').on(table.accountId, table.occurrence),
+		index('deadline_reminders_property_idx').on(table.propertyId),
+		index('deadline_reminders_lease_idx').on(table.leaseId)
+	]
+);
+
 /** Aufgabe with an optional due date. Deadlines derived from the data are computed, not stored. */
 export const tasks = sqliteTable(
 	'tasks',

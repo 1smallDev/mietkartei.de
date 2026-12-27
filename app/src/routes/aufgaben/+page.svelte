@@ -165,7 +165,13 @@
 	>
 		<p class="stats-kicker">
 			<span>{weekdayFormat.format(utc(data.today))}</span>
-			<a href="/fristen">Alle Fristen</a>
+			<span
+				>{data.months === 'alle'
+					? ''
+					: data.months === '1'
+						? '1 Monat · '
+						: `${data.months} Monate · `}<a href="/fristen">Alle Fristen</a></span
+			>
 		</p>
 		{#each data.upcoming as deadline, index (index)}
 			<a class="stat highlight" class:overdue={deadline.overdue} href={deadline.href}>
@@ -181,7 +187,7 @@
 				>
 			</a>
 		{:else}
-			<p class="stat none muted">In den nächsten zwölf Monaten steht keine Frist an.</p>
+			<p class="stat none muted">Im gewählten Zeitraum steht keine Frist an.</p>
 		{/each}
 	</section>
 {/if}
@@ -567,6 +573,7 @@
 	}
 	.banner .stats-kicker {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 1rem;
 	}

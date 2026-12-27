@@ -246,7 +246,7 @@ function fits(key: string, column: SQLiteColumn, value: unknown): boolean {
 			}
 			if (column.enumValues) return column.enumValues.includes(value);
 			// Dates and months are ISO strings everywhere: a „31.12.2025“ would sort and compare wrong.
-			if (key === 'date' || key.endsWith('Date')) return isIsoDate(value);
+			if (key === 'date' || key === 'remindOn' || key.endsWith('Date')) return isIsoDate(value);
 			if (key === 'month' || key.endsWith('Month')) return isIsoMonth(value);
 	}
 	return true;

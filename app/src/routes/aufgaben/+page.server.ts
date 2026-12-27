@@ -1,12 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { count, eq } from 'drizzle-orm';
-import { addMonths, daysBetween, formatDate, today } from '#lib/dates.ts';
+import { daysBetween, formatDate, today } from '#lib/dates.ts';
 import { parseTask, type TaskFormErrors } from '#lib/forms/tasks.ts';
 import { listBankAccounts } from '#lib/server/bank/accounts.ts';
 import { bankSyncOffered, connectionActive, listConnections } from '#lib/server/bank/sync.ts';
 import { serviceProviderOptions } from '#lib/server/service-providers.ts';
 import { countUnmatched } from '#lib/server/bank/transactions.ts';
 import { costCategories } from '#lib/server/db/schema.ts';
+import { deadlineRange } from '#lib/server/deadline-reminders.ts';
 import { listDeadlines } from '#lib/server/deadlines.ts';
 import { countReceiptDrafts } from '#lib/server/documents.ts';
 import { leaseLabel, listLeases, listUnitsWithProperty } from '#lib/server/leases.ts';
@@ -90,7 +91,7 @@ function refusal(reason: TaskError): TaskFormErrors {
 	return { link: linkErrors[reason] };
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const accountId = requireAccount(locals);
 	// ?vorlage=<key> fills the create form from a template.
 	const template = taskTemplates.find((entry) => entry.key === url.searchParams.get('vorlage'));
@@ -98,6 +99,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const editId = url.searchParams.get('bearbeiten');
 	const editing = editId ? ((await getTask(locals.db, accountId, editId)) ?? null) : null;
 	const date = today();
+	const { months, to } = deadlineRange(url, cookies, date);
 	const [
 		deadlines,
 		tasks,
@@ -115,7 +117,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		lettings,
 		suggestions
 	] = await Promise.all([
-		listDeadlines(locals.db, accountId, { to: addMonths(date, 12) }),
+		listDeadlines(locals.db, accountId, { today: date, to, reminders: 'visible' }),
 		listTasks(locals.db, accountId),
 		listProperties(locals.db, accountId, { archived: true }),
 		listLeases(locals.db, accountId),
@@ -297,6 +299,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 	return {
 		today: date,
+		months,
 		reminders,
 		firstRun: settingUp ? firstRun : null,
 		template: template

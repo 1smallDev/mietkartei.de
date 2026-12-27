@@ -96,7 +96,11 @@ export async function calendarEntries(
 	today: IsoDate = todayInBerlin()
 ): Promise<CalendarEntry[]> {
 	const [deadlines, openTasks] = await Promise.all([
-		listDeadlines(db, accountId, { to: addMonths(today, FEED_MONTHS), today }),
+		listDeadlines(db, accountId, {
+			to: addMonths(today, FEED_MONTHS),
+			today,
+			reminders: 'visible'
+		}),
 		db
 			.select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, note: tasks.note })
 			.from(tasks)

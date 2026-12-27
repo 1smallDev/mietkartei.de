@@ -26,6 +26,7 @@ import {
 	costItemUnitAmounts,
 	costItems,
 	depositSettlements,
+	deadlineReminders,
 	depositTransactions,
 	dismissedHints,
 	documents,
@@ -161,6 +162,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[payments.leaseId, 'delete'],
 			[rentChanges.leaseId, 'delete'],
 			[rentCharges.leaseId, 'delete'],
+			[deadlineReminders.leaseId, 'delete'],
 			[tasks.leaseId, 'clear'],
 			[tenantMeterReports.leaseId, 'delete'],
 			[tenantPortals.leaseId, 'delete']
@@ -211,6 +213,7 @@ export const dependents = new Map<SQLiteTable, (readonly [SQLiteColumn, Dependen
 			[meters.propertyId, 'delete'],
 			[operatingCostStatements.propertyId, 'delete'],
 			[otherBookings.propertyId, 'clear'],
+			[deadlineReminders.propertyId, 'delete'],
 			[tasks.propertyId, 'clear'],
 			[taxYears.propertyId, 'delete'],
 			[propertyShares.propertyId, 'delete'],
