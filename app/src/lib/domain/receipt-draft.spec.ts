@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyFacts } from './invoice';
 import {
+	applyCategorySelection,
+	applyPropertySelection,
 	canonicalAmounts,
 	initialFields,
 	invoiceKey,
@@ -46,5 +48,66 @@ describe('receipt drafts', () => {
 		);
 		expect(suggestedCategory('Gartenpflege')).toBe(10);
 		expect(suggestedCategory('Heizung und Warmwasser')).toBeUndefined();
+	});
+
+	it('filters category defaults by selected property and clears incompatible defaults on property switch', () => {
+		const options = {
+			categories: [
+				{
+					id: 'cat-a',
+					allocationKeyId: 'key-a',
+					billingCircleId: 'circle-a',
+					allocable: true
+				},
+				{
+					id: 'cat-global',
+					allocationKeyId: 'key-global',
+					billingCircleId: 'circle-a',
+					allocable: true
+				}
+			],
+			keys: [
+				{ id: 'key-global', propertyId: null },
+				{ id: 'key-a', propertyId: 'prop-a' }
+			],
+			circles: [{ id: 'circle-a', propertyId: 'prop-a' }]
+		};
+
+		// Selecting a category whose defaults belong to prop-a while prop-b is active ignores prop-a defaults.
+		const onB = applyCategorySelection({ ...fields, propertyId: 'prop-b' }, 'cat-a', options);
+		expect(onB).toMatchObject({
+			propertyId: 'prop-b',
+			categoryId: 'cat-a',
+			allocationKeyId: '',
+			billingCircleId: '',
+			allocable: true
+		});
+
+		// Global key still applies on prop-b while prop-a's circle is filtered out.
+		const globalOnB = applyCategorySelection(
+			{ ...fields, propertyId: 'prop-b' },
+			'cat-global',
+			options
+		);
+		expect(globalOnB).toMatchObject({
+			allocationKeyId: 'key-global',
+			billingCircleId: ''
+		});
+
+		// Switching from prop-b to prop-a fills prop-a's matching category defaults.
+		const switchedToA = applyPropertySelection(onB, 'prop-a', options);
+		expect(switchedToA).toMatchObject({
+			propertyId: 'prop-a',
+			allocationKeyId: 'key-a',
+			billingCircleId: 'circle-a'
+		});
+
+		// Switching from prop-a back to prop-b clears prop-a's key and circle.
+		const switchedBackToB = applyPropertySelection(switchedToA, 'prop-b', options);
+		expect(switchedBackToB).toMatchObject({
+			propertyId: 'prop-b',
+			allocationKeyId: '',
+			billingCircleId: ''
+		});
 	});
 });
