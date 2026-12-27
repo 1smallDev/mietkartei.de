@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CreateButton from '#lib/components/CreateButton.svelte';
 	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import Badge from '#lib/components/Badge.svelte';
 	import FormDialog from '#lib/components/FormDialog.svelte';
@@ -45,6 +46,13 @@
 	const creating = $derived(
 		(page.url.searchParams.has('neu') || Boolean(data.template)) && !(form && 'created' in form)
 	);
+	// Keep the disclosure mounted while a template replaces the fields, then return to the title.
+	let templates: HTMLDetailsElement | undefined;
+	afterNavigate(({ type }) => {
+		if (type !== 'link' || !data.template || !templates?.open) return;
+		templates.open = false;
+		templates.closest('form')?.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+	});
 	// What the dialog created, named above the list once it has closed.
 	let created = $state<string>();
 	$effect(() => {
@@ -334,26 +342,26 @@
 				leases={data.leases}
 				serviceProviders={data.serviceProviders}
 			/>
-			<details class="templates form-wide">
-				<summary
-					>Vorlage verwenden{#if data.template}
-						· {data.template.title}{/if}</summary
-				>
-				<ul>
-					{#each taskTemplates as template (template.key)}
-						<li>
-							<a
-								href="?neu&vorlage={template.key}"
-								data-sveltekit-reset="false"
-								data-sveltekit-replacestate
-								aria-current={data.template?.key === template.key ? 'true' : undefined}
-								>{template.title}</a
-							>
-						</li>
-					{/each}
-				</ul>
-			</details>
 		{/key}
+		<details bind:this={templates} class="templates form-wide">
+			<summary
+				>Vorlage verwenden{#if data.template}
+					· {data.template.title}{/if}</summary
+			>
+			<ul>
+				{#each taskTemplates as template (template.key)}
+					<li>
+						<a
+							href="?neu&vorlage={template.key}"
+							data-sveltekit-reset="false"
+							data-sveltekit-replacestate
+							aria-current={data.template?.key === template.key ? 'true' : undefined}
+							>{template.title}</a
+						>
+					</li>
+				{/each}
+			</ul>
+		</details>
 	</FormDialog>
 {/if}
 
