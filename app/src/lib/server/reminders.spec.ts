@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCents } from '../money';
 import { reminderRows } from '../domain/reminders';
 import type { Database } from './db';
@@ -20,7 +20,13 @@ let db: Database;
 let leaseId: string;
 
 // 800 € a month from 2025-01-01, due 06.01., 05.02., 05.03.; paid January and 300 € of February.
+afterEach(() => {
+	vi.useRealTimers();
+});
 beforeEach(async () => {
+	// Keep the fixture on the last seeded half-year without a live rate download.
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
 	db = await testDatabase();
 	const { unitId } = await seedUnit(db, 'a');
 	leaseId = await seedLease(db, 'a', unitId);

@@ -17,6 +17,7 @@ import { createLease } from '../leases';
 import { createPayment, listBalances, listLedger, postCharge } from '../ledger';
 import { createReminder, reminderState } from '../reminders';
 import { contextA, contextB, leaseInput, seedTenant, seedUnit, testDatabase } from '../testing';
+import { reviewJanuaryRent, setJanuaryTaxYear } from '../tax-rent';
 import { createBankAccount } from './accounts';
 import {
 	contraAccountTotals,
@@ -211,6 +212,43 @@ describe('booking to Gegenkonten', () => {
 		expect(after.bookings).toEqual(expect.arrayContaining(split));
 		const early = await db.select().from(payments).where(eq(payments.date, '2026-12-30'));
 		expect(early.map((row) => row.rentPeriod)).toEqual(['2027-01', '2027-01']);
+		const candidates = await reviewJanuaryRent(db, 'a', propertyId, 2026);
+		expect(candidates).toMatchObject([{ amount: 90000, confirmed: false }]);
+		expect(await setJanuaryTaxYear(db, contextA, propertyId, candidates[0].id, 2027, true)).toBe(
+			true
+		);
+		const moved = await db.select().from(payments).where(eq(payments.taxRentYear, 2027));
+		expect(moved.map((row) => row.amount).sort()).toEqual([30000, 60000]);
+		expect((await datevExport(db, 'a', '2026-01-01', '2026-12-31')).bookings).toEqual(
+			before.bookings
+		);
+	});
+	it('keeps the December arrears when a split rent is explicitly assigned to January', async () => {
+		await account('8005', 'Miete', 'rent', { propertyId });
+		await account('8006', 'NK', 'operating_costs', { propertyId });
+		await createPayment(db, contextA, {
+			leaseId,
+			date: '2026-11-30',
+			amount: 23 * 80000,
+			source: 'manual'
+		});
+		await importLines(
+			line('30.12.26', 'Miete 01/2027', 'Max Müller', 'DE12500105175407324931', '800,00')
+		);
+		const [early] = await open();
+		const assign = (rentPeriod: string) =>
+			assignTransaction(db, contextA, early.id, {
+				target: 'rent',
+				rentPeriod,
+				parts: [{ leaseId, amount: 80000 }]
+			});
+		expect(await assign('2024-12')).toBe('unknown-period');
+		expect(await assign('2027-01')).toBe('assigned');
+		const [balance] = await listBalances(db, 'a', { asOf: '2027-01-08', untilMonth: '2027-01' });
+		expect(balance).toMatchObject({ overdue: 80000, openSince: '2026-12' });
+		expect((await reminderState(db, 'a', leaseId, '2027-01-08')).items).toMatchObject([
+			{ label: 'Miete Dezember 2026', open: 80000 }
+		]);
 	});
 
 	it("splits rent into Kaltmiete and Nebenkosten on the property's accounts", async () => {

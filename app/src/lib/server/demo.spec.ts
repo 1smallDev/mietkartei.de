@@ -471,7 +471,7 @@ describe('createDemoData', () => {
 		const items = await db.select().from(costItems).where(eq(costItems.accountId, 'a'));
 		const gas = items.find((item) => item.description === `Erdgas ${lastYear}`)!;
 		const gasPayments = await costItemPayments(db, 'a', gas);
-		expect(gasPayments.payments.length).toBeGreaterThanOrEqual(12);
+		expect(gasPayments.payments.length).toBe(today().slice(5) < '02-20' ? 12 : 13);
 		if (gasPayments.payments.length === 13) expect(gasPayments.open).toBe(0);
 		const taxes = items.filter((item) => item.description === `Grundsteuer ${lastYear}`);
 		for (const tax of taxes) {
