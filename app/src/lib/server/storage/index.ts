@@ -19,6 +19,8 @@ export interface Storage {
 	deletePrefix(prefix: string): Promise<void>;
 	/** Deletes these keys, many per call where the storage allows; missing keys are fine. */
 	deleteMany(keys: string[]): Promise<void>;
+	/** Lists every object key starting with `prefix` (ends in `/`), in bulk pages where supported. */
+	listKeys(prefix: string): Promise<string[]>;
 	/**
 	 * Deletes what went to `trash/` before `before`; returns how many files. Version 0.4.0 moved
 	 * the files of deleted documents there; since then they stay where they are and
@@ -76,6 +78,15 @@ export function getStorage(): Promise<Storage> {
 
 export function storageKey(accountId: string, documentId: string): string {
 	return `${accountId}/${documentId}`;
+}
+
+/** Check a receipt before referencing its file in a report or DATEV booking. */
+export async function hasStoredObject(storage: Storage, key: string): Promise<boolean> {
+	if (storage.exists) return storage.exists(key);
+	const object = await storage.get(key);
+	if (!object) return false;
+	await object.body.cancel();
+	return true;
 }
 
 /** The start of every key of the account. */

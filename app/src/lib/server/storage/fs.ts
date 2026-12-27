@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, normalize, resolve } from 'node:path';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { DATABASE_PATH, DATA_DIR } from '$app/env/private';
 import { TRASH_PREFIX, type Storage } from './index';
@@ -69,6 +69,26 @@ export function openFileStorage(root = documentsDirectory()): Storage {
 		},
 		async deleteMany(keys) {
 			for (const key of keys) await storage.delete(key);
+		},
+		async listKeys(prefix) {
+			if (!prefix.endsWith('/')) throw new Error(`Invalid storage prefix: ${prefix}`);
+			const directory = path(prefix);
+			if (resolve(directory) === resolve(root))
+				throw new Error(`Invalid storage prefix: ${prefix}`);
+			let entries;
+			try {
+				entries = await readdir(directory, { recursive: true, withFileTypes: true });
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+				throw error;
+			}
+			const keys: string[] = [];
+			for (const entry of entries) {
+				if (!entry.isFile() || entry.name.endsWith('.type')) continue;
+				const rel = relative(directory, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+				keys.push(`${prefix}${rel}`);
+			}
+			return keys;
 		},
 		async purgeTrash(before) {
 			const trash = path(TRASH_PREFIX);

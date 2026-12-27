@@ -70,3 +70,7 @@ docker --context mietkartei cp mietkartei-app-1:/data/documents ./mietkartei-doc
 ```
 
 The compose file sets the project name `mietkartei`, so the container is called `mietkartei-app-1`. To restore, stop the container, copy the backup into the volume as `mietkartei.db` and the documents as `documents`, remove `mietkartei.db-wal` and `mietkartei.db-shm` if present, and start it again.
+
+## Tax package downloads
+
+On the Docker target there is no per-request subrequest cap when streaming the annual tax advisor package (`Steuerberaterpaket`). On Cloudflare Workers Free (50 subrequests per request), downloads with more than roughly 15–20 original receipt files should use the **Ohne Originale herunterladen** link (`?belege=0`), which skips `Belege.zip` and `Originale/`, or run on Workers Paid or self-hosted Docker.
