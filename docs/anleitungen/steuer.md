@@ -90,6 +90,8 @@ Für die Abschreibung gibst du einmal je Objekt vier Angaben ein:
 
 Unter **Objekte → Finanzierung** (anfangs unter **Mehr**) erfasst du ein oder mehrere Darlehen. Aus dem Sollzins und der monatlichen Rate schätzt mietkartei die Restschuld bis zum Ende der Zinsbindung. Die Rechnung geht von voller Auszahlung und gleichbleibenden Monatsraten aus. Sondertilgungen und spätere Anschlusskonditionen sind nicht eingerechnet. Gib an, wie viele Monate vorher du die Anschlussfinanzierung prüfen möchtest. Bleibt am Ende eine Restschuld, erscheint der Termin unter **Fristen**.
 
+Verschiebst du die Erinnerung über das Ende der Zinsbindung hinaus, bleibt sie bis einschließlich des gewählten Tages sichtbar. Die Berechnung der Restschuld endet weiterhin mit der Zinsbindung.
+
 Unter **Auswertung → Rendite** gilt die Summe der bis zum Stichtag ausgezahlten Darlehen. Die früher dort erfasste Darlehenssumme bleibt gespeichert und gilt wieder, wenn du alle Darlehen des Objekts löschst. Der Kaufpreisfaktor teilt die Anschaffungskosten einschließlich Nebenkosten durch die auf ein Jahr hochgerechnete Kaltmiete. Für den Cashflow zählen ausschließlich die tatsächlichen Buchungen.
 
 Eine Darlehensrate enthält Zinsen und Tilgung. Abziehbar sind nur die Zinsen. Buche die Raten mit der Kategorie **Darlehensrate (Zins und Tilgung)**, etwa aus deinen [Kontoauszügen](kontoauszuege-importieren.md), und trag auf der Seite **Steuer** die Zinsen des Jahres aus der Zinsbescheinigung deiner Bank ein. Bucht deine Bank Zinsen und Tilgung getrennt ab, nimm die Kategorien **Darlehenszinsen** und **Tilgung**.
