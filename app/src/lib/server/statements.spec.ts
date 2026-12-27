@@ -1379,7 +1379,12 @@ describe('createCorrection', () => {
 		expect((await approveStatement(db, contextA, correction.id, approval)).ok).toBe(true);
 		expect(await reminderState(db, 'a', leaseId, asOf)).toMatchObject({ items, interest });
 		const [balance] = await listBalances(db, 'a', { leaseIds: [leaseId], asOf });
-		expect(balance.lastDue).toEqual({ date: items[0].dueDate, amount: 80000, rent: true });
+		expect(balance.lastDue).toEqual({
+			date: items[0].dueDate,
+			amount: 80000,
+			rent: true,
+			open: 80000
+		});
 	});
 
 	it('keeps an unchanged credit settled when a meter reading in another unit is corrected', async () => {
