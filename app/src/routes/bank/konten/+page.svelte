@@ -90,7 +90,7 @@
 		<EmptyState
 			title="Noch keine Bankverbindung"
 			text={data.sync
-				? 'Lege zuerst dein Mietkonto mit der IBAN an. Danach kannst du den automatischen Bankabruf einrichten oder Kontoauszüge importieren.'
+				? 'Lege zuerst dein Mietkonto mit der IBAN an. Danach kannst du Kontoauszüge importieren oder prüfen, ob deine Bank den automatischen Abruf unterstützt.'
 				: 'Lege das Konto an, auf dem die Mieten eingehen. Danach kannst du Kontoauszüge importieren.'}
 		/>
 	{:else}
@@ -190,7 +190,8 @@
 		>
 			{#if data.sync}
 				<p class="muted form-wide">
-					Nach dem Anlegen kannst du für diese IBAN den automatischen Bankabruf einrichten.
+					Nach dem Anlegen kannst du prüfen, ob der automatische Bankabruf für dein Konto verfügbar
+					ist.
 				</p>
 			{/if}
 			<Field label="Bezeichnung" error={errors?.name}>
