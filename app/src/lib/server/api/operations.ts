@@ -252,6 +252,7 @@ function assignmentResult(
 		| 'missing'
 		| 'not-open'
 		| 'unknown-lease'
+		| 'unknown-period'
 		| 'amount-mismatch'
 		| 'unknown-contra-account'
 		| 'unknown-property',
@@ -259,6 +260,8 @@ function assignmentResult(
 ) {
 	if (outcome === 'missing') notFound('Bank transaction');
 	if (outcome === 'unknown-lease') notFound('Lease');
+	if (outcome === 'unknown-period')
+		invalid('The designated rent month is outside the lease. Check the payment period under Bank.');
 	if (outcome === 'unknown-property') notFound('Property');
 	if (outcome === 'unknown-contra-account') {
 		notFound('Contra account (Gegenkonto) of a fitting kind');
@@ -746,10 +749,11 @@ export const operations: Operation[] = [
 				from: input.from as string | undefined,
 				to: input.to as string | undefined
 			});
-			// The links point into the app; outside of it they mean nothing.
+			// Links and the period key used to match reminders are internal to the app.
 			return deadlines.map((deadline) => ({
 				...deadline,
 				href: undefined,
+				statementPeriod: undefined,
 				legalBasis: deadlineLegalBasis[deadline.kind]
 			}));
 		}

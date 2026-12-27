@@ -205,5 +205,20 @@ export async function review(db: Database, accountId: string, fields: Fields, ex
 					.filter((p) => p.likely || p.amount === amount)
 					.slice(0, 20)
 			: [];
-	return { duplicate, similarId: similar?.id, warnings, payments };
+	// A correction can change the risk even when the warning text stays the same.
+	const confirmation = warnings.length
+		? JSON.stringify([
+				except,
+				fields.supplier,
+				fields.number,
+				fields.invoiceDate,
+				fields.periodStart,
+				fields.periodEnd,
+				fields.total,
+				fields.propertyId,
+				fields.categoryId,
+				warnings
+			])
+		: '';
+	return { duplicate, similarId: similar?.id, warnings, confirmation, payments };
 }

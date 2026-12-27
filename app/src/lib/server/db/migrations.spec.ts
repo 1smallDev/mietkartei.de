@@ -576,10 +576,10 @@ describe('0080_rule_direction', () => {
 	});
 });
 
-it('0099 preserves existing recipients and copies a profile IBAN only within its account', () => {
+it('0100 preserves existing recipients and copies a profile IBAN only within its account', () => {
 	const db = new Sqlite(':memory:');
 	try {
-		for (const file of files.filter((name) => name < '0099')) apply(db, file);
+		for (const file of files.filter((name) => name < '0100')) apply(db, file);
 		db.exec(`
 			INSERT INTO accounts (id, name, landlord_name, iban, bank_name)
 			VALUES ('a', 'Konto A', 'Erika', 'de89 3704 0044 0532 0130 00', 'Hausbank'),
@@ -589,7 +589,7 @@ it('0099 preserves existing recipients and copies a profile IBAN only within its
 			INSERT INTO bank_accounts (id, account_id, name, holder, iban)
 			VALUES ('kept', 'a', 'Bestehend', 'Andere', 'DE89370400440532013000');
 		`);
-		apply(db, '0099_rent_accounts.sql');
+		apply(db, '0100_rent_accounts.sql');
 		expect(
 			db
 				.prepare(

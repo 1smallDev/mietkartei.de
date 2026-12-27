@@ -115,7 +115,7 @@ export async function calendarEntries(
 			deadline.kind,
 			deadline.leaseId,
 			deadline.propertyId,
-			deadline.href,
+			deadline.statementPeriod ?? deadline.href,
 			deadline.title
 		];
 		const base = `deadline-${(await hashToken(key.join('|'))).slice(0, 24)}`;
