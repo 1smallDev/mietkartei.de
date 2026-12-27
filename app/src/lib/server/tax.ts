@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { csvText, formatCsv } from '../csv';
 import { formatDate, monthOf, overlap, today } from '../dates';
+import { percentOf, SHARE_NOTE, sharesInYear, splitTax, type OwnerTax } from '../domain/ownership';
+import { ownershipHistoryForProperties } from './ownership';
 import {
 	FORM_YEAR,
 	taxOverview,
@@ -18,6 +20,7 @@ import type { Database } from './db';
 import { chunk, runBatch, selectInChunks } from './db/batch';
 import {
 	associationStatements,
+	coOwners,
 	expenses,
 	leaseTenants,
 	payments,
@@ -46,6 +49,8 @@ export type TaxLeaseRow = TaxLeaseIncome & { label: string };
 
 export type TaxPage = Omit<TaxOverview, 'leases'> & {
 	leases: TaxLeaseRow[];
+	/** Only requested by the account owner, absent from regular API responses. */
+	owners?: OwnerTax[];
 	loanInterest: number | null;
 	selfUse: {
 		id: string;
@@ -90,9 +95,10 @@ export async function loadTaxOverview(
 	db: Database,
 	accountId: string,
 	property: TaxPropertyRow,
-	year: number
+	year: number,
+	includeOwnership = false
 ): Promise<TaxPage> {
-	const [result] = await loadTaxOverviews(db, accountId, [property], year);
+	const [result] = await loadTaxOverviews(db, accountId, [property], year, includeOwnership);
 	return result.page;
 }
 
@@ -102,16 +108,23 @@ export async function loadTaxOverviews(
 	db: Database,
 	accountId: string,
 	objects: readonly TaxPropertyRow[],
-	year: number
+	year: number,
+	includeOwnership = false
 ) {
 	const reports: { property: TaxPropertyRow; page: TaxPage }[] = [];
 	for (const group of chunk(objects, 40)) {
-		reports.push(...(await taxGroup(db, accountId, group, year)));
+		reports.push(...(await taxGroup(db, accountId, group, year, includeOwnership)));
 	}
 	return reports;
 }
 
-async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow[], year: number) {
+async function taxGroup(
+	db: Database,
+	accountId: string,
+	objects: TaxPropertyRow[],
+	year: number,
+	includeOwnership = false
+) {
 	const propertyIds = objects.map((property) => property.id);
 	const unitRows = await db
 		.select({
@@ -144,7 +157,8 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		portfolioRows,
 		statementRows,
 		yearRows,
-		periods
+		periods,
+		history
 	] = await Promise.all([
 		selectInChunks(leaseIds, (ids) =>
 			db
@@ -236,7 +250,8 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 				.from(taxSelfUse)
 				.where(and(eq(taxSelfUse.accountId, accountId), inArray(taxSelfUse.unitId, ids)))
 				.orderBy(taxSelfUse.startDate)
-		)
+		),
+		includeOwnership ? ownershipHistoryForProperties(db, accountId, propertyIds) : []
 	]);
 
 	const occupancies = [...leaseRows, ...extra];
@@ -317,6 +332,9 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 			}))
 			.sort((a, b) => a.label.localeCompare(b.label, 'de'));
 
+		const ownHistory = includeOwnership
+			? history.filter((row) => row.propertyId === property.id)
+			: [];
 		const years = yearsOf(
 			[
 				...ownPayments.map((row) => row.date),
@@ -324,6 +342,7 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 				...ownStatements.map((row) => row.periodStart),
 				...ownYearRows.map((row) => String(row.year)),
 				...selfUse.map((row) => row.startDate),
+				...ownHistory.map((row) => String(row.fromYear)),
 				String(year),
 				...portfolioRows.map((row) => row.date),
 				...(property.acquisitionDate ? [property.acquisitionDate] : [])
@@ -340,7 +359,14 @@ async function taxGroup(db: Database, accountId: string, objects: TaxPropertyRow
 		);
 		return {
 			property,
-			page: { ...overview, leases: leaseRowsLabelled, loanInterest, selfUse, years }
+			page: {
+				...overview,
+				leases: leaseRowsLabelled,
+				loanInterest,
+				selfUse,
+				years,
+				...(includeOwnership ? { owners: splitTax(sharesInYear(ownHistory, year), overview) } : {})
+			}
 		};
 	});
 }
@@ -520,6 +546,43 @@ export function taxCsv(property: TaxPropertyRow, page: TaxPage): string {
 	for (const finding of page.findings) {
 		rows.push(['Hinweis', '', csvText(finding.message), '', '']);
 	}
+	if (page.owners?.length) {
+		rows.push([], [SHARE_NOTE], ['Bereich', 'Zeile', 'Bezeichnung', 'Position', 'Betrag in EUR']);
+		for (const owner of page.owners) {
+			const position = csvText(`Eigentümer: ${owner.name} (${percentOf(owner.basisPoints)} %)`);
+			for (const line of owner.income)
+				rows.push([
+					'Einnahmen',
+					String(line.line),
+					csvText(line.label),
+					position,
+					formatCentsPlain(line.amount)
+				]);
+			rows.push([
+				'Einnahmen',
+				'32',
+				'Summe der Einnahmen',
+				position,
+				formatCentsPlain(owner.incomeTotal)
+			]);
+			for (const line of owner.costs)
+				rows.push([
+					'Werbungskosten',
+					String(line.line),
+					csvText(line.label),
+					position,
+					formatCentsPlain(line.amount)
+				]);
+			rows.push([
+				'Werbungskosten',
+				'83',
+				'Summe der Werbungskosten',
+				position,
+				formatCentsPlain(owner.costsTotal)
+			]);
+			rows.push(['Ergebnis', '85', 'Überschuss', position, formatCentsPlain(owner.result)]);
+		}
+	}
 	const head = [
 		[
 			`Steuerübersicht ${page.year}`,
@@ -544,7 +607,9 @@ export function csvResponse(text: string, filename: string): Response {
 	});
 }
 
-function lineTable(title: string, list: TaxLine[], totalLabel: string, total: number): PdfTable {
+type ReportLine = Pick<TaxLine, 'line' | 'label' | 'amount'> & Partial<Pick<TaxLine, 'entries'>>;
+
+function lineTable(title: string, list: ReportLine[], totalLabel: string, total: number): PdfTable {
 	return {
 		title,
 		columns: [
@@ -556,7 +621,7 @@ function lineTable(title: string, list: TaxLine[], totalLabel: string, total: nu
 			String(line.line),
 			[
 				line.label,
-				...(line.entries.length > 1 || line.entries[0]?.label !== line.label
+				...(line.entries && (line.entries.length > 1 || line.entries[0]?.label !== line.label)
 					? line.entries.map((entry) => `${entry.label}: ${formatCents(entry.amount)}`)
 					: [])
 			].join('\n'),
@@ -595,6 +660,30 @@ export function taxReportFor(property: TaxPropertyRow, page: TaxPage, landlord: 
 			paragraph: `Überschuss (Zeile 85): ${formatCents(page.result)}${page.result < 0 ? ' (Verlust)' : ''}`
 		}
 	];
+	if (page.owners?.length) {
+		blocks.push(
+			{
+				table: {
+					title: 'Aufteilung nach Eigentumsanteilen',
+					columns: [
+						{ label: 'Eigentümer', width: 0.29 },
+						{ label: 'Anteil', align: 'right', width: 0.13 },
+						{ label: 'Einnahmen', align: 'right', width: 0.19 },
+						{ label: 'Werbungskosten', align: 'right', width: 0.2 },
+						{ label: 'Ergebnis', align: 'right', width: 0.19 }
+					],
+					rows: page.owners.map((owner) => [
+						owner.name,
+						percentOf(owner.basisPoints) + ' %',
+						formatCents(owner.incomeTotal),
+						formatCents(owner.costsTotal),
+						formatCents(owner.result)
+					])
+				}
+			},
+			{ paragraph: SHARE_NOTE }
+		);
+	}
 	if (page.depreciation) {
 		const d = page.depreciation;
 		blocks.push({
@@ -708,5 +797,63 @@ export function taxReportFor(property: TaxPropertyRow, page: TaxPage, landlord: 
 			`Zeilen nach der Anlage V ${FORM_YEAR} · erstellt am ${formatDate(today())}`
 		],
 		blocks
+	};
+}
+
+/** One owner's figures for their adviser, without tenants or other owners' data. */
+export async function ownerTaxReport(
+	db: Database,
+	accountId: string,
+	property: TaxPropertyRow,
+	page: TaxPage,
+	owner: OwnerTax
+): Promise<Report> {
+	const [profile] = await db
+		.select({
+			taxNumber: coOwners.taxNumber,
+			advisor: coOwners.datevAdvisorNumber,
+			client: coOwners.datevClientNumber
+		})
+		.from(coOwners)
+		.where(and(eq(coOwners.accountId, accountId), eq(coOwners.id, owner.coOwnerId)));
+	return {
+		title: `Steuerübersicht ${page.year} · Anteil von ${owner.name}`,
+		subtitle: [
+			`${property.name}, ${property.street}, ${property.postalCode} ${property.city}`,
+			`Eigentumsanteil ${percentOf(owner.basisPoints)} % seit ${owner.fromYear} · Zeilen nach der Anlage V ${FORM_YEAR}`,
+			...(profile?.taxNumber ? [`Steuernummer: ${profile.taxNumber}`] : []),
+			...(profile?.advisor && profile?.client
+				? [`DATEV-Beraternummer ${profile.advisor} · Mandantennummer ${profile.client}`]
+				: [])
+		],
+		blocks: [
+			{
+				table: lineTable(
+					'Einnahmen',
+					owner.income,
+					'Anteilige Einnahmen (Zeile 32)',
+					owner.incomeTotal
+				)
+			},
+			{
+				table: lineTable(
+					'Werbungskosten',
+					owner.costs,
+					'Anteilige Werbungskosten (Zeile 83)',
+					owner.costsTotal
+				)
+			},
+			{ paragraph: `Anteiliges Ergebnis (Zeile 85): ${formatCents(owner.result)}` },
+			...(page.findings.length
+				? [
+						{
+							paragraph:
+								'In der Steuerübersicht zum Objekt gibt es Hinweise. Bitte prüfe sie vor der Abgabe.'
+						}
+					]
+				: []),
+			{ paragraph: SHARE_NOTE },
+			{ paragraph: DISCLAIMER }
+		]
 	};
 }

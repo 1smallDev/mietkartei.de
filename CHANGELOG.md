@@ -14,6 +14,7 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 - Unter **Bank → DATEV** und in der **Steuerübersicht** können Kontoinhaber ein **Steuerberaterpaket** für alle Objekte prüfen und als ZIP herunterladen. Es bündelt die Anlagen V, das Belegjournal, Originaldateien und den DATEV-Buchungsstapel mit Beleglinks. Offene Punkte führen zur jeweiligen Buchung oder zum Beleg. Bei Korrekturen enthält das Paket ein Stornoprotokoll.
 - Unter **Objekte → Steuer** kannst du Eigennutzung je Einheit eintragen. mietkartei berechnet den Vermietungsanteil gemeinsamer Kosten nach Fläche und Tagen. Für einzelne Ausgaben kannst du einen eigenen Anteil angeben. Größere Erhaltungsaufwendungen lassen sich nach § 82b EStDV über zwei bis fünf Jahre verteilen. Steuerübersicht, PDF, CSV und `get_tax_overview` zeigen Jahresbeträge und Restbeträge.
+- Unter **Objekte → Eigentum** kann der Kontoinhaber ein Objekt prozentual auf mehrere Eigentümer aufteilen. Die Anteile gelten ab einem Kalenderjahr bis zur nächsten Änderung. Die Auswertung zeigt die Zahlungen je Person, die Steuerübersicht verteilt jede Zeile der Anlage V und bietet ein eigenes PDF für jeden Miteigentümer. Die Profile lassen sich für weitere Objekte wiederverwenden.
 
 ## [0.18.0] - 2026-12-26
 
