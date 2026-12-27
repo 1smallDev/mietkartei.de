@@ -1509,6 +1509,8 @@ export async function setDelivered(
 			result: statementResults.result,
 			periodStart: operatingCostStatements.periodStart,
 			periodEnd: operatingCostStatements.periodEnd,
+			propertyId: operatingCostStatements.propertyId,
+			version: operatingCostStatements.version,
 			correctsId: operatingCostStatements.correctsId,
 			lateApprovalJustified: operatingCostStatements.lateApprovalJustified
 		})
@@ -1537,21 +1539,7 @@ export async function setDelivered(
 	}
 
 	const label = periodLabel(row.periodStart, row.periodEnd);
-	const [own, corrected] = await Promise.all([
-		chargesOfStatement(db, accountId, statementId),
-		row.correctsId
-			? db
-					.select({ deliveredOn: statementResults.deliveredOn })
-					.from(statementResults)
-					.where(
-						and(
-							eq(statementResults.accountId, accountId),
-							eq(statementResults.statementId, row.correctsId),
-							eq(statementResults.leaseId, leaseId)
-						)
-					)
-			: Promise.resolve([])
-	]);
+	const own = await chargesOfStatement(db, accountId, statementId);
 	const charges = own.filter((charge) => charge.leaseId === leaseId);
 	const { originals, deliveryReversals: reversals } = splitCharges(charges);
 	const posting = originals[0];
@@ -1560,22 +1548,44 @@ export async function setDelivered(
 	}
 	const previousExcess = reversals.reduce((sum, adjustment) => sum - adjustment.amount, 0);
 
-	// After the deadline the tenant owes no more than what reached him in time: a correction what
-	// its corrected version still claims, once that version reached him in time, otherwise
-	// nothing. Only the excess of the posting over that is reversed.
+	// The most recent timely version still sets the upper limit even when
+	// there have been further late corrections. Use the signed posting so a
+	// credit cannot be reduced, and keep any lower cap applied on approval.
 	let excess = 0;
 	if (
 		lease.leaseKind === 'residential' &&
 		date > lease.deadline &&
 		!row.lateApprovalJustified &&
-		posting !== undefined
+		posting
 	) {
-		const correctedInTime = corrected.some(
-			(entry) => entry.deliveredOn !== null && entry.deliveredOn <= lease.deadline
-		);
-		const claimedInTime = correctedInTime
-			? (netClaims(await chargesOfStatement(db, accountId, row.correctsId!)).get(leaseId) ?? 0)
-			: 0;
+		let claimedInTime = 0;
+		if (row.correctsId) {
+			const [prior] = await db
+				.select({ id: statementResults.statementId })
+				.from(statementResults)
+				.innerJoin(
+					operatingCostStatements,
+					eq(statementResults.statementId, operatingCostStatements.id)
+				)
+				.where(
+					and(
+						eq(statementResults.accountId, accountId),
+						eq(statementResults.leaseId, leaseId),
+						lte(statementResults.deliveredOn, lease.deadline),
+						eq(operatingCostStatements.accountId, accountId),
+						eq(operatingCostStatements.propertyId, row.propertyId),
+						eq(operatingCostStatements.periodStart, row.periodStart),
+						eq(operatingCostStatements.periodEnd, row.periodEnd),
+						eq(operatingCostStatements.status, 'approved'),
+						lt(operatingCostStatements.version, row.version)
+					)
+				)
+				.orderBy(desc(operatingCostStatements.version))
+				.limit(1);
+			if (prior)
+				claimedInTime =
+					netClaims(await chargesOfStatement(db, accountId, prior.id)).get(leaseId) ?? 0;
+		}
 		excess = Math.max(0, posting.amount - claimedInTime);
 	}
 	const reversed = excess - previousExcess;

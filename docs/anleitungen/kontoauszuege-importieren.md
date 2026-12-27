@@ -53,7 +53,7 @@ Passt der Vorschlag, klickst du **Zuordnen**. Ordnest du einen Umsatz als Miete 
 
 Eine Miete für Januar kann bereits im Dezember eingehen. Bei einer eindeutigen Angabe wie „Miete Januar 2027“ oder „Miete 01/2027“ erkennt mietkartei den Monat im Buchungsmonat, Vormonat oder Folgemonat. Prüfe **Mietmonat laut Verwendungszweck** vor dem Zuordnen. Den Monat kannst du ändern oder leer lassen. Ohne bestimmten Monat werden zuerst die ältesten fälligen Forderungen ausgeglichen.
 
-Die Januarmiete deckt bis zur Höhe des Monatssolls den Januar. Eine offene Dezembermiete bleibt damit in der Mahnung und bei der Abrechnung der Vorauszahlungen dem Dezember zugeordnet. Auch eine bestätigte Bankregel berücksichtigt den erkannten Mietmonat. Bei einer Fehlzuordnung öffnest du den Umsatz, hebst die Zuordnung auf und ordnest ihn mit dem richtigen Monat erneut zu.
+Die Januarmiete deckt bis zur Höhe des Monatssolls den Januar. Eine offene Dezembermiete bleibt damit in der Mahnung und bei der Abrechnung der Vorauszahlungen dem Dezember zugeordnet. Auch eine bestätigte Bankregel berücksichtigt den erkannten Mietmonat. Liegt der Monat außerhalb des Mietvertrags, bleibt der Umsatz zur Prüfung offen. Bei einer Fehlzuordnung öffnest du den Umsatz, hebst die Zuordnung auf und ordnest ihn mit dem richtigen Monat erneut zu.
 
 ### Vor einer Zahlungserinnerung oder Mahnung
 

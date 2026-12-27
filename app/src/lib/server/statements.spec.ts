@@ -1344,6 +1344,17 @@ describe('approving a correction after the deadline', () => {
 		if (!second.ok) throw new Error(second.message);
 		await approveStatement(db, contextA, second.id, { lateApprovalJustified: false, note: null });
 		expect(await postings(db, leaseIds.ogA, [second.id])).toEqual([-10599, 10599]);
+		expect(await setDelivered(db, contextA, second.id, leaseIds.ogA, '2027-01-10', true)).toEqual({
+			ok: true,
+			reversed: 0
+		});
+		expect(await turnoverClaim(leaseIds.ogA)).toBe(10599);
+		// EG's corrected delivery in December sets a newer timely limit.
+		expect(await setDelivered(db, contextA, second.id, leaseIds.eg, '2027-01-10', true)).toEqual({
+			ok: true,
+			reversed: 0
+		});
+		expect((await getLeaseResult(db, 'a', second.id, leaseIds.eg))?.posted).toBe(3776);
 		const total = (await chargesOf(db, leaseIds.ogA)).reduce((sum, row) => sum + row.amount, 0);
 		expect(total).toBe(10599);
 	});
