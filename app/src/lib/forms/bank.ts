@@ -121,12 +121,14 @@ export type AssignmentTarget = (typeof assignmentTargets)[number];
 
 export type AssignmentInput = {
 	target: AssignmentTarget;
+	rentPeriod?: string | null;
 	/** The lease(s) and signed amounts; they sum to the transaction's amount. */
 	parts: { leaseId: string; amount: number }[];
 };
 
 /** Form fields of the inline assignment; the error keys the page shows. */
 export type AssignmentFields = {
+	rentPeriod: string;
 	leaseId: string;
 	target: string;
 	splitLeaseId: string;
@@ -144,6 +146,10 @@ export function parseAssignment(form: FormData, transactionAmount: number): Assi
 	const parser = new FormParser<AssignmentFields>(form);
 	const leaseId = parser.id('leaseId');
 	const target = parser.oneOf('target', assignmentTargets);
+	const rentPeriod =
+		target === 'rent' && transactionAmount > 0 && form.has('rentPeriod')
+			? parser.month('rentPeriod', { required: false })
+			: undefined;
 	const splitLeaseId = parser.id('splitLeaseId', { required: false });
 	const sign = transactionAmount < 0 ? -1 : 1;
 	const total = Math.abs(transactionAmount);
@@ -179,6 +185,7 @@ export function parseAssignment(form: FormData, transactionAmount: number): Assi
 
 	return parser.result(() => ({
 		target: target!,
+		...(rentPeriod !== undefined ? { rentPeriod } : {}),
 		parts: parts.map((part) => ({ leaseId: part.leaseId, amount: sign * part.amount }))
 	}));
 }

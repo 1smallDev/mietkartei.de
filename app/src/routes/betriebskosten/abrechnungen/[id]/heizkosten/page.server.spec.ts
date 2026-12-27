@@ -1,22 +1,34 @@
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { HeatingSystem } from '#lib/domain/heating.ts';
 import {
 	costItems,
 	meters,
 	meterReadings,
-	operatingCostStatements
+	operatingCostStatements,
+	statementResults
 } from '#lib/server/db/schema.ts';
+import { storeDocument } from '#lib/server/documents.ts';
+import { getLease } from '#lib/server/leases.ts';
 import { ensureDefaults, listCategories } from '#lib/server/operating-costs.ts';
+import {
+	listPortalStatements,
+	openStatementReceipt,
+	portalStatementDetails,
+	setReceiptShared
+} from '#lib/server/portal-statements.ts';
 import {
 	approveStatement,
 	createStatement,
 	createCorrection,
 	getStatement,
-	heatingDraft
+	heatingDraft,
+	saveHeating,
+	setDelivered
 } from '#lib/server/statements.ts';
 import {
 	contextA,
+	memoryStorage,
 	ownerA,
 	outcome,
 	routeEvent,
@@ -27,10 +39,16 @@ import {
 } from '#lib/server/testing.ts';
 import { actions, load } from './+page.server';
 
-async function setup() {
+const storage = memoryStorage();
+vi.mock('#lib/server/storage/index.ts', async (original) => ({
+	...(await original<typeof import('#lib/server/storage/index.ts')>()),
+	getStorage: async () => storage
+}));
+
+async function setup(operatingCostModel: 'flat' | 'prepayment' = 'prepayment') {
 	const db = await testDatabase();
 	const { propertyId, unitId } = await seedUnit(db, 'a');
-	await seedLease(db, 'a', unitId, { startDate: '2025-01-01' });
+	const leaseId = await seedLease(db, 'a', unitId, { startDate: '2025-01-01', operatingCostModel });
 	await ensureDefaults(db, 'a');
 	const category = (await listCategories(db, 'a')).find((c) => c.betrkvItem === 4)!;
 	const itemId = await seedCostItem(db, 'a', propertyId, {
@@ -93,7 +111,7 @@ async function setup() {
 			{ lateApprovalJustified: false, note: null, expectedHeating },
 			{ today: '2026-03-01' }
 		);
-	return { db, id, propertyId, unitId, itemId, system, systems, act, create, approve };
+	return { db, id, propertyId, unitId, leaseId, itemId, system, systems, act, create, approve };
 }
 
 describe('heating in a draft', () => {
@@ -170,6 +188,103 @@ describe('heating in a draft', () => {
 		expect((await heatingDraft(db, 'a', corrected.id))?.previous).toBe(systems);
 		expect((await getStatement(db, 'a', corrected.id))?.result.property.costsTotal).toBe(80000);
 	});
+	it('uses the last approved closing lots once, and never across a gap', async () => {
+		const { db, propertyId, act, create, approve } = await setup();
+		await act();
+		expect(await approve()).toMatchObject({ ok: true });
+		const category = (await listCategories(db, 'a')).find((c) => c.betrkvItem === 4)!;
+		const delivery = await seedCostItem(db, 'a', propertyId, {
+			description: 'Heizöl',
+			categoryId: category.id,
+			allocationKeyId: category.allocationKeyId!,
+			periodStart: '2026-04-01',
+			periodEnd: '2026-04-01',
+			amount: 100000,
+			fuel: 'oil'
+		});
+		const nextId = await create(2026);
+		const missingStock = expect.objectContaining({
+			code: 'heating_setup',
+			blocking: false,
+			message: expect.stringContaining('Ölkessel')
+		});
+		expect((await getStatement(db, 'a', nextId))!.result.property.warnings).toContainEqual(
+			missingStock
+		);
+		const next = (await heatingDraft(db, 'a', nextId))!;
+		const [system] = next.carriedSystems;
+		expect(system.opening).toEqual(next.stocks[0].closing);
+		expect(system.opening[0]).not.toBe(next.stocks[0].closing[0]);
+		system.bills = [{ itemId: delivery, role: 'fuel', date: '2026-04-01', quantity: '1000' }];
+		system.closing = '200';
+		expect(await saveHeating(db, contextA, nextId, JSON.stringify([system]), null)).toMatchObject({
+			ok: true
+		});
+		// 200 l left from 2025 at €1.20 plus 800 l of this year's delivery at €1.
+		const { property } = (await getStatement(db, 'a', nextId))!.result;
+		expect(property.costsTotal).toBe(104000);
+		expect(property.warnings).not.toContainEqual(missingStock);
+		expect((await heatingDraft(db, 'a', nextId))!.systems[0].opening).toHaveLength(1);
+		const gap = (await heatingDraft(db, 'a', await create(2027)))!;
+		expect(gap.carriedSystems[0].opening).toEqual([]);
+	});
+
+	it.each(['flat', 'prepayment'] as const)(
+		'shares the original power receipt once for %s operating costs',
+		async (model) => {
+			const { db, propertyId, id, leaseId, system, act, approve } = await setup(model);
+			const lighting = (await listCategories(db, 'a')).find((c) => c.betrkvItem === 11)!;
+			const costItemId = await seedCostItem(db, 'a', propertyId, {
+				description: 'Strom',
+				categoryId: lighting.id,
+				allocationKeyId: lighting.allocationKeyId!,
+				amount: 30000
+			});
+			const file = await storeDocument(db, contextA, {
+				name: 'Strom.pdf',
+				mimeType: 'application/pdf',
+				bytes: new TextEncoder().encode('%PDF-1.7'),
+				links: { propertyId, costItemId }
+			});
+			if (!file.ok) throw new Error(file.reason);
+			system.bills.push({
+				itemId: costItemId,
+				role: 'power',
+				date: '',
+				quantity: '',
+				electricityKwh: '1000',
+				powerKwh: '200'
+			});
+			expect(await act(JSON.stringify([system]))).toHaveProperty('redirect');
+			expect(await approve()).toMatchObject({ ok: true });
+			expect(await setDelivered(db, contextA, id, leaseId, '2026-03-01')).toMatchObject({
+				ok: true
+			});
+			const [result] = await db.select().from(statementResults);
+			const access = { accountId: 'a', lease: (await getLease(db, 'a', leaseId))! };
+			const [version] = await listPortalStatements(db, 'a', leaseId);
+			expect(version.receipts).toMatchObject([
+				{ id: file.id, line: expect.stringContaining('Betriebsstrom'), shared: false }
+			]);
+			const open = () => openStatementReceipt(db, access, result.id, file.id);
+			const share = (value: boolean) =>
+				setReceiptShared(db, contextA, leaseId, result.id, file.id, value);
+			expect(await open()).toBeUndefined();
+			expect(await share(true)).toBe(true);
+			expect((await open())?.document.id).toBe(file.id);
+			const details = (await portalStatementDetails(db, access, result.id))!;
+			const withFile = details.lines.filter((line) =>
+				line.receipts.some((receipt) => receipt.id === file.id)
+			);
+			expect(withFile).toHaveLength(model === 'flat' ? 1 : 2);
+			expect(withFile).toContainEqual(
+				expect.objectContaining({ itemId: `power-${costItemId}`, amount: 6000 })
+			);
+			expect(await share(false)).toBe(true);
+			expect(await open()).toBeUndefined();
+		}
+	);
+
 	it('lets the landlord replace invalid restored data and blocks approval until then', async () => {
 		const { db, id, act, systems, approve } = await setup();
 		await db
@@ -241,7 +356,7 @@ describe('heating in a draft', () => {
 				heatKey: configured.heatKey,
 				waterKey,
 				heatingValue: '10',
-				opening: [],
+				opening: [{ quantity: '200', cost: '240,00', co2Kg: '520', co2Cost: '20,00' }],
 				closing: '',
 				bills: []
 			}

@@ -23,4 +23,16 @@ test('plans a loan from the property and follows its balance into returns', asyn
 	await expect(page.getByRole('table', { name: 'Darlehen' })).toContainText('Regionalbank');
 	await page.getByRole('link', { name: 'Cashflow', exact: true }).click();
 	await expect(page.getByText(/Restschuld am/)).toContainText('Getilgt');
+
+	await page.goBack();
+	await page.locator(`a[href="/objekte/${id}/bearbeiten"]`).click();
+	await expect(page.getByRole('list', { name: 'Was mitgelöscht wird' })).toContainText(
+		'1 Darlehen'
+	);
+	const warning = page.waitForEvent('dialog').then(async (confirmation) => {
+		await confirmation.dismiss();
+		return confirmation.message();
+	});
+	await page.getByRole('button', { name: 'Objekt löschen' }).click();
+	expect(await warning).toMatch(/1\sDarlehen/);
 });

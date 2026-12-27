@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { calendarEntries } from './calendar';
 import { billingPeriods, listDeadlines, occurrence, type Deadline } from './deadlines';
 import { saveReminder } from './deadline-reminders';
 import type { Database } from './db';
@@ -66,6 +67,48 @@ async function dates(kind: Deadline['kind'], today: string) {
 }
 
 describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
+	it('keeps a reminder and its calendar entry when a draft changes the link for the same period', async () => {
+		const { propertyId } = await lease('a', { startDate: '2025-01-01' });
+		const [before] = await list('statement');
+		const feed = async () =>
+			(await calendarEntries(db, 'a', 'https://example.org', TODAY)).find(
+				(entry) => entry.kind === 'statement'
+			);
+		const uid = (await feed())!.uid;
+		const read = async () =>
+			(await listDeadlines(db, 'a', { today: TODAY, reminders: 'all' })).find(
+				(row) => row.kind === 'statement'
+			);
+		const saved = { remindOn: '2027-01-03', note: 'Nachfragen' };
+		await save(before, TODAY, { ...saved, hidden: 'on' });
+		await db.insert(operatingCostStatements).values({
+			id: 'draft',
+			accountId: 'a',
+			propertyId,
+			periodStart: '2025-01-01',
+			periodEnd: '2025-12-31'
+		});
+		expect(await read()).toMatchObject({
+			date: saved.remindOn,
+			originalDate: '2026-12-31',
+			note: saved.note,
+			hidden: true,
+			href: '/betriebskosten/abrechnungen/draft'
+		});
+		expect(await feed()).toBeUndefined();
+		await save(before, TODAY, saved);
+		expect(await feed()).toMatchObject({
+			uid,
+			date: saved.remindOn,
+			url: 'https://example.org/betriebskosten/abrechnungen/draft'
+		});
+		expect((await list('statement'))[0].date).toBe('2026-12-31');
+
+		// A different period with the same due date must not inherit the reminder.
+		await db.update(operatingCostStatements).set({ periodEnd: '2025-12-30' });
+		expect(await read()).toMatchObject({ date: '2026-12-31' });
+	});
+
 	it('lists one per property and ended year with a residential lease, until a statement is approved', async () => {
 		const { propertyId } = await lease('a', { startDate: '2024-01-01' }, { propertyName: 'Haus' });
 
@@ -76,7 +119,7 @@ describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
 			['2026-12-31', 'Betriebskostenabrechnung 2025', false]
 		]);
 		expect((await list('statement'))[0]).toMatchObject({
-			href: '/betriebskosten',
+			href: `/betriebskosten?objekt=${propertyId}&von=2024-01-01&bis=2024-12-31&neu`,
 			propertyId,
 			detail: 'Haus: die Abrechnung muss den Mietern bis zum 31.12.2025 zugehen.'
 		});
@@ -89,9 +132,16 @@ describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
 				periodEnd: '2024-12-31',
 				status: 'approved'
 			},
-			// A draft does not count.
-			{ accountId: 'a', propertyId, periodStart: '2025-01-01', periodEnd: '2025-12-31' }
+			// A draft keeps its deadline but links directly to the existing draft.
+			{
+				id: 'draft',
+				accountId: 'a',
+				propertyId,
+				periodStart: '2025-01-01',
+				periodEnd: '2025-12-31'
+			}
 		]);
+		expect((await list('statement'))[0].href).toBe('/betriebskosten/abrechnungen/draft');
 		expect((await list('statement')).map(brief)).toEqual([
 			['2026-12-31', 'Betriebskostenabrechnung 2025', false]
 		]);

@@ -12,7 +12,9 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 
 ### Neu
 
+- **Bank → Konten** erklärt den automatischen Bankabruf vor dem ersten Konto und verlinkt nach dem Anlegen direkt zur Einrichtung, wenn der Abruf verfügbar ist. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Hinweis zum Einstieg ([#547](https://github.com/OliverHennhoefer/mietkartei.de/issues/547)).
 - Unter **Bank → DATEV** und in der **Steuerübersicht** können Kontoinhaber ein **Steuerberaterpaket** für alle Objekte prüfen und als ZIP herunterladen. Es bündelt die Anlagen V, das Belegjournal, Originaldateien und den DATEV-Buchungsstapel mit Beleglinks. Offene Punkte führen zur jeweiligen Buchung oder zum Beleg. Bei Korrekturen enthält das Paket ein Stornoprotokoll.
+- Beim **Anlegen einer Aufgabe** findest du die Vorlagen für wiederkehrende Pflichten in einer aufklappbaren Liste unter **Vorlage verwenden**. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Gestaltungsvorschlag ([#551](https://github.com/OliverHennhoefer/mietkartei.de/issues/551)).
 - Unter **Objekte → Steuer** kannst du Eigennutzung je Einheit eintragen. mietkartei berechnet den Vermietungsanteil gemeinsamer Kosten nach Fläche und Tagen. Für einzelne Ausgaben kannst du einen eigenen Anteil angeben. Größere Erhaltungsaufwendungen lassen sich nach § 82b EStDV über zwei bis fünf Jahre verteilen. Steuerübersicht, PDF, CSV und `get_tax_overview` zeigen Jahresbeträge und Restbeträge.
 - Unter **Objekte → Eigentum** kann der Kontoinhaber ein Objekt prozentual auf mehrere Eigentümer aufteilen. Die Anteile gelten ab einem Kalenderjahr bis zur nächsten Änderung. Die Auswertung zeigt die Zahlungen je Person, die Steuerübersicht verteilt jede Zeile der Anlage V und bietet ein eigenes PDF für jeden Miteigentümer. Die Profile lassen sich für weitere Objekte wiederverwenden.
 - Unter **Einstellungen → Datenübernahme** kannst du eine Wohnung und ihren Mietvertrag aus einem Mietvertrag oder einer Vorjahresabrechnung vorbereiten. mietkartei liest PDFs und Bilder im Browser, zeigt dir die Fundstellen und übernimmt die geprüften Angaben nach deiner Bestätigung. Vorjahresbeträge bleiben als Notiz getrennt vom Mietkonto.
@@ -22,6 +24,10 @@ Die Abschnitte je Version heißen Neu, Geändert, Behoben, Sicherheit, Entfernt 
 - Unter **Termine & Fristen** kannst du den Zeitraum wählen, automatische Erinnerungen verschieben, mit einer Notiz versehen oder ausblenden. Der ursprüngliche Termin bleibt erhalten. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag und die Beispiele ([#550](https://github.com/OliverHennhoefer/mietkartei.de/issues/550)).
 - Unter **Objekte → Finanzierung** kannst du Darlehen erfassen, die Restschuld bis zum Ende der Zinsbindung schätzen und die Anschlussfinanzierung vormerken. Die Rendite zeigt zusätzlich den Cashflow im Zeitraum, den Kaufpreisfaktor mit Nebenkosten und die geplante Tilgung. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag zur Finanzierung ([#549](https://github.com/OliverHennhoefer/mietkartei.de/issues/549)).
 - Unter **Mietkonto für Überweisungen** wählst du beim Objekt oder Mietvertrag, auf welches Konto der Mieter zahlen soll. Die bisherige IBAN aus dem Vermieterprofil wird beim Update unter **Bank → Konten** übernommen. Danke an [@NutzerXY](https://github.com/NutzerXY) für den Vorschlag zur Zuordnung der Mietkonten ([#553](https://github.com/OliverHennhoefer/mietkartei.de/issues/553)).
+
+### Behoben
+
+- Unter **Bank → Konten** bleibt die Zeile bei aktivem Bankabruf kompakt. Ein Klick auf den Status zeigt Details und Aktionen. Fehler sind auch eingeklappt sichtbar. Danke an [@NutzerXY](https://github.com/NutzerXY) für die genaue Fehlerbeschreibung und den Lösungsvorschlag ([#546](https://github.com/OliverHennhoefer/mietkartei.de/issues/546)).
 
 ## [0.18.0] - 2026-12-26
 
