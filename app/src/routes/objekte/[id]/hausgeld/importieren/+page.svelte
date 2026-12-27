@@ -149,15 +149,13 @@
 			return data.review.existing.filter((item) => matchesHeating(item, period, cents));
 		})
 	);
-	const linked = $derived(
-		rows.flatMap((row, i) =>
-			matches[i].filter((item) => item.id === row.existingId).map((item) => item.id)
-		)
-	);
+	const matchedId = (row: Row, i: number) =>
+		matches[i].some((item) => item.id === row.existingId) ? row.existingId : '';
+	const linked = $derived(rows.flatMap((row, i) => (matchedId(row, i) ? [row.existingId] : [])));
 	const doubleMatch = $derived(new Set(linked).size !== linked.length);
 	const items = $derived(
 		rows.flatMap((row, i) =>
-			row.kind === 'allocableCosts' && row.createItem && !row.existingId
+			row.kind === 'allocableCosts' && row.createItem && !matchedId(row, i)
 				? [
 						{
 							...period,
@@ -171,8 +169,8 @@
 		)
 	);
 	const keyDeviations = $derived(
-		rows.filter((row) => {
-			if (row.kind !== 'allocableCosts' || !row.createItem || row.existingId) return false;
+		rows.filter((row, i) => {
+			if (row.kind !== 'allocableCosts' || !row.createItem || matchedId(row, i)) return false;
 			const total = parseAmount(row.associationTotal, data.amountInput);
 			const share = parseDecimal(row.associationKeyShare);
 			const sum = parseDecimal(row.associationKeyTotal);
