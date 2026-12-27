@@ -75,4 +75,5 @@ export async function saveReminder(
 			`${deadline.title} · Erinnerung ${hidden ? 'ausgeblendet' : clear ? 'zurückgesetzt' : 'geändert'}`
 		)
 	]);
+	return undefined;
 }

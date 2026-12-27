@@ -1957,7 +1957,7 @@ export const deadlineReminders = sqliteTable(
 		occurrence: text('occurrence').notNull(),
 		remindOn: text('remind_on'),
 		note: text('note'),
-		hidden: bool('hidden')
+		hidden: integer('hidden', { mode: 'boolean' }).notNull()
 	},
 	(table) => [
 		uniqueIndex('deadline_reminders_occurrence_unique').on(table.accountId, table.occurrence),
