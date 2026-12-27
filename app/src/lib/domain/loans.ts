@@ -16,18 +16,20 @@ export const monthlyInterest = (balance: number, annualRate: number) =>
 
 /** No assumptions about refinancing. Use the original payout day even after a short month. */
 export function balanceAt(loan: Loan, date: IsoDate): number | null {
-	if (date < loan.disbursementDate || date > loan.fixedUntilDate) return null;
-	const [year, month] = date.split('-').map(Number);
+	if (date < loan.disbursementDate) return null;
+	const asOf = date > loan.fixedUntilDate ? loan.fixedUntilDate : date;
+	const [year, month] = asOf.split('-').map(Number);
 	const [firstYear, firstMonth] = loan.disbursementDate.split('-').map(Number);
 	let payments = (year - firstYear) * 12 + month - firstMonth;
-	if (addMonths(loan.disbursementDate, payments) > date) payments--;
+	if (addMonths(loan.disbursementDate, payments) > asOf) payments--;
 	let balance = loan.principal;
 	for (let i = 0; i < payments && balance > 0; i++) {
 		const paid = loan.payment - monthlyInterest(balance, loan.annualRate);
 		if (paid <= 0) break;
 		balance = Math.max(0, balance - paid);
 	}
-	return balance;
+	// A paid-off loan stays at zero. Only a balance requiring refinancing is unknown.
+	return date > loan.fixedUntilDate && balance > 0 ? null : balance;
 }
 
 /** Never present an incomplete balance as a total. A future loan has not been paid out yet. */

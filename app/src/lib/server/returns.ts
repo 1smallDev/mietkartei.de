@@ -90,7 +90,7 @@ export async function loadReturns(
 				})
 				.from(taxYears)
 				.where(eq(taxYears.accountId, accountId)),
-			listLoans(db, accountId)
+			listLoans(db, accountId, options.propertyId ?? undefined)
 		]);
 
 	const currentYear = Number(options.today.slice(0, 4));
