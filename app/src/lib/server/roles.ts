@@ -7,7 +7,8 @@ import { actionName } from './billing';
 // API caps their keys to reading, see authenticateApiKey.
 
 /** Pages that only hold a form to create, edit or import something, e.g. /objekte/neu. */
-const formPage = /\/(neu|bearbeiten|importieren)$/;
+const formPage =
+	/\/(neu|bearbeiten|importieren)$|^\/betriebskosten\/abrechnungen\/[^/]+\/heizkosten$/;
 
 const VIEWER_MESSAGE = 'Du hast Lesezugriff auf dieses Konto und kannst nichts ändern.';
 

@@ -25,7 +25,9 @@ Hast du die letzte Abrechnung mit dem kostenlosen Rechner erstellt und dort als 
 
 ## 1. Umlageschlüssel prüfen
 
-Jede Kostenart gibt einen Umlageschlüssel vor: Heizung und Warmwasser nach Verbrauch und Fläche (70/30), alles andere nach Wohnfläche. Brauchst du etwas anderes, etwa Müll nach Personen, änderst du das einmal bei der Kostenart, bevor du die Belege erfasst. Jeder Beleg übernimmt den Schlüssel beim Speichern. Bei Belegen, die du schon erfasst hast, änderst du den Schlüssel im Beleg selbst. Welche Schlüssel es gibt und wann welcher passt, steht unter [Umlageschlüssel](umlageschluessel.md).
+Für Heizung und Warmwasser ist jeweils ein Schlüssel nach Verbrauch und Fläche (70/30) voreingestellt. Bei einer **verbundenen Heizungs- und Warmwasserversorgung** wählst du im Beleg den Heizschlüssel und trennst die Kosten später im Entwurf. Liegen fertige Beträge vom Messdienst vor, wählst du **Beträge je Einheit**.
+
+Für die übrigen üblichen Kostenarten ist die Wohnfläche voreingestellt. Brauchst du etwas anderes, etwa Müll nach Personen, änderst du das einmal bei der Kostenart, bevor du die Belege erfasst. Jeder Beleg übernimmt den Schlüssel beim Speichern. Bei Belegen, die du schon erfasst hast, änderst du den Schlüssel im Beleg selbst. Welche Schlüssel es gibt und wann welcher passt, steht unter [Umlageschlüssel](umlageschluessel.md).
 
 ## 2. Belege erfassen
 
@@ -78,6 +80,38 @@ Dabei gilt:
 Gibt es für das Objekt schon eine freigegebene Abrechnung aus einem früheren Zeitraum, steht unter den Belegen der **Vergleich mit dem Vorjahr**: die umlagefähigen Kosten je Kostenart in beiden Jahren und die Veränderung in Prozent. Große Sprünge sind die Stellen, nach denen Mieter zuerst fragen. Derselbe Vergleich steht im PDF für den Mieter, beschränkt auf die Kostenarten, die ihn betreffen.
 
 Ein Entwurf rechnet bei jedem Öffnen neu. Fehlt ein Beleg, trägst du ihn nach und öffnest den Entwurf wieder.
+
+### Heizkosten einer eigenen Anlage aufteilen
+
+Im Entwurf öffnest du **Heizkosten aufteilen**. Wähle die Anlage und ordne ihr die vorhandenen Heizkostenbelege zu. Ab dem zweiten Jahr sind Energieträger, Verfahren und Schlüssel aus der letzten freigegebenen Abrechnung vorbelegt. Prüfe die Angaben und ordne die neuen Belege zu. Bei einer gemeinsamen Gasrechnung für Heizung und Warmwasser sind es drei Schritte.
+
+1. Wähle **Brennstoff oder Wärme** für die Gasrechnung. Stehen die Kilowattstunden schon im Beleg, kannst du den Gesamtverbrauch leer lassen.
+2. Wähle den Wärmezähler für die Warmwasserbereitung am Haus oder gib seine gemessene Wärmemenge ein. Die Warmwasserzähler der Wohnungen messen dagegen, wie viele Kubikmeter jede Wohnung verbraucht hat.
+3. Prüfe die beiden Schlüssel für Heizung und Warmwasser und klicke **In den Entwurf übernehmen**. Auf dem Entwurf zeigt ein Klick auf den Anlagennamen den Rechenweg. Im PDF sieht jeder Mieter die Berechnung für seine Anlage.
+
+Bei einer **Wärmepumpe** gibst du für die Abrechnung mit Wärmezähler die insgesamt abgegebene Wärme in kWh ein. Für die Ersatzberechnung zählt der Stromverbrauch der Wärmepumpe. Wechselst du zwischen Messung und Ersatzberechnung, leert mietkartei das Feld. Den Stromverbrauch kann mietkartei aus den Belegen übernehmen, wenn alle Stromrechnungen die kWh enthalten.
+
+#### Beispiel
+
+Die gemeinsamen Kosten betragen nach Abzug des CO₂-Anteils des Vermieters 1.500 €. Von 15.000 kWh entfallen 3.000 kWh auf Warmwasser. Das sind 20 %. Damit gehen 300 € in die Warmwasserabrechnung und 1.200 € in die Heizkostenabrechnung. Eine zusätzliche Rechnung über 80 € nur für die Heizung erhöht allein den Heizkostenanteil auf 1.280 €. Erst jetzt kommen die beiden Umlageschlüssel zum Einsatz.
+
+Bei unzumutbar hohem Messaufwand erlaubt [§ 9 Abs. 2 HeizkostenV](https://www.gesetze-im-internet.de/heizkostenv/__9.html) die Ersatzberechnung aus gemessenem Warmwasservolumen und mittlerer Temperatur. Fehlen ausnahmsweise beide Messmöglichkeiten, kannst du die versorgte Wohn- oder Nutzfläche verwenden (32 kWh je m² und Jahr, bei kürzeren Abrechnungszeiträumen zeitanteilig). Gib jeweils den Grund an. Er erscheint im Mieter-PDF. Die Faktoren für brennwertbezogenes Erdgas (× 1,11), gewerbliche Wärmelieferung (÷ 1,15) und monovalente Wärmepumpen (× 0,30 auf den Stromverbrauch) gelten nur für diese Ersatzberechnungen. Für die Verteilung in den Wohnungen brauchst du weiterhin Verbrauchswerte.
+
+#### Heizöl und Pellets
+
+Erfasse jede Lieferung mit ihrem Rechnungsbetrag als Beleg. Trage unter **Zeitraum von** und **Zeitraum bis** jeweils den Liefertag ein. So bleibt die Lieferung in einer einzigen Abrechnung, auch wenn dein Abrechnungsjahr vom Kalenderjahr abweicht.
+
+Ergänze bei der Anlage Lieferdatum und Menge, den Anfangsbestand mit seinem Wert und den gemessenen Endbestand. Nutze den Heizwert des Lieferanten. Fehlt er, sind für Heizöl EL 10 kWh/l und für Holzpellets 5 kWh/kg vorbelegt. mietkartei verbraucht die ältesten Vorräte zuerst (FIFO). Hast du beispielsweise 100 l zu 0,90 € und kaufst 1.000 l zu 1,20 € hinzu, kosten die verbrauchten 800 l bei 300 l Restbestand genau 930 €. Die restlichen 360 € bleiben im Tank.
+
+Schließt der neue Zeitraum direkt an die letzte freigegebene Abrechnung an, sind die Restposten bei gleichem Brennstoff und Abrechnungskreis als Anfangsbestand vorbelegt. Prüfe Mengen, Werte und CO₂-Angaben und klicke **In den Entwurf übernehmen**. Fehlt bei vorhandenem Restbestand der Anfangsbestand, weist dich der Entwurf darauf hin. Bei einer zeitlichen Lücke trägst du den tatsächlichen Anfangsbestand selbst ein. Bereits gespeicherte Angaben bleiben beim erneuten Öffnen erhalten.
+
+#### Betriebsstrom
+
+Eine eigene Rechnung für den Betriebsstrom ordnest du als Heizkostenbeleg mit der Verwendung **Betriebsstrom** zu. Steht der Strom für die Heizung auf der Rechnung für die Beleuchtung, wähle diesen Beleg. Gib die gesamten kWh an und wähle den Stromzähler der Heizung oder trage dessen Verbrauch ein. Bei 200 von 1.000 kWh und 300 € Gesamtkosten gehen 60 € an die Anlage. Die übrigen 240 € werden nach dem bisherigen Schlüssel für Beleuchtung verteilt. Erstelle dafür keinen zweiten Beleg.
+
+#### Mehrere Anlagen
+
+Für gleichzeitig betriebene Anlagen brauchst du getrennte Abrechnungskreise mit den jeweils versorgten Wohnungen. Wähle den betreffenden Kreis schon am Beleg. Ein Kesseltausch im laufenden Jahr sowie parallele Wärmeerzeuger (etwa Hybridanlagen) folgen in einer separaten Erweiterung.
 
 ## 4. Freigeben und zustellen
 

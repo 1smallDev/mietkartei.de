@@ -129,6 +129,7 @@ async function deliveredResults(
 			superseded: row.superseded,
 			lines: result.lines.map((line, index) => ({
 				itemId: line.itemId,
+				receiptId: line.receiptId ?? line.itemId,
 				label:
 					`${index + 1}. ${line.categoryName}` +
 					(line.description === line.categoryName ? '' : ` · ${line.description}`),
@@ -164,14 +165,13 @@ const receiptFields = {
 	propertyId: documents.propertyId
 };
 
-function matchesLine(
+/** A shared electricity bill can have one or both lines on this lease. */
+function receiptLines(
 	result: DeliveredResult,
 	file: { propertyId: string | null; costItemId: string | null }
 ) {
-	return (
-		(file.propertyId === null || file.propertyId === result.propertyId) &&
-		result.lines.some((line) => line.itemId === file.costItemId)
-	);
+	if (file.propertyId !== null && file.propertyId !== result.propertyId) return [];
+	return result.lines.filter((line) => line.receiptId === file.costItemId);
 }
 
 /** Read the live grant and the document assignment together. A correction starts without grants. */
@@ -234,12 +234,12 @@ export async function portalStatementDetails(
 		balance: result.balance,
 		claim: result.claim,
 		superseded: result.superseded,
-		lines: result.lines.map((line) => ({
+		lines: result.lines.map(({ receiptId, ...line }) => ({
 			...line,
 			receipts: files
 				.filter(
 					(file) =>
-						file.costItemId === line.itemId &&
+						file.costItemId === receiptId &&
 						(!file.propertyId || file.propertyId === result.propertyId)
 				)
 				.map(({ id, name }) => ({ id, name }))
@@ -257,7 +257,7 @@ export async function openStatementReceipt(
 	const [result] = await deliveredResults(db, accountId, lease.id, resultId);
 	if (!result) return undefined;
 	const [file] = await sharedReceipts(db, accountId, [result.id], documentId);
-	if (!file || !matchesLine(result, file)) return undefined;
+	if (!file || !receiptLines(result, file).length) return undefined;
 	return openDocument(db, accountId, file.id);
 }
 
@@ -265,7 +265,7 @@ export async function openStatementReceipt(
 export async function listPortalStatements(db: Database, accountId: string, leaseId: string) {
 	const versions = await deliveredResults(db, accountId, leaseId);
 	const resultIds = versions.map((row) => row.id);
-	const itemIds = [...new Set(versions.flatMap((row) => row.lines.map((line) => line.itemId)))];
+	const itemIds = [...new Set(versions.flatMap((row) => row.lines.map((line) => line.receiptId)))];
 	const [files, grants, history] = await Promise.all([
 		selectInChunks(itemIds, (ids) =>
 			db
@@ -288,14 +288,18 @@ export async function listPortalStatements(db: Database, accountId: string, leas
 			label: result.label,
 			deliveredOn: result.deliveredOn,
 			superseded: result.superseded,
-			receipts: files
-				.filter((file) => matchesLine(result, file))
-				.map((file) => ({
-					id: file.id,
-					name: file.name,
-					line: lines.get(file.costItemId!)!.label,
-					shared: released.has(file.id)
-				})),
+			receipts: files.flatMap((file) => {
+				const positions = receiptLines(result, file);
+				if (!positions.length) return [];
+				return [
+					{
+						id: file.id,
+						name: file.name,
+						line: positions.map((line) => line.label).join(' / '),
+						shared: released.has(file.id)
+					}
+				];
+			}),
 			inquiries: history
 				.filter((entry) => entry.resultId === result.id)
 				.map((entry) => ({
@@ -321,7 +325,7 @@ export async function setReceiptShared(
 		.select(receiptFields)
 		.from(documents)
 		.where(and(receiptWhere(accountId), eq(documents.id, documentId)));
-	if (!file || !matchesLine(result, file)) return false;
+	if (!file || !receiptLines(result, file).length) return false;
 	const where = and(
 		eq(shares.accountId, accountId),
 		eq(shares.resultId, resultId),
