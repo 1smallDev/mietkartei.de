@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { billingPeriods, listDeadlines, type Deadline } from './deadlines';
+import { calendarEntries } from './calendar';
+import { billingPeriods, listDeadlines, occurrence, type Deadline } from './deadlines';
+import { saveReminder } from './deadline-reminders';
 import type { Database } from './db';
 import {
 	co2CostSplits,
@@ -51,7 +53,62 @@ async function list(kind?: Deadline['kind'], filter: { from?: string; to?: strin
 
 const brief = (deadline: Deadline) => [deadline.date, deadline.title, deadline.overdue];
 
+async function save(deadline: Deadline, today: string, values: Record<string, string>) {
+	const form = new FormData();
+	form.set('occurrence', occurrence(deadline));
+	for (const [key, value] of Object.entries(values)) form.set(key, value);
+	expect(await saveReminder(db, contextA, form, today)).toBeUndefined();
+}
+
+async function dates(kind: Deadline['kind'], today: string) {
+	return (await listDeadlines(db, 'a', { today, reminders: 'visible' }))
+		.filter((row) => row.kind === kind)
+		.map((row) => row.date);
+}
+
 describe('statement deadline (§ 556 Abs. 3 BGB)', () => {
+	it('keeps a reminder and its calendar entry when a draft changes the link for the same period', async () => {
+		const { propertyId } = await lease('a', { startDate: '2025-01-01' });
+		const [before] = await list('statement');
+		const feed = async () =>
+			(await calendarEntries(db, 'a', 'https://example.org', TODAY)).find(
+				(entry) => entry.kind === 'statement'
+			);
+		const uid = (await feed())!.uid;
+		const read = async () =>
+			(await listDeadlines(db, 'a', { today: TODAY, reminders: 'all' })).find(
+				(row) => row.kind === 'statement'
+			);
+		const saved = { remindOn: '2027-01-03', note: 'Nachfragen' };
+		await save(before, TODAY, { ...saved, hidden: 'on' });
+		await db.insert(operatingCostStatements).values({
+			id: 'draft',
+			accountId: 'a',
+			propertyId,
+			periodStart: '2025-01-01',
+			periodEnd: '2025-12-31'
+		});
+		expect(await read()).toMatchObject({
+			date: saved.remindOn,
+			originalDate: '2026-12-31',
+			note: saved.note,
+			hidden: true,
+			href: '/betriebskosten/abrechnungen/draft'
+		});
+		expect(await feed()).toBeUndefined();
+		await save(before, TODAY, saved);
+		expect(await feed()).toMatchObject({
+			uid,
+			date: saved.remindOn,
+			url: 'https://example.org/betriebskosten/abrechnungen/draft'
+		});
+		expect((await list('statement'))[0].date).toBe('2026-12-31');
+
+		// A different period with the same due date must not inherit the reminder.
+		await db.update(operatingCostStatements).set({ periodEnd: '2025-12-30' });
+		expect(await read()).toMatchObject({ date: '2026-12-31' });
+	});
+
 	it('lists one per property and ended year with a residential lease, until a statement is approved', async () => {
 		const { propertyId } = await lease('a', { startDate: '2024-01-01' }, { propertyName: 'Haus' });
 
@@ -300,6 +357,20 @@ describe('Mieterhöhung nach § 558', () => {
 		]);
 	});
 
+	it('can reschedule a hidden § 558 opportunity after the first eligible day', async () => {
+		await lease('a', { startDate: '2026-01-01' });
+		const [possible] = await list('comparative_possible');
+		await save(possible, TODAY, { hidden: 'on', note: 'Später prüfen' });
+		const today = '2027-01-02';
+		expect(await dates('comparative_possible', today)).toEqual([]);
+		const hidden = (await listDeadlines(db, 'a', { today, reminders: 'all' })).find(
+			(row) => row.hidden
+		);
+		expect(hidden).toMatchObject({ kind: 'comparative_possible', note: 'Später prüfen' });
+		await save(possible, today, { remindOn: '2027-02-01' });
+		expect(await dates('comparative_possible', today)).toEqual(['2027-02-01']);
+	});
+
 	it('names the earliest demand, then the consent period and the period to sue', async () => {
 		const { leaseId } = await lease('a', { startDate: '2026-01-01' }, { name: 'EG' });
 		// Informational: a year after the last change, here the lease start.
@@ -324,6 +395,11 @@ describe('Mieterhöhung nach § 558', () => {
 		expect((await list('comparative_consent')).map(brief)).toEqual([
 			['2026-11-30', 'Zustimmung zur Mieterhöhung', false]
 		]);
+
+		const [consent] = await list('comparative_consent');
+		await save(consent, TODAY, { remindOn: '2026-12-10' });
+		expect(await dates('comparative_consent', '2026-12-01')).toEqual(['2026-12-10', '2027-02-28']);
+		expect(await dates('comparative_consent', '2026-12-11')).toEqual(['2027-02-28']);
 
 		// Received 10.07.2026: the consent period ended on 30.09.2026, suing runs to 31.12.2026.
 		await db.delete(rentChanges).where(eq(rentChanges.reason, 'comparative'));
@@ -682,6 +758,9 @@ describe('next Staffel step', () => {
 		expect(rows.map(brief)).toEqual([['2027-01-01', 'Nächste Mietstaffel', false]]);
 		expect(rows[0]).toMatchObject({ href: `/vertraege/${leaseId}/miethoehe`, leaseId });
 		expect(rows[0].detail).toMatch(/^Kaltmiete 650,00\s€ ab 01\.01\.2027/);
+		await save(rows[0], TODAY, { remindOn: '2027-01-15' });
+		expect(await dates('graduated_step', '2027-01-15')).toEqual(['2027-01-15', '2028-01-01']);
+		expect(await dates('graduated_step', '2027-01-16')).toEqual(['2028-01-01']);
 	});
 
 	it('shows nothing without a step ahead', async () => {
@@ -813,6 +892,17 @@ describe('Versicherungen', () => {
 				overdue: false
 			}
 		]);
+	});
+
+	it('keeps a postponed reminder alongside the next renewal without changing the contractual date', async () => {
+		const { propertyId } = await seedUnit(db, 'a');
+		await createPolicy(db, contextA, propertyId, policy);
+		const today = '2026-09-30';
+		const [notice] = await listDeadlines(db, 'a', { today });
+		await save(notice, today, { remindOn: '2026-10-25' });
+		expect(await dates('insurance_notice', TODAY)).toEqual(['2026-10-25', '2027-09-30']);
+		expect((await list('insurance_notice')).map((row) => row.date)).toEqual(['2027-09-30']);
+		expect(await dates('insurance_notice', '2026-10-26')).toEqual(['2027-09-30']);
 	});
 
 	it('shows the end of cover of a cancelled policy until it has passed', async () => {

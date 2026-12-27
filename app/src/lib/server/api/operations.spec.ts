@@ -137,6 +137,8 @@ describe('operations', () => {
 		const deadlines = (await run('list_deadlines')) as Record<string, unknown>[];
 		for (const deadline of deadlines) {
 			expect(deadline).not.toHaveProperty('href');
+			expect(deadline).not.toHaveProperty('calendarHrefs');
+			expect(deadline).not.toHaveProperty('statementPeriod');
 			expect(deadline).toHaveProperty('legalBasis');
 		}
 		expect(await run('list_tasks')).toMatchObject([{ title: 'Rauchmelder prüfen' }]);

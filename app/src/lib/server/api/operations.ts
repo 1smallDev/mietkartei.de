@@ -749,10 +749,12 @@ export const operations: Operation[] = [
 				from: input.from as string | undefined,
 				to: input.to as string | undefined
 			});
-			// The links point into the app; outside of it they mean nothing.
+			// Links and the period key used to match reminders are internal to the app.
 			return deadlines.map((deadline) => ({
 				...deadline,
 				href: undefined,
+				calendarHrefs: undefined,
+				statementPeriod: undefined,
 				legalBasis: deadlineLegalBasis[deadline.kind]
 			}));
 		}
