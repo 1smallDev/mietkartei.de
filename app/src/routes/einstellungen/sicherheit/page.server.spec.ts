@@ -167,6 +167,27 @@ it('allows exactly one use of a recovery code, even when two requests arrive tog
 	expect(await submit({ email, password })).toEqual({ redirect: home });
 });
 
+it('clears a different login in the browser before a protected password reset returns to sign in', async () => {
+	await enable();
+	const token = (await requestPasswordReset(db, email))!.token;
+	const other = await createSession(db, 'user-b');
+	const jar = new Map([['session', other.token]]);
+	expect(
+		await outcome(() =>
+			reset.default(
+				routeEvent(db, {
+					user: { ...ownerA, id: 'user-b', accountId: 'b', email: 'b@example.org' },
+					params: { token },
+					form: { password: 'neues-passwort-123', passwordConfirm: 'neues-passwort-123' },
+					cookies: jar
+				})
+			)
+		)
+	).toEqual({ redirect: '/anmelden?passwort=neu' });
+	expect(jar.has('session')).toBe(false);
+	expect((await validateSession(db, other.token))?.user.id).toBe('user-b');
+});
+
 it('limits attempts across new challenges and keeps a protected account locked after a reset', async () => {
 	const { codes } = await enable();
 	const jar = new Map<string, string>();

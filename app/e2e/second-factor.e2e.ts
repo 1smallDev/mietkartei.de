@@ -27,9 +27,14 @@ test('a manager enables an authenticator and signs in with a single recovery cod
 		await page.getByText('Schlüssel von Hand eingeben').click();
 		const manual = await page.locator('details code').innerText();
 		await page.getByLabel('Sechsstelliger Code').fill(authenticatorCode(manual));
-		await page.getByRole('button', { name: 'Zweiten Faktor aktivieren' }).click();
+		let activations = 0;
+		page.on('request', (request) => {
+			if (request.method() === 'POST' && request.url().endsWith('?/enable')) activations++;
+		});
+		await page.getByRole('button', { name: 'Zweiten Faktor aktivieren' }).dblclick();
 		const codes = page.locator('ul.codes code');
 		await expect(codes).toHaveCount(10);
+		expect(activations).toBe(1);
 		const recovery = await codes.first().innerText();
 		await page.reload();
 		await expect(codes).toHaveCount(0);
@@ -38,6 +43,10 @@ test('a manager enables an authenticator and signs in with a single recovery cod
 		await page.getByLabel('E-Mail-Adresse').fill(email);
 		await page.locator('input[name=password]').fill(password);
 		await page.getByRole('button', { name: 'Anmelden' }).click();
+		await expect(page.getByRole('link', { name: 'Von vorn beginnen' })).toHaveAttribute(
+			'href',
+			'/anmelden?weiter=%2Feinstellungen%2Fsicherheit'
+		);
 		await page.getByLabel('Code aus der Authenticator-App').fill(recovery);
 		expect((await context.cookies()).some((c) => c.name === 'session')).toBe(false);
 		await page.getByRole('button', { name: 'Anmeldung bestätigen' }).click();

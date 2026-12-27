@@ -57,7 +57,7 @@
 			</p>
 			<div class="form-actions">
 				<button type="submit">Anmeldung bestätigen</button>
-				<a href={resolve('/anmelden')} data-sveltekit-reload>Von vorn beginnen</a>
+				<a href={resolve('/anmelden') + page.url.search} data-sveltekit-reload>Von vorn beginnen</a>
 			</div>
 		{:else}
 			{#if form?.expired}
