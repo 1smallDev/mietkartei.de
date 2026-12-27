@@ -219,6 +219,18 @@ const sameProperty: [string, string][] = [
 		where d.property_id is not null and d.property_id <> i.property_id`
 	],
 	[
+		'association statements link a document of another property',
+		`select count(*) as value from association_statements s join documents d on d.id = s.document_id
+		where d.property_id is null or d.property_id <> s.property_id`
+	],
+	[
+		'association statement lines link a cost item of another property',
+		`select count(*) as value from association_statement_lines l
+		join association_statements s on s.id = l.statement_id
+		join cost_items i on i.id = l.cost_item_id
+		where s.property_id <> i.property_id`
+	],
+	[
 		'statement results name a lease without a unit in the statement’s property',
 		`select count(*) as value from statement_results r
 		join operating_cost_statements s on s.id = r.statement_id
