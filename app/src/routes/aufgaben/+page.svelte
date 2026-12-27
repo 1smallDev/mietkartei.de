@@ -47,7 +47,7 @@
 		(page.url.searchParams.has('neu') || Boolean(data.template)) && !(form && 'created' in form)
 	);
 	// Keep the disclosure mounted while a template replaces the fields, then return to the title.
-	let templates: HTMLDetailsElement | undefined;
+	let templates = $state<HTMLDetailsElement>();
 	afterNavigate(({ type }) => {
 		if (type !== 'link' || !data.template || !templates?.open) return;
 		templates.open = false;
