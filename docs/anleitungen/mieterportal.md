@@ -42,7 +42,7 @@ Ein Anliegen ändert weder die Abrechnung noch die Buchungen auf dem Mietkonto. 
 Öffne unter **Abrechnungen im Mieterportal** die gewünschte Fassung. Unter **Belegeinsicht** stehen die Dateien zu den abgerechneten Positionen. Dateien mit zusätzlicher Zuordnung zu einer Person, Einheit, Aufgabe oder einem Mietvertrag stehen hier nicht zur Auswahl.
 
 1. Öffne die Datei über ihren Namen und prüfe sie auf personenbezogene Daten Dritter. Lade bei Bedarf beim Beleg eine geschwärzte Kopie hoch.
-2. Wähle **Beleg freigeben** für genau die geprüfte Datei. Sie erscheint an ihrer Position und nur in dieser Fassung für diesen Mietvertrag. Andere Dateien und spätere Korrekturen bleiben gesperrt.
+2. Wähle **Beleg freigeben** für genau die geprüfte Datei. Sie erscheint an den zugehörigen Positionen und nur in dieser Fassung für diesen Mietvertrag. Eine gemeinsame Stromrechnung für Beleuchtung und Heizungsbetrieb gibst du einmal frei. Sie steht auch dann beim Betriebsstrom, wenn die Beleuchtung durch eine Pauschale abgedeckt ist. Andere Dateien und spätere Korrekturen bleiben gesperrt.
 3. Mit **Freigabe aufheben** sperrst du auch den direkten Downloadlink. Bereits heruntergeladene Kopien bleiben beim Empfänger. Eine neue Zuordnung der Datei beendet die Belegfreigabe ebenfalls.
 
 ## 3. Gemeldete Zählerstände übernehmen

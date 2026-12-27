@@ -26,6 +26,7 @@ import {
 	payments,
 	paymentReminders,
 	properties,
+	propertyShares,
 	rentCharges,
 	statementResults,
 	tasks,
@@ -459,6 +460,7 @@ async function checkPropertyDeletion(
 		policyCount,
 		equipmentCount,
 		associationCount,
+		shareCount,
 		taskCount,
 		meterLine,
 		orphaned,
@@ -500,6 +502,11 @@ async function checkPropertyDeletion(
 				ofProperty(associationStatements.propertyId)
 			)
 		),
+		countRows(
+			db,
+			propertyShares,
+			and(eq(propertyShares.accountId, accountId), ofProperty(propertyShares.propertyId))
+		),
 		countRows(db, tasks, and(eq(tasks.accountId, accountId), ofProperty(tasks.propertyId))),
 		meterLines(db, accountId, eq(meters.propertyId, propertyId)),
 		orphanedDocuments(db, accountId, { propertyIds: [propertyId], unitIds, costItemIds }),
@@ -525,6 +532,7 @@ async function checkPropertyDeletion(
 				...line(policyCount, 'Versicherung', 'Versicherungen'),
 				...line(equipmentCount, 'Gerät', 'Geräte'),
 				...line(associationCount, 'Hausgeldabrechnung', 'Hausgeldabrechnungen'),
+				...(shareCount ? ['die Eigentumsanteile aller Jahre (die Profile bleiben erhalten)'] : []),
 				...documentsLine(orphaned),
 				'die Umlageschlüssel und Abrechnungskreise des Objekts'
 			],
@@ -565,6 +573,22 @@ export async function deleteProperty(
 	if (check.blockers.length > 0) return 'in-use';
 	await runBatch(db, [
 		...(await applicantAuditDeletesOnUnits(db, accountId, unitIds)),
+		// A document can stay with a tenant after its cost item goes with the property.
+		db
+			.update(documents)
+			.set({ invoiceKey: null, invoiceNumber: null })
+			.where(
+				and(
+					eq(documents.accountId, accountId),
+					inArray(
+						documents.costItemId,
+						db
+							.select({ id: costItems.id })
+							.from(costItems)
+							.where(and(eq(costItems.accountId, accountId), eq(costItems.propertyId, propertyId)))
+					)
+				)
+			),
 		...deleteWithDependents(
 			db,
 			properties,

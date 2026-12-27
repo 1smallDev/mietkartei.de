@@ -12,10 +12,12 @@ import {
 	auditLog,
 	bankAccounts,
 	bankTransactions,
+	coOwners,
 	contraAccounts,
 	expenses,
 	payments,
 	properties,
+	propertyShares,
 	rentCharges
 } from '#lib/server/db/schema.ts';
 import { listDocuments, storeDocument, type DocumentLinks } from '#lib/server/documents.ts';
@@ -558,5 +560,44 @@ describe('annual tax package', () => {
 		expect(view.summary.findings.some((f) => f.label === 'Verkauftes Haus')).toBe(false);
 		const files = await unzip(await download());
 		expect(Object.keys(files).some((key) => key.includes('Verkauftes'))).toBe(false);
+	});
+
+	it('includes co-owner breakdown in the package Anlage V CSV when ownership shares exist', async () => {
+		const [anna] = await db
+			.insert(coOwners)
+			.values({ accountId: 'a', name: 'Anna', taxNumber: '99/888/77777' })
+			.returning();
+		const [jan] = await db.insert(coOwners).values({ accountId: 'a', name: 'Jan' }).returning();
+		await db.insert(propertyShares).values([
+			{
+				accountId: 'a',
+				propertyId,
+				coOwnerId: anna.id,
+				fromYear: 2025,
+				basisPoints: 6000,
+				position: 0
+			},
+			{
+				accountId: 'a',
+				propertyId,
+				coOwnerId: jan.id,
+				fromYear: 2025,
+				basisPoints: 4000,
+				position: 1
+			}
+		]);
+		await db.insert(expenses).values({
+			accountId: 'a',
+			propertyId,
+			date: '2025-04-01',
+			amount: 10001,
+			category: 'management',
+			description: 'Verwaltung'
+		});
+		const files = await unzip(await download());
+		const csvText = strFromU8(files['Anlage V/001 Haus_A 2025.csv']);
+		expect(csvText).toContain('Eigentümer: Anna (60 %);-60,01');
+		expect(csvText).toContain('Eigentümer: Jan (40 %);-40,00');
+		expect(csvText).not.toContain('99/888/77777');
 	});
 });

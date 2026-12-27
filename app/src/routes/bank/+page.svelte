@@ -6,7 +6,8 @@
 	import ConfirmButton from '#lib/components/ConfirmButton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Money from '#lib/components/Money.svelte';
-	import { formatDate } from '#lib/dates.ts';
+	import { namedRentPeriod } from '#lib/domain/rent-period.ts';
+	import { formatDate, formatMonth } from '#lib/dates.ts';
 	import { formatIban, suggestionSourceLabels } from '#lib/domain/bank-matching.ts';
 	import { pluralize } from '#lib/format.ts';
 	import {
@@ -282,7 +283,14 @@
 			assignment.kind === 'expense' || assignment.kind === 'other'
 				? assignment.scope
 				: leases.get(assignment.leaseId)?.property;
-		const parts = [`${kind}${share}`, contra?.label, where].filter(Boolean);
+		const parts = [
+			`${kind}${share}`,
+			assignment.kind === 'rent' && assignment.rentPeriod
+				? formatMonth(assignment.rentPeriod)
+				: null,
+			contra?.label,
+			where
+		].filter(Boolean);
 		return parts.join(' · ');
 	}
 </script>
@@ -327,6 +335,22 @@
 				{/if}
 			</select>
 		</label>
+		{#if transaction.amount > 0}
+			<label>
+				Mietmonat laut Verwendungszweck
+				<input
+					type="month"
+					name="rentPeriod"
+					value={formId === transaction.id
+						? rowValue(transaction, 'rentPeriod')
+						: (namedRentPeriod(transaction.purpose, transaction.bookingDate) ?? '')}
+				/>
+				<span class="muted small">Leer lassen, wenn kein Monat bestimmt ist.</span>
+				{#if formId === transaction.id && errors?.rentPeriod}<span class="error"
+						>{errors.rentPeriod}</span
+					>{/if}
+			</label>
+		{/if}
 		{@render submitRow(transaction, 'Zuordnen')}
 		{#if transaction.suggestion}
 			<p class="muted small hint">

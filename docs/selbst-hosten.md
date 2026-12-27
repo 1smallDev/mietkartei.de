@@ -97,6 +97,8 @@ Auf einem NAS legst du mietkartei meist über die Oberfläche an statt mit `dock
 
 Rufst du mietkartei im eigenen Netz über die Adresse des NAS auf, etwa `http://192.168.1.10:3000`, setze außerdem `ORIGIN` auf genau diese Adresse.
 
+Betreibst du mietkartei hinter einem Reverse-Proxy, überschreibe dessen `Content-Security-Policy`-Header nicht. Setzt dein Proxy eine eigene Richtlinie für alle Dienste, erlaube in `script-src` neben `'self'` auch `'wasm-unsafe-eval'`, damit die lokale Texterkennung und das Auslesen von PDFs im Browser funktionieren.
+
 **Aktualisieren:** Sichere zuerst deine Daten (siehe unten). Dann `docker pull ghcr.io/oliverhennhoefer/mietkartei:stable`, den Container löschen und mit demselben Befehl neu starten. Die Daten bleiben im Volume `mietkartei-data`. Lass automatische Updates, etwa über Watchtower oder die Auto-Update-Funktion deines NAS, besser aus und aktualisiere bewusst, nachdem du die [Änderungen](https://github.com/OliverHennhoefer/mietkartei.de/blob/main/CHANGELOG.md) gelesen hast.
 
 Nutzt du bisher `latest` und wechselst auf `stable`, kann deine Datenbank schon neuer sein als das letzte Release. mietkartei läuft dann weiter, meldet das aber beim Start im Protokoll. Am sichersten wechselst du direkt nach einem neuen Release.

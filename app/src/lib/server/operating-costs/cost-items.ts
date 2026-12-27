@@ -3,11 +3,13 @@ import {
 	asc,
 	desc,
 	eq,
+	exists,
 	getTableColumns,
 	gte,
 	inArray,
 	isNull,
 	lte,
+	notExists,
 	or,
 	sql
 } from 'drizzle-orm';
@@ -17,6 +19,8 @@ import { chunkIds, insertInChunks, runBatch, selectInChunks } from '../db/batch'
 import { deleteWithDependents } from '../db/dependents';
 import {
 	allocationKeys,
+	associationStatementLines,
+	associationStatements,
 	billingCircles,
 	costCategories,
 	costItemUnitAmounts,
@@ -35,6 +39,7 @@ import { MAX_YEAR, MIN_YEAR } from '../../dates';
 import { discardFiles } from '../document-safety';
 import { assertQuota } from '../quotas';
 import type { Storage } from '../storage';
+import { invoiceKey } from '../../domain/receipt-draft';
 import { formatCents } from '../../money';
 import { unitsBelongToProperty } from './circles';
 
@@ -73,7 +78,12 @@ export type CostItemInput = {
 	laborCost: number | null;
 };
 
-export type Receipt = { id: string; name: string; mimeType: string };
+export type Receipt = {
+	id: string;
+	name: string;
+	mimeType: string;
+	invoiceNumber?: string | null;
+};
 
 export type CostItemSummary = CostItem & {
 	propertyName: string;
@@ -141,6 +151,7 @@ async function receiptsOf(
 				id: documents.id,
 				name: documents.name,
 				mimeType: documents.mimeType,
+				invoiceNumber: documents.invoiceNumber,
 				costItemId: documents.costItemId
 			})
 			.from(documents)
@@ -152,7 +163,12 @@ async function receiptsOf(
 		if (!row.costItemId) continue;
 		byItem.set(row.costItemId, [
 			...(byItem.get(row.costItemId) ?? []),
-			{ id: row.id, name: row.name, mimeType: row.mimeType }
+			{
+				id: row.id,
+				name: row.name,
+				mimeType: row.mimeType,
+				...(row.invoiceNumber ? { invoiceNumber: row.invoiceNumber } : {})
+			}
 		]);
 	}
 	return byItem;
@@ -271,7 +287,7 @@ export async function listCostItemYears(db: Database, accountId: string): Promis
  * must be usable for the property and the circle must be one of the property's. Returns the
  * kind of the key, which decides whether per-unit amounts apply.
  */
-async function checkReferences(
+export async function checkCostItemReferences(
 	db: Database,
 	accountId: string,
 	input: CostItemInput
@@ -326,7 +342,7 @@ export async function createCostItem(
 ): Promise<{ ok: true; id: string } | { ok: false; reason: CostItemError }> {
 	const { accountId } = context;
 	await assertQuota(db, accountId, 'costItems');
-	const checked = await checkReferences(db, accountId, input);
+	const checked = await checkCostItemReferences(db, accountId, input);
 	if ('reason' in checked) return { ok: false, reason: checked.reason };
 	await runBatch(db, [
 		db.insert(costItems).values({ id, accountId, ...input }),
@@ -346,51 +362,130 @@ export async function updateCostItem(
 	context: AuditContext,
 	costItemId: string,
 	input: CostItemInput
-): Promise<{ ok: true } | { ok: false; reason: CostItemError }> {
+): Promise<
+	{ ok: true } | { ok: false; reason: CostItemError | 'duplicate-invoice' | 'invoice-supplier' }
+> {
 	const { accountId } = context;
 	const existing = await getCostItem(db, accountId, costItemId);
 	if (!existing) return { ok: false, reason: 'missing' };
-	const checked = await checkReferences(db, accountId, input);
+	const checked = await checkCostItemReferences(db, accountId, input);
 	if ('reason' in checked) return { ok: false, reason: checked.reason };
+	const numbered = existing.receipts.filter((r) => !!r.invoiceNumber);
+	if (numbered.length && !input.supplier) return { ok: false, reason: 'invoice-supplier' };
 	const moved = input.propertyId !== existing.propertyId;
 	const amountsStay = checked.keyKind === 'direct' && !moved;
-	await runBatch(db, [
-		db
-			.update(costItems)
-			.set(moved ? { ...input, insurancePolicyId: null } : input)
-			.where(and(eq(costItems.accountId, accountId), eq(costItems.id, costItemId))),
-		...(amountsStay
-			? []
-			: [db.delete(costItemUnitAmounts).where(eq(costItemUnitAmounts.costItemId, costItemId))]),
-		...(moved
-			? [
-					db
-						.delete(statementReceiptShares)
-						.where(
-							and(
-								eq(statementReceiptShares.accountId, accountId),
-								eq(statementReceiptShares.costItemId, costItemId)
+	// A separate Messdienst invoice without WEG figures was matched for these exact values.
+	const matchChanged =
+		existing.associationTotal === null &&
+		(input.categoryId !== existing.categoryId ||
+			input.allocable !== existing.allocable ||
+			input.periodStart !== existing.periodStart ||
+			input.periodEnd !== existing.periodEnd ||
+			input.amount !== existing.amount);
+	try {
+		await runBatch(db, [
+			db
+				.update(costItems)
+				.set(moved ? { ...input, insurancePolicyId: null } : input)
+				.where(and(eq(costItems.accountId, accountId), eq(costItems.id, costItemId))),
+			...numbered.map((r) =>
+				db
+					.update(documents)
+					.set({
+						invoiceKey: invoiceKey({ supplier: input.supplier!, number: r.invoiceNumber! })
+					})
+					.where(
+						and(
+							eq(documents.id, r.id),
+							eq(documents.accountId, accountId),
+							eq(documents.costItemId, costItemId)
+						)
+					)
+			),
+			...(amountsStay
+				? []
+				: [db.delete(costItemUnitAmounts).where(eq(costItemUnitAmounts.costItemId, costItemId))]),
+			...(moved || matchChanged
+				? [
+						// The WEG statement and its original stay with the old property.
+						db
+							.update(associationStatementLines)
+							.set({ costItemId: null })
+							.where(
+								and(
+									eq(associationStatementLines.accountId, accountId),
+									eq(associationStatementLines.costItemId, costItemId)
+								)
 							)
-						),
-					db
-						.update(documents)
-						.set({ propertyId: input.propertyId })
-						.where(and(eq(documents.accountId, accountId), eq(documents.costItemId, costItemId))),
-					// Its payments were made for the old property and stay there, without the link.
-					db
-						.update(expenses)
-						.set({ costItemId: null })
-						.where(and(eq(expenses.accountId, accountId), eq(expenses.costItemId, costItemId)))
-				]
-			: []),
-		auditEntry(db, context, 'cost_item', costItemId, 'update', `Beleg ${itemLabel(input)} geändert`)
-	]);
+					]
+				: []),
+			...(moved
+				? [
+						db
+							.delete(statementReceiptShares)
+							.where(
+								and(
+									eq(statementReceiptShares.accountId, accountId),
+									eq(statementReceiptShares.costItemId, costItemId)
+								)
+							),
+						// Keep the original PDF of a WEG statement with the old property; only drop the moved item link.
+						db
+							.update(documents)
+							.set({ costItemId: null, invoiceKey: null, invoiceNumber: null })
+							.where(
+								and(
+									eq(documents.accountId, accountId),
+									eq(documents.costItemId, costItemId),
+									exists(
+										db
+											.select({ one: sql`1` })
+											.from(associationStatements)
+											.where(
+												and(
+													eq(associationStatements.accountId, accountId),
+													eq(associationStatements.documentId, documents.id)
+												)
+											)
+									)
+								)
+							),
+						db
+							.update(documents)
+							.set({ propertyId: input.propertyId })
+							.where(and(eq(documents.accountId, accountId), eq(documents.costItemId, costItemId))),
+						// Its payments were made for the old property and stay there, without the link.
+						db
+							.update(expenses)
+							.set({ costItemId: null })
+							.where(and(eq(expenses.accountId, accountId), eq(expenses.costItemId, costItemId)))
+					]
+				: []),
+			auditEntry(
+				db,
+				context,
+				'cost_item',
+				costItemId,
+				'update',
+				`Beleg ${itemLabel(input)} geändert`
+			)
+		]);
+	} catch (error) {
+		if (
+			/constraint failed: documents\.account_id, documents\.invoice_key/i.test(
+				String(error) + ' ' + String((error as Error).cause)
+			)
+		)
+			return { ok: false, reason: 'duplicate-invoice' };
+		throw error;
+	}
 	return { ok: true };
 }
 
 /**
  * Deletes the item after its receipt documents; the per-unit amounts go with it. A receipt that is
- * also the receipt of an Ausgabe stays with that expense and only loses the link to the item.
+ * also the receipt of an Ausgabe or the original PDF of a WEG statement stays with that record and
+ * only loses the link to the item.
  */
 export async function deleteCostItem(
 	db: Database,
@@ -402,6 +497,18 @@ export async function deleteCostItem(
 	const { accountId } = context;
 	const existing = await getCostItem(db, accountId, costItemId);
 	if (!existing) return 'missing';
+	const notAssociationOriginal = () =>
+		notExists(
+			db
+				.select({ one: sql`1` })
+				.from(associationStatements)
+				.where(
+					and(
+						eq(associationStatements.accountId, accountId),
+						eq(associationStatements.documentId, documents.id)
+					)
+				)
+		);
 	const ownReceipts = await db
 		.select({ id: documents.id, name: documents.name })
 		.from(documents)
@@ -409,18 +516,25 @@ export async function deleteCostItem(
 			and(
 				eq(documents.accountId, accountId),
 				eq(documents.costItemId, costItemId),
-				isNull(documents.expenseId)
+				isNull(documents.expenseId),
+				notAssociationOriginal()
 			)
 		);
 	const receiptStatements = chunkIds(ownReceipts.map((receipt) => receipt.id)).flatMap((ids) => {
 		const where = and(
 			eq(documents.accountId, accountId),
 			inArray(documents.id, ids),
-			isNull(documents.expenseId)
+			isNull(documents.expenseId),
+			notAssociationOriginal()
 		);
 		return [discardFiles(db, where), ...deleteWithDependents(db, documents, where)];
 	});
 	await runBatch(db, [
+		// Clear invoice identifiers on surviving receipts (expense or WEG original) before unlinking costItemId.
+		db
+			.update(documents)
+			.set({ invoiceKey: null, invoiceNumber: null })
+			.where(and(eq(documents.accountId, accountId), eq(documents.costItemId, costItemId))),
 		...receiptStatements,
 		...ownReceipts.map((receipt) =>
 			auditEntry(db, context, 'document', receipt.id, 'delete', `Dokument ${receipt.name} gelöscht`)

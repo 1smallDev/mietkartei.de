@@ -192,7 +192,7 @@ export async function reviewTaxPackage(
 		});
 	}
 
-	const allReports = await loadTaxOverviews(db, accountId, objects, year);
+	const allReports = await loadTaxOverviews(db, accountId, objects, year, true);
 	const reports = allReports.filter(
 		({ property, page }) =>
 			!property.archivedAt ||

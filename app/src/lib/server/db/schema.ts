@@ -9,6 +9,7 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { lineKinds } from '../../domain/association-import';
 import type { CappingPercent } from '../../domain/comparative-rent';
 import { amountInputs } from '../../money';
 import { unitKinds } from '../../units';
@@ -715,6 +716,10 @@ export const payments = sqliteTable(
 	'payments',
 	{
 		id: id(),
+		/** The month expressly designated for a rent payment. Null leaves it to FIFO. */
+		rentPeriod: text('rent_period'),
+		/** Optional confirmed tax year of an early recurring January rent (§ 11 EStG). */
+		taxRentYear: integer('tax_rent_year'),
 		accountId: accountId(),
 		leaseId: text('lease_id')
 			.notNull()
@@ -1453,6 +1458,8 @@ export const operatingCostStatements = sqliteTable(
 		correctsId: text('corrects_id').references((): AnySQLiteColumn => operatingCostStatements.id, {
 			onDelete: 'no action'
 		}),
+		/** JSON of heating systems, cost item references and meter or stock inputs. */
+		heating: text('heating'),
 		/** JSON of the computed StatementResult (property level), frozen on approval; null for a draft. */
 		result: text('result'),
 		/** Approval after the 12-month deadline with "Verspätung nicht zu vertreten" (§ 556 Abs. 3). */
@@ -1589,6 +1596,14 @@ export const documents = sqliteTable(
 		uploadedBy: text('uploaded_by').references(() => users.id, { onDelete: 'no action' }),
 		/** Shown to the tenants of its lease in the Mieterportal. */
 		sharedWithTenant: bool('shared_with_tenant', false),
+		/** SHA-256 of an invoice uploaded via the receipt inbox, for duplicate detection. */
+		contentHash: text('content_hash'),
+		/** JSON draft while an invoice waits in the receipt inbox for review. */
+		receiptDraft: text('receipt_draft'),
+		/** Supplier invoice number recorded when accepting a receipt draft. */
+		invoiceNumber: text('invoice_number'),
+		/** Normalized [supplier, invoiceNumber] key while linked to a cost item. */
+		invoiceKey: text('invoice_key'),
 		createdAt: createdAt()
 	},
 	(table) => [
@@ -1604,7 +1619,14 @@ export const documents = sqliteTable(
 		index('documents_handover_id_idx').on(table.handoverId),
 		index('documents_equipment_id_idx').on(table.equipmentId),
 		// The hourly jobs look documents up by their key (discarded_files, document_backups).
-		index('documents_storage_key_idx').on(table.storageKey)
+		index('documents_storage_key_idx').on(table.storageKey),
+		index('documents_hash_idx').on(table.accountId, table.contentHash),
+		uniqueIndex('documents_draft_hash_idx')
+			.on(table.accountId, table.contentHash)
+			.where(sql`${table.receiptDraft} is not null`),
+		uniqueIndex('documents_invoice_idx')
+			.on(table.accountId, table.invoiceKey)
+			.where(sql`${table.invoiceKey} is not null and ${table.costItemId} is not null`)
 	]
 );
 
@@ -1655,6 +1677,8 @@ export const associationStatements = sqliteTable(
 	{
 		id: id(),
 		accountId: accountId(),
+		/** Original PDF of an import, filed once on the property. */
+		documentId: text('document_id').references(() => documents.id, { onDelete: 'no action' }),
 		propertyId: text('property_id')
 			.notNull()
 			.references(() => properties.id, { onDelete: 'no action' }),
@@ -1686,6 +1710,7 @@ export const associationStatements = sqliteTable(
 	},
 	(table) => [
 		index('association_statements_account_id_idx').on(table.accountId),
+		index('association_statements_document_id_idx').on(table.documentId),
 		uniqueIndex('association_statements_period_unique').on(table.propertyId, table.periodStart)
 	]
 );
@@ -1710,6 +1735,33 @@ export const taxSelfUse = sqliteTable(
 	]
 );
 
+/** The figures confirmed at import. Later edits of the statement or a Beleg leave this record intact. */
+export const associationStatementLines = sqliteTable(
+	'association_statement_lines',
+	{
+		id: id(),
+		accountId: accountId(),
+		statementId: text('statement_id')
+			.notNull()
+			.references(() => associationStatements.id, { onDelete: 'no action' }),
+		/** The Beleg created or matched during import, while still linked. */
+		costItemId: text('cost_item_id').references(() => costItems.id, { onDelete: 'no action' }),
+		/** Zero-based order of the accepted lines. */
+		position: integer('position').notNull(),
+		/** One-based page of the original PDF, null for a line added by hand. */
+		page: integer('page'),
+		description: text('description').notNull(),
+		kind: text('kind', { enum: lineKinds }).notNull(),
+		/** The unit's share in cents. A negative statedBalance is a Guthaben. */
+		amount: integer('amount').notNull()
+	},
+	(table) => [
+		index('association_lines_account_id_idx').on(table.accountId),
+		index('association_lines_statement_id_idx').on(table.statementId, table.position),
+		index('association_lines_cost_item_id_idx').on(table.costItemId)
+	]
+);
+
 /** What the tax overview of a property needs per calendar year beyond the bookings. */
 export const taxYears = sqliteTable(
 	'tax_years',
@@ -1729,6 +1781,57 @@ export const taxYears = sqliteTable(
 	(table) => [
 		index('tax_years_account_id_idx').on(table.accountId),
 		uniqueIndex('tax_years_property_year_unique').on(table.propertyId, table.year)
+	]
+);
+
+/** An owner of real estate. This profile confers no access to the account. */
+export const coOwners = sqliteTable(
+	'co_owners',
+	{
+		id: id(),
+		accountId: accountId(),
+		name: text('name').notNull(),
+		iban: text('iban'),
+		taxNumber: text('tax_number'),
+		datevAdvisorNumber: text('datev_advisor_number'),
+		datevClientNumber: text('datev_client_number'),
+		createdAt: createdAt()
+	},
+	(table) => [uniqueIndex('co_owners_account_name_unique').on(table.accountId, table.name)]
+);
+
+/** The shares of a property from one calendar year until the next change, independent of WEG shares. */
+export const propertyShares = sqliteTable(
+	'property_shares',
+	{
+		id: id(),
+		accountId: accountId(),
+		propertyId: text('property_id')
+			.notNull()
+			.references(() => properties.id, { onDelete: 'no action' }),
+		coOwnerId: text('co_owner_id')
+			.notNull()
+			.references(() => coOwners.id, { onDelete: 'no action' }),
+		fromYear: integer('from_year').notNull(),
+		/** Hundredths of a percent. A property's shares at each change sum to 10,000. */
+		basisPoints: integer('basis_points').notNull(),
+		/** Stable order for distributing leftover cents. */
+		position: integer('position').notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [
+		index('property_shares_account_id_idx').on(table.accountId),
+		index('property_shares_co_owner_id_idx').on(table.coOwnerId),
+		uniqueIndex('property_shares_owner_unique').on(
+			table.propertyId,
+			table.fromYear,
+			table.coOwnerId
+		),
+		uniqueIndex('property_shares_position_unique').on(
+			table.propertyId,
+			table.fromYear,
+			table.position
+		)
 	]
 );
 

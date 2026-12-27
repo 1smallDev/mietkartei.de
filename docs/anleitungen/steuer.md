@@ -15,6 +15,14 @@ Unter **Objekte → Objekt → Steuer** stellt mietkartei für ein Kalenderjahr 
 
 Einnahmen und Ausgaben zählen grundsätzlich in dem Jahr, in dem das Geld geflossen ist (§ 11 EStG). Maßgeblich sind die Zahlungen auf den Mietkonten und deine Ausgaben. Für die AfA und verteilte Erhaltungsaufwendungen zählt jeweils der Jahresbetrag.
 
+## Januarmiete und Zehntagesregel
+
+Überweist ein Mieter die regelmäßige Januarmiete schon Ende Dezember, kann sie steuerlich zum Folgejahr gehören (§ 11 EStG). Prüfe den wirtschaftlichen Zeitraum, den tatsächlichen Zahlungseingang und die vertragliche Fälligkeit. Zahlung und Fälligkeit müssen dafür beide in die Tage vom 22. Dezember bis zum 10. Januar fallen.
+
+Beispiel mit 800 € Monatsmiete und zwölf bezahlten Monaten im Jahr 2026. Am 30.12. kommen weitere 800 € für Januar 2027 an, fällig am 06.01.2027. Unter **Januarmiete und Zehntagesregel** bestätigst du nach deiner Prüfung die Zuordnung zu 2027. Die Steuerübersicht für 2026 weist dann 9.600 € aus. Die zusätzlichen 800 € erscheinen einmal in 2027. PDF, CSV und Steuerberaterpaket übernehmen die Zuordnung. Der Kontoauszug und das Buchungsdatum in DATEV bleiben unverändert.
+
+Der Hinweis erscheint bei passendem Mietmonat oder einem Zahlungseingang in Höhe der Januarmiete. Prüfe den Verwendungszweck vor dem Bestätigen. Eine verspätete Dezemberzahlung mit Fälligkeit Anfang Dezember bleibt im Zahlungsjahr. Mit **Zuordnung zurücknehmen** kannst du die Entscheidung in beiden Jahresansichten ändern. Prüfe nach einer Änderung der Zahlung oder einer neuen Bankzuordnung die Zuordnung erneut. Andere wiederkehrende Einnahmen und Ausgaben prüfst du gesondert mit deiner Steuerberatung.
+
 ## Einnahmen
 
 - **Zeile 15, 18 und 26:** die Kaltmiete, je nach Art der Einheit des Mietvertrags für Wohnungen, Gewerbe oder Stellplätze. Ist im Mietvertrag eine „Miete Garage/Stellplatz“ eingetragen, steht sie in Zeile 26 und die Kaltmiete der Wohnung oder des Gewerbes in Zeile 15 oder 18.
@@ -85,6 +93,35 @@ Eine Darlehensrate enthält Zinsen und Tilgung. Abziehbar sind nur die Zinsen. B
 ### Hausgeld
 
 Bei einer [Eigentumswohnung](eigentumswohnung.md) zählt das gezahlte Hausgeld ohne die Zuführung zur Erhaltungsrücklage. Die Aufteilung in umgelegte und nicht umgelegte Kosten und die Zuführung kommen aus der Hausgeldabrechnung des Wirtschaftsjahres. Was der Verwalter aus der Rücklage für Reparaturen ausgegeben hat, zählt im Jahr der Ausgabe als Erhaltungsaufwand. Fehlt die Hausgeldabrechnung, steht das Hausgeld voll in Zeile 76, und mietkartei weist darauf hin.
+
+## Wenn euch das Objekt gemeinsam gehört
+
+Unter **Objekte → Objekt → Eigentum** (anfangs unter **Mehr**) kann der Kontoinhaber die Miteigentümer und ihre Anteile hinterlegen. Bei einer Eigentumswohnung bleiben die Anteile an der Wohnung und der Miteigentumsanteil der Wohnung an der WEG getrennt. Gehören euch 60 und 40 Prozent einer Wohnung, verteilt mietkartei nur die Beträge, die bereits auf diese Wohnung entfallen.
+
+1. Wähle das erste Kalenderjahr der Verteilung und klicke auf **Anzeigen**. Du kannst auch direkt in der Steuerübersicht des Jahres auf **Eigentumsanteile ab … hinterlegen** klicken.
+2. Gib die Namen ein. Besitzt dieselbe Person noch ein anderes Objekt, wähle dort das vorhandene Profil. Für gleichnamige Personen brauchst du einen unterscheidbaren Zusatz.
+3. Trage die Anteile mit bis zu zwei Nachkommastellen ein oder klicke auf **Gleich verteilen**. Bei drei Personen erhält die erste 33,34 % und die anderen jeweils 33,33 %. Speichere, sobald die Summe 100 % beträgt.
+4. Ändert sich die Verteilung, rufe das neue Jahr auf und speichere dort die neuen Anteile. Die früheren Jahre behalten ihre Verteilung. Über **Verlauf** kannst du eine frühere Angabe korrigieren. Entfernst du eine Verteilung, gilt die vorherige bis zur nächsten Änderung weiter. Vor der ersten Verteilung findet keine Aufteilung statt.
+
+Unter **Auswertung** siehst du die tatsächlich eingegangenen und ausgegebenen Beträge je Eigentümer. Auch bei **Gesamt** rechnet mietkartei zuerst pro Objekt und Kalenderjahr und summiert dann pro Person. Buchungen für den gesamten Bestand und Beträge aus Jahren oder Objekten ohne Verteilung stehen unter **Ohne Aufteilung**.
+
+Unter **Steuer** verteilt mietkartei jede Zeile der Anlage V centgenau. Es rundet zuerst auf volle Cent ab und vergibt die übrigen Cent nach der Größe des Nachkommaanteils, bei Gleichstand in der gespeicherten Reihenfolge. Erstattungen werden genauso mit umgekehrtem Vorzeichen aufgeteilt. Die einzelnen Zeilen ergeben zusammen die Einnahmen und Werbungskosten jeder Person.
+
+Bei 800,00 € Einnahmen und 100,01 € Verwaltungskosten sieht das so aus.
+
+| Eigentümer | Anteil | Einnahmen | Werbungskosten | Ergebnis |
+| --- | ---: | ---: | ---: | ---: |
+| Anna | 60 % | 480,00 € | 60,01 € | 419,99 € |
+| Jan | 40 % | 320,00 € | 40,00 € | 280,00 € |
+| Zusammen | 100 % | 800,00 € | 100,01 € | 699,99 € |
+
+Das **Einzelblatt** als PDF zeigt nur die eigenen Steuerzeilen der Person. Falls im Profil hinterlegt, enthält es auch die Steuernummer und die DATEV-Berater- und Mandantennummer. Die IBAN bleibt im Profil. Das Gesamt-PDF zeigt die Aufteilung im Überblick, die CSV enthält alle anteiligen Zeilen.
+
+**Prüfe Sonderfälle mit deinem Steuerberater.** Die Aufteilung gilt für volle Kalenderjahre. Persönliche Aufwendungen, abweichende AfA und unterjährige Eigentümerwechsel erfasst sie nicht. Die Einzelblätter sind eine Rechenhilfe. Ob eine gesonderte und einheitliche Feststellung erforderlich ist, musst du separat klären.
+
+Nur der Kontoinhaber kann die Eigentümerprofile und die Aufteilung sehen und bearbeiten. Änderungen an einem Profil gelten für alle Objekte und Jahre. Ein Profil erteilt keinen Zugang. Mietkonto, Absender, Bankabgleich und DATEV-Buchungsstapel bleiben unverändert. Der vollständige Kontoexport enthält auch die Profile und ihre Bank- und Steuerdaten.
+
+Wenn du ein Objekt löschst, entfallen seine Verteilungen. Die Profile bleiben erhalten. Unter **Objekte → Eigentümerprofile ohne Objekt** kannst du ein Profil samt Bank- und Steuerdaten löschen, sobald es in keinem Jahr mehr einem Objekt zugeordnet ist.
 
 ## Einzelnes Objekt exportieren
 

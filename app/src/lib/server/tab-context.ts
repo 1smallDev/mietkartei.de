@@ -17,6 +17,7 @@ import {
 	letterTemplates,
 	meters,
 	properties,
+	propertyShares,
 	units
 } from './db/schema';
 
@@ -31,6 +32,7 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 			| typeof insurancePolicies
 			| typeof associationStatements
 			| typeof costItems
+			| typeof propertyShares
 			| typeof units,
 		skip = 0
 	) {
@@ -70,7 +72,8 @@ export async function propertyContext(db: Database, accountId: string, propertyI
 			multipleUnits: has(units, 1),
 			hasPolicies: has(insurancePolicies),
 			hasAssociationStatements: has(associationStatements),
-			hasCostItems: has(costItems)
+			hasCostItems: has(costItems),
+			hasShares: has(propertyShares)
 		})
 		.from(properties)
 		.where(and(eq(properties.accountId, accountId), eq(properties.id, propertyId)));
