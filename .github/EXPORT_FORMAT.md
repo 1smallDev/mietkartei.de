@@ -151,6 +151,23 @@ Objekt: a building or plot with one or more units, or an Eigentumswohnung in a W
 | `archivedAt`          | text                                                                                           |          | The day it was archived (e.g. sold); hidden from lists and selects, its history stays.                                                                                                                                                                                    |
 | `createdAt`           | timestamp (ISO 8601)                                                                           |          |                                                                                                                                                                                                                                                                           |
 
+### `loans`
+
+Planned annuity loans only. Actual interest and cash flow come from the bank and tax records.
+
+| Field              | Type    | Required | Description                 |
+| ------------------ | ------- | -------- | --------------------------- |
+| `id`               | text    |          |                             |
+| `accountId`        | text    | yes      | References `accounts.id`.   |
+| `propertyId`       | text    | yes      | References `properties.id`. |
+| `bank`             | text    | yes      |                             |
+| `principal`        | integer | yes      |                             |
+| `disbursementDate` | text    | yes      |                             |
+| `annualRate`       | number  | yes      |                             |
+| `payment`          | integer | yes      |                             |
+| `fixedUntilDate`   | text    | yes      |                             |
+| `leadMonths`       | integer | yes      |                             |
+
 ### `units`
 
 Einheit: an apartment, commercial unit or parking space within a property.
