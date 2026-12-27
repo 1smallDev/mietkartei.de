@@ -22,14 +22,17 @@ import {
 	memoryStorage,
 	contextA
 } from '#lib/server/testing.ts';
-import { actions as login } from '../../anmelden/+page.server';
+import { actions as login, load as loginLoad } from '../../anmelden/+page.server';
 import { actions as reset } from '../../passwort-zuruecksetzen/[token]/+page.server';
 import { actions, load } from './+page.server';
 
 const env = vi.hoisted(() => ({
 	DEMO: false,
 	TOTP_KEY_SECRET: 'a long test secret just for this instance',
-	HOSTED: false
+	HOSTED: false,
+	REGISTRATION_EMAILS: '',
+	FREE_ACCOUNT_EMAILS: '',
+	SETUP_CODE: ''
 }));
 vi.mock('$app/env/private', () => env);
 
@@ -114,7 +117,13 @@ it('protects the secret, revokes old sessions, rejects replays and honors the re
 	expect(data).not.toContain(factor.ciphertext);
 	expect(data).not.toContain(factor.recoveryHashes[0]);
 	expect(JSON.parse(data) as unknown).not.toHaveProperty('tables.user_factors');
-	expect(await load(event({}))).toEqual({ email, available: true, enabled: true });
+	expect(await load(event({}))).toEqual({
+		email,
+		available: true,
+		enabled: true,
+		readable: true,
+		recoveryCount: 10
+	});
 	const jar = new Map<string, string>();
 	expect(await submit({ email, password }, jar)).toEqual({ data: { factor: true } });
 	expect(jar.has('session')).toBe(false);
@@ -144,27 +153,139 @@ it('protects the secret, revokes old sessions, rejects replays and honors the re
 
 it('allows exactly one use of a recovery code, even when two requests arrive together or the key was lost', async () => {
 	const { codes } = await enable();
-	env.TOTP_KEY_SECRET = '';
-	expect(await load(event({}))).toMatchObject({ enabled: true, available: false });
-	const challenge = (await startChallenge(db, ownerA.id))!;
-	expect(await finishChallenge(db, challenge, '123456')).toMatchObject({ status: 'invalid' });
-	const use = () => finishChallenge(db, challenge, codes[0].toLowerCase());
-	const results = await Promise.all([use(), use()]);
-	expect(results.filter((row) => row.status === 'ok')).toHaveLength(1);
-	const second = (await startChallenge(db, ownerA.id))!;
-	expect(await finishChallenge(db, second, codes[0])).toMatchObject({ status: 'invalid' });
+	const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		env.TOTP_KEY_SECRET = '';
+		expect(await load(event({}))).toMatchObject({
+			enabled: true,
+			available: false,
+			readable: false,
+			recoveryCount: 10
+		});
+		const challenge = (await startChallenge(db, ownerA.id))!;
+		expect(await finishChallenge(db, challenge, '123456')).toMatchObject({ status: 'invalid' });
+		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('[second-factor]'));
+		const use = () => finishChallenge(db, challenge, codes[0].toLowerCase());
+		const results = await Promise.all([use(), use()]);
+		expect(results.filter((row) => row.status === 'ok')).toHaveLength(1);
+		expect(await load(event({}))).toMatchObject({ recoveryCount: 9 });
+		const second = (await startChallenge(db, ownerA.id))!;
+		expect(await finishChallenge(db, second, codes[0])).toMatchObject({ status: 'invalid' });
+		expect(
+			await outcome(() => actions.disable(event({ password: 'no', code: codes[1] })))
+		).toMatchObject({ fail: 400 });
+		expect(await outcome(() => actions.disable(event({ password, code: codes[0] })))).toMatchObject(
+			{
+				fail: 400
+			}
+		);
+		expect(await factorEnabled(db, ownerA.id)).toBe(true);
+		expect(await outcome(() => actions.disable(event({ password, code: codes[1] })))).toEqual({
+			data: { disabled: true }
+		});
+		expect(await factorEnabled(db, ownerA.id)).toBe(false);
+		expect(await submit({ email, password })).toEqual({ redirect: home });
+	} finally {
+		errorSpy.mockRestore();
+	}
+});
+
+it('accepts spaces in TOTP and recovery codes, detects a rotated secret, and regenerates recovery codes', async () => {
+	const { secret, proof } = await setup();
+	const code = authenticatorCode(secret, now);
+	const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+	const enabled = (await outcome(() => actions.enable(event({ proof, code: spaced })))) as {
+		data: { codes: string[] };
+	};
+	expect(enabled.data.codes).toHaveLength(10);
+
+	// Rotated secret of valid length still marks the stored factor unreadable.
+	const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		env.TOTP_KEY_SECRET = 'a completely different secret of at least thirty-two characters';
+		expect(await load(event({}))).toMatchObject({
+			enabled: true,
+			available: true,
+			readable: false,
+			recoveryCount: 10
+		});
+		vi.setSystemTime(now + 30_000);
+		const rotatedChallenge = (await startChallenge(db, ownerA.id))!;
+		expect(await finishChallenge(db, rotatedChallenge, authenticatorCode(secret))).toMatchObject({
+			status: 'invalid'
+		});
+		expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('[second-factor]'));
+	} finally {
+		errorSpy.mockRestore();
+		env.TOTP_KEY_SECRET = 'a long test secret just for this instance';
+	}
+
+	// Sign in with spaced TOTP code and spaced recovery code.
+	const jar = new Map<string, string>();
+	await submit({ email, password }, jar);
+	const next = authenticatorCode(secret);
+	expect(await submit({ code: `${next.slice(0, 3)} ${next.slice(3)}` }, jar)).toEqual({
+		redirect: home
+	});
+	const jar2 = new Map<string, string>();
+	await submit({ email, password }, jar2);
+	expect(await submit({ code: enabled.data.codes[0].replaceAll('-', ' ') }, jar2)).toEqual({
+		redirect: home
+	});
+	expect(await load(event({}))).toMatchObject({ recoveryCount: 9 });
+
+	// Regenerating recovery codes replaces all old codes and resets the count to 10.
+	vi.setSystemTime(now + 60_000);
 	expect(
-		await outcome(() => actions.disable(event({ password: 'no', code: codes[1] })))
+		await outcome(() =>
+			actions.regenerate(event({ password: 'wrong', code: authenticatorCode(secret) }))
+		)
 	).toMatchObject({ fail: 400 });
-	expect(await outcome(() => actions.disable(event({ password, code: codes[0] })))).toMatchObject({
-		fail: 400
+	const regenerated = (await outcome(() =>
+		actions.regenerate(event({ password, code: authenticatorCode(secret) }))
+	)) as { data: { codes: string[]; regenerated: boolean } };
+	expect(regenerated.data.regenerated).toBe(true);
+	expect(new Set(regenerated.data.codes).size).toBe(10);
+	expect(await load(event({}))).toMatchObject({ recoveryCount: 10 });
+	const jar3 = new Map<string, string>();
+	await submit({ email, password }, jar3);
+	expect(await submit({ code: enabled.data.codes[1] }, jar3)).toMatchObject({
+		fail: 400,
+		data: { wrongCode: true }
 	});
-	expect(await factorEnabled(db, ownerA.id)).toBe(true);
-	expect(await outcome(() => actions.disable(event({ password, code: codes[1] })))).toEqual({
-		data: { disabled: true }
-	});
-	expect(await factorEnabled(db, ownerA.id)).toBe(false);
-	expect(await submit({ email, password })).toEqual({ redirect: home });
+	expect(await submit({ code: regenerated.data.codes[0] }, jar3)).toEqual({ redirect: home });
+	expect(await load(event({}))).toMatchObject({ recoveryCount: 9 });
+});
+
+it('resumes an active challenge across sign-in reloads and clears it on restart', async () => {
+	await enable();
+	const jar = new Map<string, string>();
+	expect(await submit({ email, password }, jar)).toEqual({ data: { factor: true } });
+	expect(
+		await outcome(() =>
+			loginLoad(routeEvent(db, { user: null, cookies: jar, url: '/anmelden?weiter=%2Fobjekte' }))
+		)
+	).toEqual({ data: { registration: false, factor: true } });
+	expect(
+		await outcome(() =>
+			loginLoad(
+				routeEvent(db, { user: null, cookies: jar, url: '/anmelden?weiter=%2Fobjekte&neu=1' })
+			)
+		)
+	).toEqual({ redirect: '/anmelden?weiter=%2Fobjekte' });
+	expect(jar.has('session-factor')).toBe(false);
+	expect(
+		await outcome(() =>
+			loginLoad(routeEvent(db, { user: null, cookies: jar, url: '/anmelden?weiter=%2Fobjekte' }))
+		)
+	).toEqual({ data: { registration: false, factor: false } });
+	// An expired challenge cookie is cleaned up on load.
+	await submit({ email, password }, jar);
+	vi.setSystemTime(now + 301_000);
+	expect(
+		await outcome(() => loginLoad(routeEvent(db, { user: null, cookies: jar, url: '/anmelden' })))
+	).toEqual({ data: { registration: false, factor: false } });
+	expect(jar.has('session-factor')).toBe(false);
 });
 
 it('clears a different login in the browser before a protected password reset returns to sign in', async () => {

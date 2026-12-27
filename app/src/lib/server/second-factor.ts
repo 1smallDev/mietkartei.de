@@ -18,12 +18,30 @@ export function setupAvailable() {
 	return !DEMO && (TOTP_KEY_SECRET?.length ?? 0) >= 32;
 }
 
+export type FactorStatus =
+	{ enabled: false } | { enabled: true; readable: boolean; recoveryCount: number };
+
 export async function factorEnabled(db: Database, userId: string) {
 	const [row] = await db
 		.select({ id: userFactors.userId })
 		.from(userFactors)
 		.where(eq(userFactors.userId, userId));
 	return !!row;
+}
+
+/** Whether the user has an active factor, whether its secret decrypts under the current key,
+ * and how many recovery codes remain. */
+export async function factorStatus(db: Database, userId: string): Promise<FactorStatus> {
+	const [row] = await db
+		.select({
+			ciphertext: userFactors.ciphertext,
+			recoveryHashes: userFactors.recoveryHashes
+		})
+		.from(userFactors)
+		.where(eq(userFactors.userId, userId));
+	if (!row) return { enabled: false };
+	const readable = Boolean(await vault.decrypt(userId, row.ciphertext));
+	return { enabled: true, readable, recoveryCount: row.recoveryHashes.length };
 }
 
 /** The pending secret is only shown at setup, after password verification. The proof expires and
@@ -34,9 +52,21 @@ export async function startSetup(session: string, userId: string, now = Date.now
 	return { secret: base32(secret), proof };
 }
 
+function normalizeCode(code: string) {
+	return code.replace(/[\s-]+/g, '').toUpperCase();
+}
+
 function recoveryCode() {
 	const value = base32(crypto.getRandomValues(new Uint8Array(10)));
 	return value.match(/.{4}/g)!.join('-');
+}
+
+async function createRecoverySet() {
+	const codes = Array.from({ length: 10 }, recoveryCode);
+	const recoveryHashes = await Promise.all(
+		codes.map((code) => sha256Hex(code.replaceAll('-', '')))
+	);
+	return { codes, recoveryHashes };
 }
 
 type User = AuditContext & { userId: string };
@@ -55,13 +85,10 @@ export async function enableFactor(
 	const [issued, raw] = opened.split(':');
 	if (now - Number(issued) >= SETUP_LIFETIME) return { status: 'expired' as const };
 	const secret = fromBase64(raw);
-	const step = await matchingStep(secret, code, now);
+	const step = await matchingStep(secret, normalizeCode(code), now);
 	if (step === null)
 		return { status: 'invalid' as const, setup: { secret: base32(secret), proof } };
-	const codes = Array.from({ length: 10 }, recoveryCode);
-	const recoveryHashes = await Promise.all(
-		codes.map((code) => sha256Hex(code.replaceAll('-', '')))
-	);
+	const { codes, recoveryHashes } = await createRecoverySet();
 	const ciphertext = await vault.encrypt(userId, raw);
 	await runBatch(db, [
 		db.insert(userFactors).values({ userId, ciphertext, recoveryHashes, lastStep: step }),
@@ -92,6 +119,20 @@ export async function startChallenge(db: Database, userId: string, now = Date.no
 	return active ? token : null;
 }
 
+/** Whether a challenge cookie still matches an unexpired sign-in challenge. */
+export async function hasActiveChallenge(db: Database, token: string, now = Date.now()) {
+	const [row] = await db
+		.select({ id: userFactors.userId })
+		.from(userFactors)
+		.where(
+			and(
+				eq(userFactors.challengeHash, await hashToken(token)),
+				gt(userFactors.challengeExpires, new Date(now))
+			)
+		);
+	return !!row;
+}
+
 /** Reserve an attempt before checking the code. The budget belongs to the user across
  * challenges and sessions, so getting a new cookie never resets it. */
 async function verify(db: Database, where: SQL, code: string, now: number) {
@@ -110,13 +151,19 @@ async function verify(db: Database, where: SQL, code: string, now: number) {
 	}
 	const { userId, ciphertext, recoveryHashes } = factor;
 	const invalid = { status: factor.attempts >= 5 ? ('locked' as const) : ('invalid' as const) };
-	const normalized = code.trim().toUpperCase().replaceAll('-', '');
+	const normalized = normalizeCode(code);
 	let lastStep = factor.lastStep;
 	let remaining = recoveryHashes;
 	if (/^\d{6}$/.test(normalized)) {
 		const raw = await vault.decrypt(userId, ciphertext);
-		const step = raw && (await matchingStep(fromBase64(raw), normalized, now));
-		if (typeof step !== 'number' || step <= lastStep) return invalid;
+		if (!raw) {
+			console.error(
+				'[second-factor] Stored authenticator secret could not be decrypted; check TOTP_KEY_SECRET'
+			);
+			return invalid;
+		}
+		const step = await matchingStep(fromBase64(raw), normalized, now);
+		if (step === null || step <= lastStep) return invalid;
 		lastStep = step;
 	} else {
 		if (!/^[A-Z2-7]{16}$/.test(normalized)) return invalid;
@@ -159,6 +206,35 @@ export async function finishChallenge(db: Database, token: string, code: string,
 	return verified.status === 'ok'
 		? { status: 'ok' as const, userId: verified.userId }
 		: { status: verified.status };
+}
+
+export async function regenerateRecoveryCodes(
+	db: Database,
+	context: User,
+	code: string,
+	now = Date.now()
+) {
+	const { userId } = context;
+	const verified = await verify(db, eq(userFactors.userId, userId), code, now);
+	if (verified.status !== 'ok') return { status: verified.status };
+	const { codes, recoveryHashes } = await createRecoverySet();
+	const [updated] = await db
+		.update(userFactors)
+		.set({ recoveryHashes })
+		.where(and(eq(userFactors.userId, userId), eq(userFactors.ciphertext, verified.ciphertext)))
+		.returning({ id: userFactors.userId });
+	if (!updated) return { status: 'expired' as const };
+	await runBatch(db, [
+		auditEntry(
+			db,
+			{ accountId: context.accountId, userId: null },
+			'user',
+			userId,
+			'update',
+			'Wiederherstellungscodes der Zwei-Faktor-Authentifizierung erneuert'
+		)
+	]);
+	return { status: 'ok' as const, codes };
 }
 
 export async function disableFactor(
