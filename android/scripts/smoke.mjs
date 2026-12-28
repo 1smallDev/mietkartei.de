@@ -73,6 +73,7 @@ try {
 		await page.goto(origin + '/anmelden');
 	}
 	await expect(page).toHaveURL(/\/aufgaben$/);
+	await page.getByRole('button', { name: 'Menü öffnen' }).click();
 	await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
 
 	await page.goto(origin + '/objekte/neu');

@@ -157,10 +157,12 @@
 				</li>
 			{/each}
 		</ol>
-		<p class="muted ai-hint">
-			Tipp: Verbinde <a href="/einstellungen/ki-assistenten">Claude oder ChatGPT</a> mit mietkartei und
-			frag dann einfach nach Rückständen, Fristen oder Abrechnungen.
-		</p>
+		{#if !__ANDROID_LOCAL__}
+			<p class="muted ai-hint">
+				Tipp: Verbinde <a href="/einstellungen/ki-assistenten">Claude oder ChatGPT</a> mit mietkartei und
+				frag dann einfach nach Rückständen, Fristen oder Abrechnungen.
+			</p>
+		{/if}
 	</section>
 {/if}
 
